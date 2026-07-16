@@ -64,7 +64,7 @@ class DefaultFirebaseOptions {
     messagingSenderId: '394860284542',
     projectId: 'whippy-bois',
     storageBucket: 'whippy-bois.firebasestorage.app',
-    iosBundleId: 'com.example.whippyBois',
+    iosBundleId: 'com.whippyBoisApp',
   );
 
   static const FirebaseOptions macos = FirebaseOptions(
@@ -73,7 +73,7 @@ class DefaultFirebaseOptions {
     messagingSenderId: '394860284542',
     projectId: 'whippy-bois',
     storageBucket: 'whippy-bois.firebasestorage.app',
-    iosBundleId: 'com.example.whippyBois',
+    iosBundleId: 'com.whippyBoisApp',
   );
 
   static const FirebaseOptions windows = FirebaseOptions(

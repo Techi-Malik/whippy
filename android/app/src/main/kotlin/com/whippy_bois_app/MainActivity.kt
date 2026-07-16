@@ -1,4 +1,4 @@
-package com.example.whippy_bois
+package com.whippy_bois_app
 
 import io.flutter.embedding.android.FlutterActivity
 
