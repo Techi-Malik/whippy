@@ -1,0 +1,39 @@
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "whippy-bois",
+          "appId": "1:394860284542:android:1f4c7b5bc067a97e33e62f",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "whippy-bois",
+          "configurations": {
+            "android": "1:394860284542:android:1f4c7b5bc067a97e33e62f",
+            "ios": "1:394860284542:ios:74b1afc41a63e41933e62f",
+            "macos": "1:394860284542:ios:74b1afc41a63e41933e62f",
+            "web": "1:394860284542:web:80d847fd15c1b86833e62f",
+            "windows": "1:394860284542:web:9c7d6b0f1e0454e033e62f"
+          }
+        }
+      }
+    }
+  },
+  "hosting": {
+    "public": "build/web",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ],
+    "rewrites": [
+      {
+        "source": "**",
+        "destination": "/index.html"
+      }
+    ]
+  }
+}
