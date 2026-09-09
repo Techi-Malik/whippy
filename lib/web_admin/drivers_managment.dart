@@ -1043,8 +1043,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:whippy_bois/utlis/app_theme.dart';
-import 'package:whippy_bois/web_admin/widgets/admin_sidebar.dart';
-import 'package:whippy_bois/web_admin/widgets/admin_header.dart';
+import 'package:whippy_bois/web_admin/widgets/admin_shell.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
@@ -1129,192 +1128,156 @@ class _AdminDriversScreenState extends State<AdminDriversScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [Color(0xFF0A0F1E), Color(0xFF0D1824)],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-          ),
-        ),
-        child: Row(
+    return AdminShell(
+      currentIndex: 1,
+      title: 'Driver Management',
+      body: SingleChildScrollView(
+        physics: const BouncingScrollPhysics(),
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Sidebar
-            const AdminSidebar(currentIndex: 1), // 1 for Drivers tab
-            
-            // Main content
-            Expanded(
-              child: Column(
-                children: [
-                  const AdminHeader(title: 'Driver Management'),
-                  
-                  Expanded(
-                    child: SingleChildScrollView(
-                      physics: const BouncingScrollPhysics(),
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // Header with stats and add button
-                          Row(
-                            children: [
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Manage Drivers',
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 24,
-                                      fontWeight: FontWeight.w700,
-                                      color: AppColors.textPrimary,
-                                    ),
-                                  ),
-                                  Text(
-                                    '${_drivers.length} total drivers • $_activeCount active • $_inactiveCount inactive',
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 14,
-                                      color: AppColors.textMuted,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const Spacer(),
-                              
-                              // Add Driver Button
-                              Container(
-                                height: 50,
-                                decoration: BoxDecoration(
-                                  gradient: const LinearGradient(
-                                    colors: [AppColors.accent, AppColors.blue],
-                                  ),
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                                child: Material(
-                                  color: Colors.transparent,
-                                  child: InkWell(
-                                    onTap: () => _showAddDriverDialog(),
-                                    borderRadius: BorderRadius.circular(14),
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                                      child: Row(
-                                        children: [
-                                          const Icon(
-                                            Icons.add_rounded,
-                                            color: Colors.white,
-                                            size: 20,
-                                          ),
-                                          const SizedBox(width: 8),
-                                          Text(
-                                            'Add New Driver',
-                                            style: GoogleFonts.poppins(
-                                              color: Colors.white,
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          
-                          const SizedBox(height: 24),
-                          
-                          // Search bar
-                          Container(
-                            width: double.infinity,
-                            height: 50,
-                            decoration: BoxDecoration(
-                              color: AppColors.card,
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(color: AppColors.border),
-                            ),
-                            child: TextField(
-                              controller: _searchController,
-                              onChanged: (value) => setState(() {}),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final isNarrow = constraints.maxWidth < 520;
+                final titleBlock = Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Manage Drivers',
+                      style: GoogleFonts.poppins(
+                        fontSize: isNarrow ? 20 : 24,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    Text(
+                      '${_drivers.length} total drivers • $_activeCount active • $_inactiveCount inactive',
+                      style: GoogleFonts.poppins(
+                        fontSize: 14,
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                  ],
+                );
+                final addBtn = Container(
+                  height: 50,
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [AppColors.accent, AppColors.blue],
+                    ),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      onTap: () => _showAddDriverDialog(),
+                      borderRadius: BorderRadius.circular(14),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.add_rounded, color: Colors.white, size: 20),
+                            const SizedBox(width: 8),
+                            Text(
+                              'Add New Driver',
                               style: GoogleFonts.poppins(
-                                color: AppColors.textPrimary,
+                                color: Colors.white,
                                 fontSize: 14,
-                              ),
-                              decoration: InputDecoration(
-                                hintText: 'Search drivers by name, email, phone or vehicle...',
-                                hintStyle: GoogleFonts.poppins(
-                                  color: AppColors.textMuted,
-                                  fontSize: 14,
-                                ),
-                                prefixIcon: const Icon(
-                                  Icons.search_rounded,
-                                  color: AppColors.textMuted,
-                                  size: 20,
-                                ),
-                                border: InputBorder.none,
-                                contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
-                          ),
-                          
-                          const SizedBox(height: 24),
-                          
-                          // Loading indicator
-                          if (_isLoading)
-                            const Center(
-                              child: Padding(
-                                padding: EdgeInsets.all(50),
-                                child: CircularProgressIndicator(
-                                  color: AppColors.accent,
-                                ),
-                              ),
-                            )
-                          
-                          // Drivers List
-                          else ...[
-                            ..._filteredDrivers.map((driver) => _buildDriverCard(driver)),
-                          
-                            if (_filteredDrivers.isEmpty)
-                              Center(
-                                child: Padding(
-                                  padding: const EdgeInsets.all(50),
-                                  child: Column(
-                                    children: [
-                                      Icon(
-                                        Icons.person_off_rounded,
-                                        size: 80,
-                                        color: AppColors.textMuted.withOpacity(0.3),
-                                      ),
-                                      const SizedBox(height: 16),
-                                      Text(
-                                        'No drivers found',
-                                        style: GoogleFonts.poppins(
-                                          fontSize: 18,
-                                          fontWeight: FontWeight.w600,
-                                          color: AppColors.textPrimary,
-                                        ),
-                                      ),
-                                      Text(
-                                        'Try adjusting your search',
-                                        style: GoogleFonts.poppins(
-                                          fontSize: 14,
-                                          color: AppColors.textMuted,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
                           ],
-                          
-                          const SizedBox(height: 20),
-                        ],
+                        ),
                       ),
                     ),
                   ),
-                ],
+                );
+                if (isNarrow) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [titleBlock, const SizedBox(height: 12), addBtn],
+                  );
+                }
+                return Row(children: [Expanded(child: titleBlock), addBtn]);
+              },
+            ),
+            const SizedBox(height: 24),
+            Container(
+              width: double.infinity,
+              height: 50,
+              decoration: BoxDecoration(
+                color: AppColors.card,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: TextField(
+                controller: _searchController,
+                onChanged: (value) => setState(() {}),
+                style: GoogleFonts.poppins(
+                  color: AppColors.textPrimary,
+                  fontSize: 14,
+                ),
+                decoration: InputDecoration(
+                  hintText: 'Search drivers by name, email, phone or vehicle...',
+                  hintStyle: GoogleFonts.poppins(
+                    color: AppColors.textMuted,
+                    fontSize: 14,
+                  ),
+                  prefixIcon: const Icon(
+                    Icons.search_rounded,
+                    color: AppColors.textMuted,
+                    size: 20,
+                  ),
+                  border: InputBorder.none,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                ),
               ),
             ),
+            const SizedBox(height: 24),
+            if (_isLoading)
+              const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(50),
+                  child: CircularProgressIndicator(color: AppColors.accent),
+                ),
+              )
+            else ...[
+              ..._filteredDrivers.map((driver) => _buildDriverCard(driver)),
+              if (_filteredDrivers.isEmpty)
+                Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(50),
+                    child: Column(
+                      children: [
+                        Icon(
+                          Icons.person_off_rounded,
+                          size: 80,
+                          color: AppColors.textMuted.withOpacity(0.3),
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          'No drivers found',
+                          style: GoogleFonts.poppins(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                        Text(
+                          'Try adjusting your search',
+                          style: GoogleFonts.poppins(
+                            fontSize: 14,
+                            color: AppColors.textMuted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+            const SizedBox(height: 20),
           ],
         ),
       ),
@@ -1372,12 +1335,16 @@ class _AdminDriversScreenState extends State<AdminDriversScreen> {
                   children: [
                     Row(
                       children: [
-                        Text(
-                          driver['name'],
-                          style: GoogleFonts.poppins(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.textPrimary,
+                        Flexible(
+                          child: Text(
+                            driver['name'],
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.poppins(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textPrimary,
+                            ),
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -1403,6 +1370,8 @@ class _AdminDriversScreenState extends State<AdminDriversScreen> {
                     const SizedBox(height: 4),
                     Text(
                       driver['email'],
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.poppins(
                         fontSize: 13,
                         color: AppColors.textMuted,

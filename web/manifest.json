@@ -1,6 +1,6 @@
 {
-    "name": "whippy_bois",
-    "short_name": "whippy_bois",
+    "name": "Whippy Bois admin",
+    "short_name": "Whippy Bois admin",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

@@ -4,8 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:whippy_bois/utlis/app_theme.dart';
-import 'package:whippy_bois/web_admin/widgets/admin_sidebar.dart';
-import 'package:whippy_bois/web_admin/widgets/admin_header.dart';
+import 'package:whippy_bois/web_admin/widgets/admin_shell.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
   const AdminDashboardScreen({super.key});
@@ -411,44 +410,23 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [Color(0xFF0A0F1E), Color(0xFF0D1824)],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-          ),
-        ),
-        child: Row(
+    return AdminShell(
+      currentIndex: 0,
+      title: 'Dashboard',
+      body: SingleChildScrollView(
+        physics: const BouncingScrollPhysics(),
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const AdminSidebar(currentIndex: 0),
-            Expanded(
-              child: Column(
-                children: [
-                  const AdminHeader(title: 'Dashboard'),
-                  Expanded(
-                    child: SingleChildScrollView(
-                      physics: const BouncingScrollPhysics(),
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _buildWelcomeRow(),
-                          const SizedBox(height: 28),
-                          _buildStatCards(),
-                          const SizedBox(height: 28),
-                          _buildSecondaryStats(),
-                          const SizedBox(height: 28),
-                          _buildActivityAndQuickActions(),
-                          const SizedBox(height: 20),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            _buildWelcomeRow(),
+            const SizedBox(height: 28),
+            _buildStatCards(),
+            const SizedBox(height: 28),
+            _buildSecondaryStats(),
+            const SizedBox(height: 28),
+            _buildActivityAndQuickActions(),
+            const SizedBox(height: 20),
           ],
         ),
       ),
@@ -458,86 +436,111 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   // ── WELCOME ROW ──
 
   Widget _buildWelcomeRow() {
-    return Row(
-      children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isNarrow = constraints.maxWidth < 520;
+        final title = Text(
+          'Welcome back, $_adminName! 👋',
+          style: GoogleFonts.poppins(
+            fontSize: isNarrow ? 20 : 26,
+            fontWeight: FontWeight.w700,
+            color: AppColors.textPrimary,
+          ),
+        );
+        final subtitle = Text(
+          "Here's what's happening with your business today.",
+          style: GoogleFonts.poppins(
+            fontSize: 14,
+            color: AppColors.textMuted,
+          ),
+        );
+        final actions = Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              'Welcome back, $_adminName! 👋',
-              style: GoogleFonts.poppins(
-                fontSize: 26,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
+            if (_onlineDrivers > 0)
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                decoration: BoxDecoration(
+                  color: Colors.green.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(30),
+                  border: Border.all(color: Colors.green.withOpacity(0.35)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 8,
+                      height: 8,
+                      decoration: const BoxDecoration(
+                          color: Colors.green, shape: BoxShape.circle),
+                    ),
+                    const SizedBox(width: 7),
+                    Text(
+                      '$_onlineDrivers driver${_onlineDrivers > 1 ? 's' : ''} live',
+                      style: GoogleFonts.poppins(
+                        fontSize: 12,
+                        color: Colors.green,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            Text(
-              "Here's what's happening with your business today.",
-              style: GoogleFonts.poppins(
-                fontSize: 14,
-                color: AppColors.textMuted,
+            const SizedBox(width: 10),
+            GestureDetector(
+              onTap: () {
+                setState(() => _isLoading = true);
+                _driversSub?.cancel();
+                _customersSub?.cancel();
+                _ordersSub?.cancel();
+                _eventsSub?.cancel();
+                _activitySub?.cancel();
+                _requestsSub?.cancel();
+                _notifsSub?.cancel();
+                _startListeners();
+              },
+              child: Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: AppColors.card,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: const Icon(Icons.refresh_rounded,
+                    color: AppColors.textMuted, size: 18),
               ),
             ),
           ],
-        ),
-        const Spacer(),
-        // Live indicator
-        if (_onlineDrivers > 0)
-          Container(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            decoration: BoxDecoration(
-              color: Colors.green.withOpacity(0.1),
-              borderRadius: BorderRadius.circular(30),
-              border: Border.all(color: Colors.green.withOpacity(0.35)),
+        );
+
+        if (isNarrow) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              title,
+              const SizedBox(height: 4),
+              subtitle,
+              const SizedBox(height: 12),
+              actions,
+            ],
+          );
+        }
+
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [title, subtitle],
+              ),
             ),
-            child: Row(
-              children: [
-                Container(
-                  width: 8,
-                  height: 8,
-                  decoration: const BoxDecoration(
-                      color: Colors.green, shape: BoxShape.circle),
-                ),
-                const SizedBox(width: 7),
-                Text(
-                  '$_onlineDrivers driver${_onlineDrivers > 1 ? 's' : ''} live',
-                  style: GoogleFonts.poppins(
-                    fontSize: 12,
-                    color: Colors.green,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        const SizedBox(width: 10),
-        // Refresh button
-        GestureDetector(
-          onTap: () {
-            setState(() => _isLoading = true);
-            _driversSub?.cancel();
-            _customersSub?.cancel();
-            _ordersSub?.cancel();
-            _eventsSub?.cancel();
-            _activitySub?.cancel();
-            _requestsSub?.cancel();
-            _notifsSub?.cancel();
-            _startListeners();
-          },
-          child: Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: AppColors.card,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppColors.border),
-            ),
-            child: const Icon(Icons.refresh_rounded,
-                color: AppColors.textMuted, size: 18),
-          ),
-        ),
-      ],
+            actions,
+          ],
+        );
+      },
     );
   }
 
@@ -546,10 +549,20 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   Widget _buildStatCards() {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final cardWidth = (constraints.maxWidth - 60) / 4;
+        final maxW = constraints.maxWidth;
+        int columns = 4;
+        if (maxW < 360) {
+          columns = 1;
+        } else if (maxW < 700) {
+          columns = 2;
+        } else if (maxW < 1000) {
+          columns = 2;
+        }
+        final spacing = 16.0;
+        final cardWidth = (maxW - spacing * (columns - 1)) / columns;
         return Wrap(
-          spacing: 20,
-          runSpacing: 20,
+          spacing: spacing,
+          runSpacing: spacing,
           children: [
             _buildStatCard(
               title: 'Total Drivers',
@@ -708,49 +721,52 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   // ── SECONDARY STATS ROW ──
 
   Widget _buildSecondaryStats() {
-    return Row(
-      children: [
-        Expanded(
-          child: _buildSecondaryCard(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns = constraints.maxWidth < 600 ? 2 : 4;
+        final spacing = 12.0;
+        final cardWidth =
+            (constraints.maxWidth - spacing * (columns - 1)) / columns;
+        final cards = [
+          _buildSecondaryCard(
             icon: Icons.notifications_rounded,
             label: 'Notifications Today',
             value: _isLoading ? '—' : '$_notificationsSentToday',
             color: AppColors.accent,
+            width: cardWidth,
           ),
-        ),
-        const SizedBox(width: 14),
-        Expanded(
-          child: _buildSecondaryCard(
+          _buildSecondaryCard(
             icon: Icons.hourglass_empty_rounded,
             label: 'Pending Requests',
             value: _isLoading ? '—' : '$_pendingRequests',
             color: Colors.orange,
+            width: cardWidth,
           ),
-        ),
-        const SizedBox(width: 14),
-        Expanded(
-          child: _buildSecondaryCard(
+          _buildSecondaryCard(
             icon: Icons.route_rounded,
             label: 'Active Routes',
             value: _isLoading ? '—' : '$_activeRoutes',
             color: Colors.green,
+            width: cardWidth,
           ),
-        ),
-        const SizedBox(width: 14),
-        Expanded(
-          child: _buildSecondaryCard(
+          _buildSecondaryCard(
             icon: Icons.streetview_rounded,
             label: 'Streets Managed',
-            // Real-time streets count via FutureBuilder
             value: '—',
             color: AppColors.blue,
+            width: cardWidth,
             useStream: _firestore
                 .collection('streets')
                 .where('status', isEqualTo: 'active')
                 .snapshots(),
           ),
-        ),
-      ],
+        ];
+        return Wrap(
+          spacing: spacing,
+          runSpacing: spacing,
+          children: cards,
+        );
+      },
     );
   }
 
@@ -759,9 +775,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     required String label,
     required String value,
     required Color color,
+    double? width,
     Stream<QuerySnapshot>? useStream,
   }) {
-    return Container(
+    return SizedBox(
+      width: width,
+      child: Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppColors.card,
@@ -822,198 +841,193 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           ),
         ],
       ),
+    ),
     );
   }
 
   // ── ACTIVITY + QUICK ACTIONS ──
 
   Widget _buildActivityAndQuickActions() {
-    return Row(
+    final activity = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Recent Activity
-        Expanded(
-          flex: 3,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
+        Row(
+          children: [
+            Text(
+              'Recent Activity',
+              style: GoogleFonts.poppins(
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: AppColors.accent.withOpacity(0.12),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Row(
                 children: [
-                  Text(
-                    'Recent Activity',
-                    style: GoogleFonts.poppins(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
                   Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: AppColors.accent.withOpacity(0.12),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 6,
-                          height: 6,
-                          decoration: const BoxDecoration(
-                              color: AppColors.accent,
-                              shape: BoxShape.circle),
-                        ),
-                        const SizedBox(width: 4),
-                        Text('Live',
-                            style: GoogleFonts.poppins(
-                                fontSize: 9,
-                                color: AppColors.accent,
-                                fontWeight: FontWeight.w700)),
-                      ],
-                    ),
+                    width: 6,
+                    height: 6,
+                    decoration: const BoxDecoration(
+                        color: AppColors.accent, shape: BoxShape.circle),
                   ),
+                  const SizedBox(width: 4),
+                  Text('Live',
+                      style: GoogleFonts.poppins(
+                          fontSize: 9,
+                          color: AppColors.accent,
+                          fontWeight: FontWeight.w700)),
                 ],
               ),
-              const SizedBox(height: 14),
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: AppColors.card,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: AppColors.border),
-                ),
-                child: _isLoading
-                    ? Column(
-                        children: List.generate(
-                            3,
-                            (i) => Padding(
-                                  padding:
-                                      const EdgeInsets.only(bottom: 16),
-                                  child: _shimmerActivityRow(),
-                                )),
-                      )
-                    : _recentActivity.isEmpty
-                        ? Padding(
-                            padding: const EdgeInsets.all(20),
-                            child: Center(
-                              child: Text(
-                                'No recent activity yet',
-                                style: GoogleFonts.poppins(
-                                    fontSize: 13,
-                                    color: AppColors.textMuted),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: AppColors.card,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: _isLoading
+              ? Column(
+                  children: List.generate(
+                      3,
+                      (i) => Padding(
+                            padding: const EdgeInsets.only(bottom: 16),
+                            child: _shimmerActivityRow(),
+                          )),
+                )
+              : _recentActivity.isEmpty
+                  ? Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Center(
+                        child: Text(
+                          'No recent activity yet',
+                          style: GoogleFonts.poppins(
+                              fontSize: 13, color: AppColors.textMuted),
+                        ),
+                      ),
+                    )
+                  : Column(
+                      children: _recentActivity.asMap().entries.map((entry) {
+                        final i = entry.key;
+                        final item = entry.value;
+                        final isLast = i == _recentActivity.length - 1;
+                        return Column(
+                          children: [
+                            _buildActivityRow(item),
+                            if (!isLast)
+                              const Padding(
+                                padding: EdgeInsets.symmetric(vertical: 8),
+                                child: Divider(color: AppColors.border, height: 1),
                               ),
-                            ),
-                          )
-                        : Column(
-                            children: _recentActivity
-                                .asMap()
-                                .entries
-                                .map((entry) {
-                              final i = entry.key;
-                              final activity = entry.value;
-                              final isLast =
-                                  i == _recentActivity.length - 1;
-                              return Column(
-                                children: [
-                                  _buildActivityRow(activity),
-                                  if (!isLast)
-                                    const Padding(
-                                      padding: EdgeInsets.symmetric(
-                                          vertical: 8),
-                                      child: Divider(
-                                          color: AppColors.border,
-                                          height: 1),
-                                    ),
-                                ],
-                              );
-                            }).toList(),
-                          ),
-              ),
-            ],
+                          ],
+                        );
+                      }).toList(),
+                    ),
+        ),
+      ],
+    );
+
+    final quickActions = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Quick Actions',
+          style: GoogleFonts.poppins(
+            fontSize: 18,
+            fontWeight: FontWeight.w600,
+            color: AppColors.textPrimary,
           ),
         ),
-        const SizedBox(width: 20),
-
-        // Quick Actions + Top areas
-        Expanded(
-          flex: 2,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Quick Actions',
-                style: GoogleFonts.poppins(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 14),
-              _buildQuickAction(
-                  'Manage Drivers',
-                  Icons.local_shipping_rounded,
-                  Colors.green),
-              const SizedBox(height: 8),
-              _buildQuickAction(
-                  'View Events', Icons.event_rounded, AppColors.accent),
-              const SizedBox(height: 8),
-              _buildQuickAction('Send Notification',
-                  Icons.notifications_rounded, AppColors.blue),
-              const SizedBox(height: 8),
-              _buildQuickAction('Customer Requests',
-                  Icons.inbox_rounded, Colors.orange),
-              const SizedBox(height: 20),
-
-              // Pending alerts box
-              if (_pendingRequests > 0)
+        const SizedBox(height: 14),
+        _buildQuickAction(
+            'Manage Drivers', Icons.local_shipping_rounded, Colors.green),
+        const SizedBox(height: 8),
+        _buildQuickAction(
+            'View Events', Icons.event_rounded, AppColors.accent),
+        const SizedBox(height: 8),
+        _buildQuickAction(
+            'Send Notification', Icons.notifications_rounded, AppColors.blue),
+        const SizedBox(height: 8),
+        _buildQuickAction(
+            'Customer Requests', Icons.inbox_rounded, Colors.orange),
+        const SizedBox(height: 20),
+        if (_pendingRequests > 0)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: Colors.orange.withOpacity(0.07),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: Colors.orange.withOpacity(0.3)),
+            ),
+            child: Row(
+              children: [
                 Container(
-                  padding: const EdgeInsets.all(14),
+                  padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: Colors.orange.withOpacity(0.07),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                        color: Colors.orange.withOpacity(0.3)),
+                    color: Colors.orange.withOpacity(0.2),
+                    borderRadius: BorderRadius.circular(10),
                   ),
-                  child: Row(
+                  child: const Icon(Icons.warning_amber_rounded,
+                      color: Colors.orange, size: 18),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: Colors.orange.withOpacity(0.2),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: const Icon(Icons.warning_amber_rounded,
-                            color: Colors.orange, size: 18),
+                      Text(
+                        '$_pendingRequests Pending Request${_pendingRequests > 1 ? 's' : ''}',
+                        style: GoogleFonts.poppins(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.orange),
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '$_pendingRequests Pending Request${_pendingRequests > 1 ? 's' : ''}',
-                              style: GoogleFonts.poppins(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: Colors.orange),
-                            ),
-                            Text(
-                              'Customers waiting for assignment',
-                              style: GoogleFonts.poppins(
-                                  fontSize: 10,
-                                  color: AppColors.textMuted),
-                            ),
-                          ],
-                        ),
+                      Text(
+                        'Customers waiting for assignment',
+                        style: GoogleFonts.poppins(
+                            fontSize: 10, color: AppColors.textMuted),
                       ),
                     ],
                   ),
                 ),
-            ],
+              ],
+            ),
           ),
-        ),
       ],
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 700) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              activity,
+              const SizedBox(height: 24),
+              quickActions,
+            ],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(flex: 3, child: activity),
+            const SizedBox(width: 20),
+            Expanded(flex: 2, child: quickActions),
+          ],
+        );
+      },
     );
   }
 
