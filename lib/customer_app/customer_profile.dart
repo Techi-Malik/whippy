@@ -206,8 +206,11 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
     });
   }
 
-  // 🔥 Pick image from gallery
+  // 🔥 Pick image from gallery — temporarily disabled
   Future<void> _pickImage() async {
+    // Profile photo upload is commented out for now.
+    return;
+    /*
     try {
       final XFile? image = await _imagePicker.pickImage(
         source: ImageSource.gallery,
@@ -231,10 +234,14 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
         ),
       );
     }
+    */
   }
 
-  // 🔥 Upload profile image to Firebase Storage
+  // 🔥 Upload profile image to Firebase Storage — temporarily disabled
   Future<String?> _uploadProfileImage() async {
+    // Profile photo upload is commented out for now.
+    return _profileImageUrl;
+    /*
     if (_profileImage == null) return _profileImageUrl;
 
     final uid = _customerId ?? _auth.currentUser?.uid;
@@ -261,7 +268,6 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
         throw Exception('Selected image is empty');
       }
 
-      // Unique path per user — overwrite previous profile photo
       final storageRef = _storage
           .ref()
           .child('profile_images')
@@ -295,7 +301,6 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
         throw Exception('Upload failed (${snapshot.state})');
       }
 
-      // Use the same reference that received the upload
       final downloadUrl = await storageRef.getDownloadURL();
       return downloadUrl;
     } on FirebaseException catch (e) {
@@ -339,6 +344,7 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
       );
       return _profileImageUrl;
     }
+    */
   }
 
   // 🔥 Save profile data
@@ -348,8 +354,8 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
     setState(() => _isSaving = true);
 
     try {
-      // Upload image if changed
-      String? imageUrl = await _uploadProfileImage();
+      // Profile photo upload temporarily disabled
+      // String? imageUrl = await _uploadProfileImage();
 
       // Prepare update data
       Map<String, dynamic> updateData = {
@@ -362,9 +368,9 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
         'updatedAt': FieldValue.serverTimestamp(),
       };
 
-      if (imageUrl != null) {
-        updateData['profileImage'] = imageUrl;
-      }
+      // if (imageUrl != null) {
+      //   updateData['profileImage'] = imageUrl;
+      // }
 
       // Update Firestore
       await _firestore
@@ -372,13 +378,13 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
           .doc(_customerId)
           .update(updateData);
 
-      // Update local image URL
-      if (imageUrl != null) {
-        setState(() {
-          _profileImageUrl = imageUrl;
-          _profileImage = null;
-        });
-      }
+      // Update local image URL — upload disabled
+      // if (imageUrl != null) {
+      //   setState(() {
+      //     _profileImageUrl = imageUrl;
+      //     _profileImage = null;
+      //   });
+      // }
 
       if (!mounted) return;
 
@@ -742,30 +748,31 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
                     )
                   : null,
             ),
-            if (_isEditing)
-              Positioned(
-                bottom: 0,
-                right: 0,
-                child: GestureDetector(
-                  onTap: _pickImage,
-                  child: Container(
-                    width: 28,
-                    height: 28,
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [AppColors.accent, AppColors.blue],
-                      ),
-                      shape: BoxShape.circle,
-                      border: Border.all(color: AppColors.card, width: 2),
-                    ),
-                    child: const Icon(
-                      Icons.camera_alt_rounded,
-                      color: Colors.white,
-                      size: 14,
-                    ),
-                  ),
-                ),
-              ),
+            // Profile photo upload temporarily disabled
+            // if (_isEditing)
+            //   Positioned(
+            //     bottom: 0,
+            //     right: 0,
+            //     child: GestureDetector(
+            //       onTap: _pickImage,
+            //       child: Container(
+            //         width: 28,
+            //         height: 28,
+            //         decoration: BoxDecoration(
+            //           gradient: const LinearGradient(
+            //             colors: [AppColors.accent, AppColors.blue],
+            //           ),
+            //           shape: BoxShape.circle,
+            //           border: Border.all(color: AppColors.card, width: 2),
+            //         ),
+            //         child: const Icon(
+            //           Icons.camera_alt_rounded,
+            //           color: Colors.white,
+            //           size: 14,
+            //         ),
+            //       ),
+            //     ),
+            //   ),
           ],
         ),
 

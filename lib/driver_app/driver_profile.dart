@@ -444,27 +444,28 @@ class _DriverProfileScreenState extends State<DriverProfileScreen>
                 ),
               ),
             ),
-            if (_isEditing)
-              Positioned(
-                bottom: 0,
-                right: 0,
-                child: Container(
-                  width: 28,
-                  height: 28,
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [AppColors.accent, AppColors.blue],
-                    ),
-                    shape: BoxShape.circle,
-                    border: Border.all(color: AppColors.card, width: 2),
-                  ),
-                  child: const Icon(
-                    Icons.camera_alt_rounded,
-                    color: Colors.white,
-                    size: 14,
-                  ),
-                ),
-              ),
+            // Profile photo upload temporarily disabled
+            // if (_isEditing)
+            //   Positioned(
+            //     bottom: 0,
+            //     right: 0,
+            //     child: Container(
+            //       width: 28,
+            //       height: 28,
+            //       decoration: BoxDecoration(
+            //         gradient: const LinearGradient(
+            //           colors: [AppColors.accent, AppColors.blue],
+            //         ),
+            //         shape: BoxShape.circle,
+            //         border: Border.all(color: AppColors.card, width: 2),
+            //       ),
+            //       child: const Icon(
+            //         Icons.camera_alt_rounded,
+            //         color: Colors.white,
+            //         size: 14,
+            //       ),
+            //     ),
+            //   ),
           ],
         ),
         const SizedBox(width: 20),
