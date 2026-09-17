@@ -1123,8 +1123,27 @@ class _AdminDriversScreenState extends State<AdminDriversScreen> {
   }
 
   // Get counts
-  int get _activeCount => _drivers.where((d) => d['status'] == 'active').length;
-  int get _inactiveCount => _drivers.where((d) => d['status'] == 'inactive').length;
+  int get _activeCount =>
+      _drivers.where((d) => _driverIsActive(d['status'])).length;
+  int get _inactiveCount => _drivers.length - _activeCount;
+
+  bool _driverIsActive(dynamic status) {
+    final s = (status ?? '').toString().toLowerCase();
+    return s == 'active' || s == 'online' || s == 'on_route';
+  }
+
+  String _adminStatusValue(dynamic status) {
+    final s = (status ?? 'inactive').toString().toLowerCase();
+    switch (s) {
+      case 'active':
+      case 'inactive':
+      case 'online':
+      case 'on_route':
+        return s;
+      default:
+        return 'inactive';
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1286,7 +1305,7 @@ class _AdminDriversScreenState extends State<AdminDriversScreen> {
 
   // ==================== DRIVER CARD ====================
   Widget _buildDriverCard(Map<String, dynamic> driver) {
-    final isActive = driver['status'] == 'active';
+    final isActive = _driverIsActive(driver['status']);
     
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
@@ -1454,19 +1473,27 @@ class _AdminDriversScreenState extends State<AdminDriversScreen> {
                       size: 16,
                     ),
                     const SizedBox(width: 8),
-                    Text(
-                      'License: ${driver['licenseNumber']}',
-                      style: GoogleFonts.poppins(
-                        fontSize: 13,
-                        color: AppColors.textPrimary,
+                    Expanded(
+                      child: Text(
+                        'License: ${driver['licenseNumber']}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.poppins(
+                          fontSize: 13,
+                          color: AppColors.textPrimary,
+                        ),
                       ),
                     ),
-                    const Spacer(),
-                    Text(
-                      'ID: ${driver['id']}',
-                      style: GoogleFonts.poppins(
-                        fontSize: 11,
-                        color: AppColors.textMuted,
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        'ID: ${driver['id']}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.poppins(
+                          fontSize: 11,
+                          color: AppColors.textMuted,
+                        ),
                       ),
                     ),
                   ],
@@ -1577,6 +1604,7 @@ class _AdminDriversScreenState extends State<AdminDriversScreen> {
 
   // ==================== ADD DRIVER DIALOG ====================
   void _showAddDriverDialog() {
+    final messenger = ScaffoldMessenger.of(context);
     final nameController = TextEditingController();
     final emailController = TextEditingController();
     final passwordController = TextEditingController(); // 🔥 New password field
@@ -1586,6 +1614,7 @@ class _AdminDriversScreenState extends State<AdminDriversScreen> {
     final licenseController = TextEditingController();
     String selectedStatus = 'active';
     bool isCreating = false;
+    String? dialogError;
 
     showDialog(
       context: context,
@@ -1630,6 +1659,37 @@ class _AdminDriversScreenState extends State<AdminDriversScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    if (dialogError != null) ...[
+                      Container(
+                        width: double.infinity,
+                        margin: const EdgeInsets.only(bottom: 14),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: Colors.red.withOpacity(0.12),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                              color: Colors.red.withOpacity(0.4)),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Icon(Icons.error_outline_rounded,
+                                color: Colors.red, size: 18),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                dialogError!,
+                                style: GoogleFonts.poppins(
+                                  fontSize: 12,
+                                  color: Colors.red,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                     _buildDialogField(
                       controller: nameController,
                       label: 'Full Name',
@@ -1698,6 +1758,8 @@ class _AdminDriversScreenState extends State<AdminDriversScreen> {
                         items: const [
                           DropdownMenuItem(value: 'active', child: Text('Active')),
                           DropdownMenuItem(value: 'inactive', child: Text('Inactive')),
+                          DropdownMenuItem(value: 'online', child: Text('Online')),
+                          DropdownMenuItem(value: 'on_route', child: Text('On Route')),
                         ],
                         onChanged: (value) {
                           if (value != null) {
@@ -1739,18 +1801,15 @@ class _AdminDriversScreenState extends State<AdminDriversScreen> {
                         vehicleTypeController.text.isEmpty ||
                         vehicleNumberController.text.isEmpty ||
                         licenseController.text.isEmpty) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Please fill all fields'),
-                          backgroundColor: Colors.red,
-                          behavior: SnackBarBehavior.floating,
-                        ),
-                      );
+                      setDialogState(() {
+                        dialogError = 'Please fill all fields';
+                      });
                       return;
                     }
 
                     setDialogState(() {
                       isCreating = true;
+                      dialogError = null;
                     });
 
                     try {
@@ -1779,8 +1838,7 @@ class _AdminDriversScreenState extends State<AdminDriversScreen> {
                       // 🔥 Step 3: Close dialog
                       Navigator.pop(context);
 
-                      // Show success message
-                      ScaffoldMessenger.of(context).showSnackBar(
+                      messenger.showSnackBar(
                         SnackBar(
                           content: Text('Driver added successfully! Password: ${passwordController.text}'),
                           backgroundColor: Colors.green,
@@ -1802,25 +1860,13 @@ class _AdminDriversScreenState extends State<AdminDriversScreen> {
                         error = 'Invalid email address';
                       }
                       
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(error),
-                          backgroundColor: Colors.red,
-                          behavior: SnackBarBehavior.floating,
-                        ),
-                      );
                       setDialogState(() {
+                        dialogError = error;
                         isCreating = false;
                       });
                     } catch (e) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text('Error: $e'),
-                          backgroundColor: Colors.red,
-                          behavior: SnackBarBehavior.floating,
-                        ),
-                      );
                       setDialogState(() {
+                        dialogError = 'Error: $e';
                         isCreating = false;
                       });
                     }
@@ -1855,14 +1901,16 @@ class _AdminDriversScreenState extends State<AdminDriversScreen> {
 
   // ==================== EDIT DRIVER DIALOG ====================
   void _showEditDriverDialog(Map<String, dynamic> driver) {
+    final messenger = ScaffoldMessenger.of(context);
     final nameController = TextEditingController(text: driver['name']);
     final emailController = TextEditingController(text: driver['email']);
     final phoneController = TextEditingController(text: driver['phone']);
     final vehicleTypeController = TextEditingController(text: driver['vehicleType']);
     final vehicleNumberController = TextEditingController(text: driver['vehicleNumber']);
     final licenseController = TextEditingController(text: driver['licenseNumber']);
-    String selectedStatus = driver['status'];
+    String selectedStatus = _adminStatusValue(driver['status']);
     bool isUpdating = false;
+    String? dialogError;
 
     showDialog(
       context: context,
@@ -1907,6 +1955,37 @@ class _AdminDriversScreenState extends State<AdminDriversScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    if (dialogError != null) ...[
+                      Container(
+                        width: double.infinity,
+                        margin: const EdgeInsets.only(bottom: 14),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: Colors.red.withOpacity(0.12),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                              color: Colors.red.withOpacity(0.4)),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Icon(Icons.error_outline_rounded,
+                                color: Colors.red, size: 18),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                dialogError!,
+                                style: GoogleFonts.poppins(
+                                  fontSize: 12,
+                                  color: Colors.red,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                     _buildDialogField(
                       controller: nameController,
                       label: 'Full Name',
@@ -1966,6 +2045,8 @@ class _AdminDriversScreenState extends State<AdminDriversScreen> {
                         items: const [
                           DropdownMenuItem(value: 'active', child: Text('Active')),
                           DropdownMenuItem(value: 'inactive', child: Text('Inactive')),
+                          DropdownMenuItem(value: 'online', child: Text('Online')),
+                          DropdownMenuItem(value: 'on_route', child: Text('On Route')),
                         ],
                         onChanged: (value) {
                           if (value != null) {
@@ -2001,6 +2082,7 @@ class _AdminDriversScreenState extends State<AdminDriversScreen> {
                   onPressed: isUpdating ? null : () async {
                     setDialogState(() {
                       isUpdating = true;
+                      dialogError = null;
                     });
 
                     try {
@@ -2017,7 +2099,7 @@ class _AdminDriversScreenState extends State<AdminDriversScreen> {
 
                       Navigator.pop(context);
                       
-                      ScaffoldMessenger.of(context).showSnackBar(
+                      messenger.showSnackBar(
                         SnackBar(
                           content: Text('Driver updated successfully!'),
                           backgroundColor: Colors.blue,
@@ -2028,14 +2110,8 @@ class _AdminDriversScreenState extends State<AdminDriversScreen> {
                         ),
                       );
                     } catch (e) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text('Error updating driver: $e'),
-                          backgroundColor: Colors.red,
-                          behavior: SnackBarBehavior.floating,
-                        ),
-                      );
                       setDialogState(() {
+                        dialogError = 'Error updating driver: $e';
                         isUpdating = false;
                       });
                     }

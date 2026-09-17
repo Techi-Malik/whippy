@@ -5,6 +5,10 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:whippy_bois/utlis/app_theme.dart';
 import 'package:whippy_bois/web_admin/widgets/admin_shell.dart';
+import 'package:whippy_bois/web_admin/drivers_managment.dart';
+import 'package:whippy_bois/web_admin/event_requests.dart';
+import 'package:whippy_bois/web_admin/Admin_notification_screen.dart';
+import 'package:whippy_bois/web_admin/customer_req.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
   const AdminDashboardScreen({super.key});
@@ -950,19 +954,58 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         ),
         const SizedBox(height: 14),
         _buildQuickAction(
-            'Manage Drivers', Icons.local_shipping_rounded, Colors.green),
+            'Manage Drivers',
+            Icons.local_shipping_rounded,
+            Colors.green,
+            () => Navigator.pushReplacement(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => const AdminDriversScreen()),
+                )),
         const SizedBox(height: 8),
         _buildQuickAction(
-            'View Events', Icons.event_rounded, AppColors.accent),
+            'View Events',
+            Icons.event_rounded,
+            AppColors.accent,
+            () => Navigator.pushReplacement(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => const AdminEventRequestsScreen()),
+                )),
         const SizedBox(height: 8),
         _buildQuickAction(
-            'Send Notification', Icons.notifications_rounded, AppColors.blue),
+            'Send Notification',
+            Icons.notifications_rounded,
+            AppColors.blue,
+            () => Navigator.pushReplacement(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) =>
+                          const AdminNotificationControlScreen()),
+                )),
         const SizedBox(height: 8),
         _buildQuickAction(
-            'Customer Requests', Icons.inbox_rounded, Colors.orange),
+            'Customer Requests',
+            Icons.inbox_rounded,
+            Colors.orange,
+            () => Navigator.pushReplacement(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) =>
+                          const AdminCustomerRequestsScreen()),
+                )),
         const SizedBox(height: 20),
         if (_pendingRequests > 0)
-          Container(
+          Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: () => Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(
+                    builder: (_) => const AdminCustomerRequestsScreen()),
+              ),
+              borderRadius: BorderRadius.circular(14),
+              child: Container(
             width: double.infinity,
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
@@ -1002,6 +1045,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   ),
                 ),
               ],
+            ),
+          ),
             ),
           ),
       ],
@@ -1087,7 +1132,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   Widget _buildQuickAction(
-      String label, IconData icon, Color color) {
+      String label, IconData icon, Color color, VoidCallback onTap) {
     return Container(
       height: 46,
       decoration: BoxDecoration(
@@ -1098,7 +1143,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          onTap: () {},
+          onTap: onTap,
           borderRadius: BorderRadius.circular(12),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14),

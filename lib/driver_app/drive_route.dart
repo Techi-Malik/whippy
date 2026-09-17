@@ -2761,6 +2761,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import 'package:dart_jsonwebtoken/dart_jsonwebtoken.dart';
+import 'package:whippy_bois/driver_app/main_screen.dart';
 import 'package:whippy_bois/utlis/app_theme.dart';
 
 class FcmV1Service {
@@ -3231,11 +3232,19 @@ class RouteFirebaseService {
         'streetId': street.id,
         'streetName': street.name,
         'area': street.area,
-        'driverId': user.uid,
+        'senderDriverId': user.uid,
         'driverName': driverName,
         'message': '🚚 $driverName is coming to ${street.name} today!',
+        'title': '🚚 Driver is heading to ${street.area}!',
+        'body':
+            '$driverName is coming to ${street.name} today.\n🛒 In the van: $itemsText',
         'type': 'driver_coming',
+        'audience': 'customer',
+        'forCustomer': true,
+        'forDriver': false,
+        'read': false,
         'sentAt': FieldValue.serverTimestamp(),
+        'createdAt': FieldValue.serverTimestamp(),
         'status': success ? 'sent' : 'failed',
         'recipientCount': street.customerCount,
       });
@@ -3804,7 +3813,10 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
       child: Row(
         children: [
-          _circleBtn(Icons.arrow_back_rounded, () => Navigator.pop(context)),
+          _circleBtn(
+            Icons.arrow_back_rounded,
+            () => DriverMainScreen.goToTab(context, 0),
+          ),
           const SizedBox(width: 14),
           Expanded(
             child: Column(

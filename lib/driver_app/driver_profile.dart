@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:whippy_bois/driver_app/drive_login.dart';
+import 'package:whippy_bois/auth/role_login.dart';
+import 'package:whippy_bois/driver_app/main_screen.dart';
 import 'package:whippy_bois/utlis/app_theme.dart';
 
 class DriverProfileScreen extends StatefulWidget {
@@ -212,7 +213,10 @@ class _DriverProfileScreenState extends State<DriverProfileScreen>
       if (!mounted) return;
       Navigator.pushAndRemoveUntil(
         context,
-        MaterialPageRoute(builder: (context) => const DriverLoginScreen()),
+        MaterialPageRoute(
+          builder: (context) =>
+              const RoleLoginScreen(initialRole: LoginRole.driver),
+        ),
         (route) => false,
       );
     }
@@ -329,7 +333,7 @@ class _DriverProfileScreenState extends State<DriverProfileScreen>
               border: Border.all(color: AppColors.border),
             ),
             child: IconButton(
-              onPressed: () => Navigator.pop(context),
+              onPressed: () => DriverMainScreen.goToTab(context, 0),
               icon: const Icon(
                 Icons.arrow_back_rounded,
                 color: AppColors.textPrimary,

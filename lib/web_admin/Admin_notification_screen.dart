@@ -7,8 +7,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:http/http.dart' as http;
 import 'package:dart_jsonwebtoken/dart_jsonwebtoken.dart';
 import 'package:whippy_bois/utlis/app_theme.dart';
-import 'package:whippy_bois/web_admin/widgets/admin_sidebar.dart';
-import 'package:whippy_bois/web_admin/widgets/admin_header.dart';
+import 'package:whippy_bois/web_admin/widgets/admin_shell.dart';
 
 class _FcmService {
   static const _serviceAccount = {
@@ -71,6 +70,7 @@ class _FcmService {
     required String title,
     required String body,
     Map<String, String> data = const {},
+    String channelId = 'customer_alerts',
   }) async {
     try {
       final token = await _getToken();
@@ -94,7 +94,7 @@ class _FcmService {
               'priority': 'high',
               'notification': {
                 'sound': 'default',
-                'channel_id': 'driver_alerts',
+                'channel_id': channelId,
               },
             },
             'apns': {
@@ -258,6 +258,7 @@ class _AdminNotificationControlScreenState
       TextEditingController();
 
   String _targetType = 'area'; // 'area', 'street', 'all', 'custom'
+  String _audience = 'customer'; // 'customer' | 'driver'
   String? _selectedAreaId;
   String? _selectedStreetId;
   Set<String> _selectedAreaIds = {};
@@ -388,27 +389,34 @@ class _AdminNotificationControlScreenState
       return;
     }
 
-    if (!_sendToAll &&
-        _targetType == 'area' &&
-        _selectedAreaIds.isEmpty) {
-      _showSnack('Please select at least one area', isError: true);
-      return;
-    }
+    if (_audience == 'customer') {
+      if (!_sendToAll &&
+          _targetType == 'area' &&
+          _selectedAreaIds.isEmpty) {
+        _showSnack('Please select at least one area', isError: true);
+        return;
+      }
 
-    if (_targetType == 'street' && _selectedStreetId == null) {
-      _showSnack('Please select a street', isError: true);
-      return;
-    }
+      if (_targetType == 'street' && _selectedStreetId == null) {
+        _showSnack('Please select a street', isError: true);
+        return;
+      }
 
-    if (_targetType == 'custom' &&
-        _customTopicCtrl.text.trim().isEmpty) {
-      _showSnack('Please enter a custom topic', isError: true);
-      return;
+      if (_targetType == 'custom' &&
+          _customTopicCtrl.text.trim().isEmpty) {
+        _showSnack('Please enter a custom topic', isError: true);
+        return;
+      }
     }
 
     setState(() => _isSending = true);
 
     try {
+      if (_audience == 'driver') {
+        await _sendToDrivers(title, body);
+        return;
+      }
+
       int totalSent = 0;
       int totalRecipients = 0;
       List<String> sentTopics = [];
@@ -427,7 +435,9 @@ class _AdminNotificationControlScreenState
               'targetType': 'area',
               'targetId': area.id,
               'targetName': area.name,
+              'audience': 'customer',
             },
+            channelId: 'customer_alerts',
           );
           if (success) {
             totalSent++;
@@ -467,7 +477,9 @@ class _AdminNotificationControlScreenState
               'targetType': 'area',
               'targetId': areaId,
               'targetName': area.name,
+              'audience': 'customer',
             },
+            channelId: 'customer_alerts',
           );
           totalRecipients += area.customerCount;
 
@@ -499,7 +511,9 @@ class _AdminNotificationControlScreenState
             'targetType': 'street',
             'targetId': streetId,
             'targetName': streetName,
+            'audience': 'customer',
           },
+          channelId: 'customer_alerts',
         );
 
         await _saveNotification(
@@ -524,7 +538,9 @@ class _AdminNotificationControlScreenState
             'targetType': 'custom',
             'targetId': topic,
             'targetName': topic,
+            'audience': 'customer',
           },
+          channelId: 'customer_alerts',
         );
 
         await _saveNotification(
@@ -553,6 +569,53 @@ class _AdminNotificationControlScreenState
     }
   }
 
+  Future<void> _sendToDrivers(String title, String body) async {
+    final success = await _FcmService.sendToTopic(
+      topic: 'all_drivers',
+      title: title,
+      body: body,
+      data: {
+        'type': 'admin_notification',
+        'targetType': 'all_drivers',
+        'audience': 'driver',
+      },
+      channelId: 'driver_alerts',
+    );
+
+    final drivers = await _firestore.collection('drivers').get();
+    for (final doc in drivers.docs) {
+      await _firestore.collection('notifications').add({
+        'title': title,
+        'body': body,
+        'message': body,
+        'driverId': doc.id,
+        'audience': 'driver',
+        'forDriver': true,
+        'forCustomer': false,
+        'targetType': 'all_drivers',
+        'targetId': 'all_drivers',
+        'targetName': 'All Drivers',
+        'topic': 'all_drivers',
+        'recipientCount': drivers.size,
+        'status': success ? 'sent' : 'failed',
+        'type': 'admin_notification',
+        'read': false,
+        'sentAt': FieldValue.serverTimestamp(),
+        'createdAt': FieldValue.serverTimestamp(),
+        'sentBy': _auth.currentUser?.email ?? 'admin',
+        'source': 'admin_notification_control',
+      });
+    }
+
+    if (mounted) {
+      _titleCtrl.clear();
+      _bodyCtrl.clear();
+      _showSnack(success
+          ? 'Sent to ${drivers.size} driver${drivers.size == 1 ? '' : 's'}'
+          : 'Saved for drivers, but push delivery failed');
+    }
+  }
+
   Future<void> _saveNotification({
     required String title,
     required String body,
@@ -573,7 +636,13 @@ class _AdminNotificationControlScreenState
       'topic': topic,
       'recipientCount': recipients,
       'status': status,
+      'audience': 'customer',
+      'forCustomer': true,
+      'forDriver': false,
+      'type': 'admin_notification',
+      'read': false,
       'sentAt': FieldValue.serverTimestamp(),
+      'createdAt': FieldValue.serverTimestamp(),
       'sentBy': _auth.currentUser?.email ?? 'admin',
       'source': 'admin_notification_control',
     });
@@ -608,108 +677,128 @@ class _AdminNotificationControlScreenState
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [Color(0xFF0A0F1E), Color(0xFF0D1824)],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
+    return AdminShell(
+      currentIndex: 5,
+      title: 'Notifications',
+      body: Column(
+        children: [
+          Container(
+            margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: AppColors.card,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: AnimatedBuilder(
+              animation: _tabController,
+              builder: (context, _) {
+                return Row(
+                  children: [
+                    Expanded(
+                      child: _mainTabChip(
+                        index: 0,
+                        label: 'Send',
+                        icon: Icons.send_rounded,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _mainTabChip(
+                        index: 1,
+                        label: 'History',
+                        icon: Icons.history_rounded,
+                        badge: _notifHistory.isNotEmpty
+                            ? '${_notifHistory.length}'
+                            : null,
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+          Expanded(
+            child: _isLoading
+                ? Center(
+                    child: CircularProgressIndicator(
+                        color: AppColors.accent))
+                : TabBarView(
+                    controller: _tabController,
+                    children: [
+                      _buildSendTab(),
+                      _buildHistoryTab(),
+                    ],
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _mainTabChip({
+    required int index,
+    required String label,
+    required IconData icon,
+    String? badge,
+  }) {
+    final selected = _tabController.index == index;
+    return GestureDetector(
+      onTap: () {
+        if (_tabController.index != index) {
+          _tabController.animateTo(index);
+        }
+      },
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        decoration: BoxDecoration(
+          gradient: selected
+              ? const LinearGradient(
+                  colors: [AppColors.accent, AppColors.blue])
+              : null,
+          color: selected ? null : Colors.black.withOpacity(0.2),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: selected ? Colors.transparent : AppColors.border,
           ),
         ),
         child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const AdminSidebar(currentIndex: 6),
-            Expanded(
-              child: Column(
-                children: [
-                  const AdminHeader(
-                      title: 'Customer Notification Control'),
-                  Container(
-                    margin: const EdgeInsets.fromLTRB(24, 12, 24, 0),
-                    decoration: BoxDecoration(
-                      color: AppColors.card,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: AppColors.border),
-                    ),
-                    child: TabBar(
-                      controller: _tabController,
-                      indicator: BoxDecoration(
-                        gradient: const LinearGradient(
-                            colors: [AppColors.accent, AppColors.blue]),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      labelColor: Colors.white,
-                      unselectedLabelColor: AppColors.textMuted,
-                      labelStyle: GoogleFonts.poppins(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600),
-                      unselectedLabelStyle:
-                          GoogleFonts.poppins(fontSize: 14),
-                      dividerColor: Colors.transparent,
-                      tabs: [
-                        Tab(
-                          child: Row(
-                            mainAxisAlignment:
-                                MainAxisAlignment.center,
-                            children: const [
-                              Icon(Icons.send_rounded, size: 16),
-                              SizedBox(width: 8),
-                              Text('Send Notification'),
-                            ],
-                          ),
-                        ),
-                        Tab(
-                          child: Row(
-                            mainAxisAlignment:
-                                MainAxisAlignment.center,
-                            children: [
-                              const Icon(
-                                  Icons.history_rounded,
-                                  size: 16),
-                              const SizedBox(width: 8),
-                              const Text('History'),
-                              if (_notifHistory.isNotEmpty) ...[
-                                const SizedBox(width: 6),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 7, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.accent,
-                                    borderRadius:
-                                        BorderRadius.circular(20),
-                                  ),
-                                  child: Text(
-                                      '${_notifHistory.length}',
-                                      style: const TextStyle(
-                                          fontSize: 10,
-                                          color: Colors.white,
-                                          fontWeight:
-                                              FontWeight.w700)),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Expanded(
-                    child: _isLoading
-                        ? Center(
-                            child: CircularProgressIndicator(
-                                color: AppColors.accent))
-                        : TabBarView(
-                            controller: _tabController,
-                            children: [
-                              _buildSendTab(),
-                              _buildHistoryTab(),
-                            ],
-                          ),
-                  ),
-                ],
+            Icon(icon,
+                size: 16,
+                color: selected ? Colors.white : AppColors.textMuted),
+            const SizedBox(width: 8),
+            Text(
+              label,
+              style: GoogleFonts.poppins(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: selected ? Colors.white : AppColors.textMuted,
               ),
             ),
+            if (badge != null) ...[
+              const SizedBox(width: 6),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: BoxDecoration(
+                  color: selected
+                      ? Colors.white.withOpacity(0.25)
+                      : AppColors.accent,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  badge,
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -721,82 +810,228 @@ class _AdminNotificationControlScreenState
   // ══════════════════════════════════════════════════════
 
   Widget _buildSendTab() {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // LEFT: Compose
-        Expanded(
-          flex: 3,
-          child: SingleChildScrollView(
-            physics: const BouncingScrollPhysics(),
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _buildComposeHeader(),
-                const SizedBox(height: 20),
-                _buildTemplates(),
-                const SizedBox(height: 20),
-                _buildMessageComposer(),
-                const SizedBox(height: 20),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isNarrow = constraints.maxWidth < 720;
+        final compose = SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          padding: EdgeInsets.all(isNarrow ? 16 : 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildComposeHeader(isNarrow: isNarrow),
+              const SizedBox(height: 20),
+              _buildAudienceSelector(),
+              const SizedBox(height: 20),
+              _buildTemplates(),
+              const SizedBox(height: 20),
+              _buildMessageComposer(),
+              const SizedBox(height: 20),
+              if (_audience == 'customer') ...[
                 _buildTargetSelector(),
                 const SizedBox(height: 24),
-                _buildSendButton(),
-                const SizedBox(height: 24),
               ],
-            ),
+              _buildSendButton(),
+              const SizedBox(height: 24),
+            ],
           ),
-        ),
+        );
 
-        // RIGHT: Preview + Area stats
-        Container(
-          width: 300,
-          decoration: BoxDecoration(
-            border: Border(
-                left: BorderSide(color: AppColors.border)),
+        final preview = SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          padding: EdgeInsets.all(isNarrow ? 16 : 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildPreviewCard(),
+              const SizedBox(height: 20),
+              _buildAreaStatsPanel(),
+            ],
           ),
-          child: SingleChildScrollView(
+        );
+
+        if (isNarrow) {
+          return SingleChildScrollView(
             physics: const BouncingScrollPhysics(),
-            padding: const EdgeInsets.all(20),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _buildPreviewCard(),
-                const SizedBox(height: 20),
-                _buildAreaStatsPanel(),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildComposeHeader(isNarrow: true),
+                      const SizedBox(height: 20),
+                      _buildAudienceSelector(),
+                      const SizedBox(height: 20),
+                      _buildTemplates(),
+                      const SizedBox(height: 20),
+                      _buildMessageComposer(),
+                      const SizedBox(height: 20),
+                      if (_audience == 'customer') ...[
+                        _buildTargetSelector(),
+                        const SizedBox(height: 24),
+                      ],
+                      _buildSendButton(),
+                      const SizedBox(height: 24),
+                      _buildPreviewCard(),
+                      const SizedBox(height: 20),
+                      _buildAreaStatsPanel(),
+                      const SizedBox(height: 24),
+                    ],
+                  ),
+                ),
               ],
             ),
-          ),
-        ),
-      ],
+          );
+        }
+
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(flex: 3, child: compose),
+            Container(
+              width: 300,
+              decoration: BoxDecoration(
+                border: Border(left: BorderSide(color: AppColors.border)),
+              ),
+              child: preview,
+            ),
+          ],
+        );
+      },
     );
   }
 
-  Widget _buildComposeHeader() {
-    return Row(
-      children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Compose Notification',
-                style: GoogleFonts.poppins(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary)),
-            Text(
-              '${_areas.length} areas • $_totalAreaCustomers total customers',
+  Widget _buildAudienceSelector() {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Send to',
               style: GoogleFonts.poppins(
-                  fontSize: 13, color: AppColors.textMuted),
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary)),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: _audienceChip(
+                  value: 'customer',
+                  label: 'Customers',
+                  icon: Icons.people_rounded,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _audienceChip(
+                  value: 'driver',
+                  label: 'Drivers',
+                  icon: Icons.local_shipping_rounded,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _audienceChip({
+    required String value,
+    required String label,
+    required IconData icon,
+  }) {
+    final selected = _audience == value;
+    return GestureDetector(
+      onTap: () => setState(() => _audience = value),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        decoration: BoxDecoration(
+          gradient: selected
+              ? const LinearGradient(
+                  colors: [AppColors.accent, AppColors.blue])
+              : null,
+          color: selected ? null : Colors.black.withOpacity(0.2),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: selected ? Colors.transparent : AppColors.border,
+          ),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon,
+                size: 16,
+                color: selected ? Colors.white : AppColors.textMuted),
+            const SizedBox(width: 8),
+            Text(
+              label,
+              style: GoogleFonts.poppins(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: selected ? Colors.white : AppColors.textMuted,
+              ),
             ),
           ],
         ),
-        const Spacer(),
-        // Quick stats
-        _statBadge(Icons.people_rounded,
-            '$_totalAreaCustomers', 'Reachable', AppColors.accent),
-        const SizedBox(width: 10),
-        _statBadge(Icons.location_city_rounded,
-            '${_areas.length}', 'Areas', AppColors.blue),
+      ),
+    );
+  }
+
+  Widget _buildComposeHeader({bool isNarrow = false}) {
+    final titleBlock = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Compose Notification',
+            style: GoogleFonts.poppins(
+                fontSize: isNarrow ? 18 : 22,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary)),
+        Text(
+          '${_areas.length} areas • $_totalAreaCustomers total customers',
+          style: GoogleFonts.poppins(
+              fontSize: 13, color: AppColors.textMuted),
+        ),
+      ],
+    );
+
+    final badges = Wrap(
+      spacing: 10,
+      runSpacing: 8,
+      children: [
+        _statBadge(Icons.people_rounded, '$_totalAreaCustomers', 'Reachable',
+            AppColors.accent),
+        _statBadge(Icons.location_city_rounded, '${_areas.length}', 'Areas',
+            AppColors.blue),
+      ],
+    );
+
+    if (isNarrow) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          titleBlock,
+          const SizedBox(height: 12),
+          badges,
+        ],
+      );
+    }
+
+    return Row(
+      children: [
+        Expanded(child: titleBlock),
+        const SizedBox(width: 12),
+        badges,
       ],
     );
   }
@@ -851,52 +1086,71 @@ class _AdminNotificationControlScreenState
           ],
         ),
         const SizedBox(height: 10),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: _templates
-                .map((t) => GestureDetector(
-                      onTap: () {
-                        setState(() {
-                          _titleCtrl.text = t['title']!;
-                          _bodyCtrl.text = t['body']!;
-                        });
-                      },
-                      child: Container(
-                        margin: const EdgeInsets.only(right: 8),
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 8),
-                        decoration: BoxDecoration(
-                          color: AppColors.card,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: AppColors.border),
-                        ),
-                        child: Column(
-                          crossAxisAlignment:
-                              CrossAxisAlignment.start,
-                          children: [
-                            Text(t['title']!,
-                                style: GoogleFonts.poppins(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.textPrimary)),
-                            SizedBox(
-                              width: 160,
-                              child: Text(t['body']!,
-                                  style: GoogleFonts.poppins(
-                                      fontSize: 10,
-                                      color: AppColors.textMuted),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ))
-                .toList(),
-          ),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final narrow = constraints.maxWidth < 420;
+            if (narrow) {
+              return Column(
+                children: _templates
+                    .map((t) => Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: _templateChip(t, fullWidth: true),
+                        ))
+                    .toList(),
+              );
+            }
+            return SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: _templates
+                    .map((t) => Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: _templateChip(t),
+                        ))
+                    .toList(),
+              ),
+            );
+          },
         ),
       ],
+    );
+  }
+
+  Widget _templateChip(Map<String, String> t, {bool fullWidth = false}) {
+    return GestureDetector(
+      onTap: () {
+        setState(() {
+          _titleCtrl.text = t['title']!;
+          _bodyCtrl.text = t['body']!;
+        });
+      },
+      child: Container(
+        width: fullWidth ? double.infinity : 200,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: AppColors.card,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(t['title']!,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.poppins(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary)),
+            const SizedBox(height: 2),
+            Text(t['body']!,
+                style: GoogleFonts.poppins(
+                    fontSize: 10, color: AppColors.textMuted),
+                maxLines: fullWidth ? 2 : 1,
+                overflow: TextOverflow.ellipsis),
+          ],
+        ),
+      ),
     );
   }
 
@@ -950,23 +1204,32 @@ class _AdminNotificationControlScreenState
             ),
             child: TextField(
               controller: _bodyCtrl,
-              maxLines: 3,
+              maxLines: 4,
+              minLines: 3,
               style: GoogleFonts.poppins(
                   color: AppColors.textPrimary, fontSize: 14),
               onChanged: (_) => setState(() {}),
+              textAlignVertical: TextAlignVertical.top,
               decoration: InputDecoration(
-                hintText:
-                    'Enter your message here...',
+                hintText: 'Enter your message here...',
                 hintStyle: GoogleFonts.poppins(
                     color: AppColors.textMuted, fontSize: 13),
-                prefixIcon: const Padding(
-                  padding: EdgeInsets.only(top: 12, left: 12),
-                  child: Icon(Icons.message_rounded,
-                      color: AppColors.accent, size: 18),
+                prefixIcon: const Align(
+                  alignment: Alignment.topCenter,
+                  widthFactor: 1.0,
+                  heightFactor: 1.0,
+                  child: Padding(
+                    padding: EdgeInsets.only(top: 14, left: 8, right: 8),
+                    child: Icon(Icons.message_rounded,
+                        color: AppColors.accent, size: 18),
+                  ),
+                ),
+                prefixIconConstraints: const BoxConstraints(
+                  minWidth: 40,
+                  minHeight: 40,
                 ),
                 border: InputBorder.none,
-                contentPadding: const EdgeInsets.symmetric(
-                    vertical: 14, horizontal: 12),
+                contentPadding: const EdgeInsets.fromLTRB(0, 14, 12, 14),
               ),
             ),
           ),
@@ -1713,217 +1976,368 @@ class _AdminNotificationControlScreenState
       );
     }
 
-    return SingleChildScrollView(
-      physics: const BouncingScrollPhysics(),
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Header
-          Row(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isNarrow = constraints.maxWidth < 720;
+        return SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          padding: EdgeInsets.fromLTRB(
+              isNarrow ? 12 : 24, isNarrow ? 12 : 24, isNarrow ? 12 : 24, 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Notification History',
-                  style: GoogleFonts.poppins(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary)),
-              const SizedBox(width: 10),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: AppColors.accent.withOpacity(0.15),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text('${_notifHistory.length} records',
-                    style: GoogleFonts.poppins(
-                        fontSize: 11, color: AppColors.accent)),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text('Last 50 notifications sent',
-              style: GoogleFonts.poppins(
-                  fontSize: 12, color: AppColors.textMuted)),
-          const SizedBox(height: 20),
-
-          // Table header
-          Container(
-            padding: const EdgeInsets.symmetric(
-                horizontal: 16, vertical: 10),
-            decoration: BoxDecoration(
-              color: AppColors.card,
-              borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(14)),
-              border: Border.all(color: AppColors.border),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                    flex: 3,
-                    child: _tableHeader('Notification')),
-                Expanded(
-                    flex: 2,
-                    child: _tableHeader('Target')),
-                Expanded(
-                    child: _tableHeader('Recipients')),
-                Expanded(
-                    child: _tableHeader('Status')),
-                Expanded(
-                    flex: 2,
-                    child: _tableHeader('Sent')),
-              ],
-            ),
-          ),
-
-          // Table rows
-          ...(_notifHistory.asMap().entries.map((entry) {
-            final i = entry.key;
-            final n = entry.value;
-            final isLast = i == _notifHistory.length - 1;
-            return Container(
-              padding: const EdgeInsets.symmetric(
-                  horizontal: 16, vertical: 12),
-              decoration: BoxDecoration(
-                color: i % 2 == 0
-                    ? AppColors.card
-                    : AppColors.card.withOpacity(0.5),
-                borderRadius: isLast
-                    ? const BorderRadius.vertical(
-                        bottom: Radius.circular(14))
-                    : null,
-                border: Border(
-                  left: BorderSide(color: AppColors.border),
-                  right: BorderSide(color: AppColors.border),
-                  bottom: BorderSide(color: AppColors.border),
-                ),
-              ),
-              child: Row(
+              Row(
                 children: [
-                  // Notification content
                   Expanded(
-                    flex: 3,
-                    child: Column(
-                      crossAxisAlignment:
-                          CrossAxisAlignment.start,
-                      children: [
-                        Text(n.title,
-                            style: GoogleFonts.poppins(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.textPrimary),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis),
-                        Text(n.body,
-                            style: GoogleFonts.poppins(
-                                fontSize: 10,
-                                color: AppColors.textMuted),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis),
-                      ],
-                    ),
-                  ),
-                  // Target
-                  Expanded(
-                    flex: 2,
-                    child: Row(
-                      children: [
-                        Icon(
-                          n.targetType == 'all'
-                              ? Icons.public_rounded
-                              : n.targetType == 'area'
-                                  ? Icons
-                                      .location_city_rounded
-                                  : Icons.streetview_rounded,
-                          size: 12,
-                          color: AppColors.textMuted,
-                        ),
-                        const SizedBox(width: 5),
-                        Expanded(
-                          child: Text(n.targetName,
-                              style: GoogleFonts.poppins(
-                                  fontSize: 11,
-                                  color:
-                                      AppColors.textPrimary),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis),
-                        ),
-                      ],
-                    ),
-                  ),
-                  // Recipients
-                  Expanded(
-                    child: Text('${n.recipientCount}',
+                    child: Text('Notification History',
                         style: GoogleFonts.poppins(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.accent)),
+                            fontSize: isNarrow ? 18 : 20,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textPrimary)),
                   ),
-                  // Status
-                  Expanded(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 7, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: n.status == 'sent'
-                            ? Colors.green.withOpacity(0.12)
-                            : Colors.red.withOpacity(0.12),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            n.status == 'sent'
-                                ? Icons.check_rounded
-                                : Icons.error_outline_rounded,
-                            size: 10,
-                            color: n.status == 'sent'
-                                ? Colors.green
-                                : Colors.red,
-                          ),
-                          const SizedBox(width: 3),
-                          Text(
-                            n.status == 'sent'
-                                ? 'Sent'
-                                : 'Failed',
-                            style: GoogleFonts.poppins(
-                                fontSize: 9,
-                                fontWeight: FontWeight.w600,
-                                color: n.status == 'sent'
-                                    ? Colors.green
-                                    : Colors.red),
-                          ),
-                        ],
-                      ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: AppColors.accent.withOpacity(0.15),
+                      borderRadius: BorderRadius.circular(20),
                     ),
-                  ),
-                  // Sent time
-                  Expanded(
-                    flex: 2,
-                    child: Column(
-                      crossAxisAlignment:
-                          CrossAxisAlignment.start,
-                      children: [
-                        Text(_timeAgo(n.sentAt),
-                            style: GoogleFonts.poppins(
-                                fontSize: 11,
-                                color: AppColors.textPrimary)),
-                        Text(n.sentBy,
-                            style: GoogleFonts.poppins(
-                                fontSize: 9,
-                                color: AppColors.textMuted),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis),
-                      ],
-                    ),
+                    child: Text('${_notifHistory.length} records',
+                        style: GoogleFonts.poppins(
+                            fontSize: 11, color: AppColors.accent)),
                   ),
                 ],
               ),
-            );
-          })),
-          const SizedBox(height: 24),
+              const SizedBox(height: 6),
+              Text('Last 50 notifications sent',
+                  style: GoogleFonts.poppins(
+                      fontSize: 12, color: AppColors.textMuted)),
+              const SizedBox(height: 16),
+              if (isNarrow)
+                ..._notifHistory.map(_buildHistoryCard)
+              else
+                _buildHistoryTable(),
+              const SizedBox(height: 24),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildHistoryCard(NotificationRecord n) {
+    final statusColor =
+        n.status == 'sent' ? Colors.green : Colors.red;
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(n.title,
+                        style: GoogleFonts.poppins(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textPrimary),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis),
+                    if (n.body.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(n.body,
+                          style: GoogleFonts.poppins(
+                              fontSize: 11,
+                              color: AppColors.textMuted),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                    horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: statusColor.withOpacity(0.12),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      n.status == 'sent'
+                          ? Icons.check_rounded
+                          : Icons.error_outline_rounded,
+                      size: 12,
+                      color: statusColor,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      n.status == 'sent' ? 'Sent' : 'Failed',
+                      style: GoogleFonts.poppins(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                          color: statusColor),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              _historyMetaChip(
+                n.targetType == 'all'
+                    ? Icons.public_rounded
+                    : n.targetType == 'area'
+                        ? Icons.location_city_rounded
+                        : Icons.streetview_rounded,
+                n.targetName,
+              ),
+              _historyMetaChip(
+                Icons.people_rounded,
+                '${n.recipientCount} recipients',
+              ),
+              _historyMetaChip(
+                Icons.schedule_rounded,
+                _timeAgo(n.sentAt),
+              ),
+              _historyMetaChip(
+                Icons.person_outline_rounded,
+                n.sentBy,
+              ),
+            ],
+          ),
         ],
+      ),
+    );
+  }
+
+  Widget _historyMetaChip(IconData icon, String label) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: Colors.black.withOpacity(0.2),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 12, color: AppColors.textMuted),
+          const SizedBox(width: 4),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 140),
+            child: Text(
+              label,
+              style: GoogleFonts.poppins(
+                  fontSize: 10, color: AppColors.textPrimary),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHistoryTable() {
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 760),
+          child: IntrinsicWidth(
+            child: Column(
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 16, vertical: 10),
+                  color: AppColors.card,
+                  child: Row(
+                    children: [
+                      SizedBox(
+                          width: 220,
+                          child: _tableHeader('Notification')),
+                      SizedBox(
+                          width: 140, child: _tableHeader('Target')),
+                      SizedBox(
+                          width: 90,
+                          child: _tableHeader('Recipients')),
+                      SizedBox(
+                          width: 90, child: _tableHeader('Status')),
+                      SizedBox(
+                          width: 140, child: _tableHeader('Sent')),
+                    ],
+                  ),
+                ),
+                ...(_notifHistory.asMap().entries.map((entry) {
+                  final i = entry.key;
+                  final n = entry.value;
+                  return Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 12),
+                    decoration: BoxDecoration(
+                      color: i % 2 == 0
+                          ? AppColors.card
+                          : AppColors.card.withOpacity(0.5),
+                      border: Border(
+                        top: BorderSide(color: AppColors.border),
+                      ),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(
+                          width: 220,
+                          child: Column(
+                            crossAxisAlignment:
+                                CrossAxisAlignment.start,
+                            children: [
+                              Text(n.title,
+                                  style: GoogleFonts.poppins(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.textPrimary),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis),
+                              Text(n.body,
+                                  style: GoogleFonts.poppins(
+                                      fontSize: 10,
+                                      color: AppColors.textMuted),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis),
+                            ],
+                          ),
+                        ),
+                        SizedBox(
+                          width: 140,
+                          child: Row(
+                            children: [
+                              Icon(
+                                n.targetType == 'all'
+                                    ? Icons.public_rounded
+                                    : n.targetType == 'area'
+                                        ? Icons.location_city_rounded
+                                        : Icons.streetview_rounded,
+                                size: 12,
+                                color: AppColors.textMuted,
+                              ),
+                              const SizedBox(width: 5),
+                              Expanded(
+                                child: Text(n.targetName,
+                                    style: GoogleFonts.poppins(
+                                        fontSize: 11,
+                                        color:
+                                            AppColors.textPrimary),
+                                    maxLines: 1,
+                                    overflow:
+                                        TextOverflow.ellipsis),
+                              ),
+                            ],
+                          ),
+                        ),
+                        SizedBox(
+                          width: 90,
+                          child: Text('${n.recipientCount}',
+                              style: GoogleFonts.poppins(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.accent)),
+                        ),
+                        SizedBox(
+                          width: 90,
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 7, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: n.status == 'sent'
+                                    ? Colors.green.withOpacity(0.12)
+                                    : Colors.red.withOpacity(0.12),
+                                borderRadius:
+                                    BorderRadius.circular(8),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    n.status == 'sent'
+                                        ? Icons.check_rounded
+                                        : Icons
+                                            .error_outline_rounded,
+                                    size: 10,
+                                    color: n.status == 'sent'
+                                        ? Colors.green
+                                        : Colors.red,
+                                  ),
+                                  const SizedBox(width: 3),
+                                  Text(
+                                    n.status == 'sent'
+                                        ? 'Sent'
+                                        : 'Failed',
+                                    style: GoogleFonts.poppins(
+                                        fontSize: 9,
+                                        fontWeight: FontWeight.w600,
+                                        color: n.status == 'sent'
+                                            ? Colors.green
+                                            : Colors.red),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        SizedBox(
+                          width: 140,
+                          child: Column(
+                            crossAxisAlignment:
+                                CrossAxisAlignment.start,
+                            children: [
+                              Text(_timeAgo(n.sentAt),
+                                  style: GoogleFonts.poppins(
+                                      fontSize: 11,
+                                      color:
+                                          AppColors.textPrimary)),
+                              Text(n.sentBy,
+                                  style: GoogleFonts.poppins(
+                                      fontSize: 9,
+                                      color: AppColors.textMuted),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                })),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

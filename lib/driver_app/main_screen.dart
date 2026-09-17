@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:whippy_bois/driver_app/drive_home.dart';
 import 'package:whippy_bois/driver_app/drive_route.dart';
 import 'package:whippy_bois/driver_app/driver_profile.dart';
@@ -9,37 +12,71 @@ import 'package:whippy_bois/utlis/app_theme.dart';
 class DriverMainScreen extends StatefulWidget {
   const DriverMainScreen({super.key});
 
+  /// Switch bottom-nav tab from a child screen (avoids blank Navigator.pop).
+  static void goToTab(BuildContext context, int index) {
+    context
+        .findAncestorStateOfType<_DriverMainScreenState>()
+        ?.setTab(index);
+  }
+
   @override
   State<DriverMainScreen> createState() => _DriverMainScreenState();
 }
 
 class _DriverMainScreenState extends State<DriverMainScreen> {
   int _currentIndex = 0;
-  
-  // Screens for bottom navigation
-  final List<Widget> _screens = [
-    const DriverDashboardScreen(),
-    const RoutePlanningScreen(),
-    const DriverNotificationsScreen(),
-    const DriverProfileScreen(),
-  ];
+  int _unreadCount = 0;
+  StreamSubscription<int>? _unreadSub;
 
-  final List<String> _titles = [
-    'Dashboard',
-    'Route Planning',
-    'Notifications',
-    'Profile',
+  final List<Widget> _screens = const [
+    DriverDashboardScreen(),
+    RoutePlanningScreen(),
+    DriverNotificationsScreen(),
+    DriverProfileScreen(),
   ];
 
   @override
+  void initState() {
+    super.initState();
+    FirebaseMessaging.instance.subscribeToTopic('all_drivers');
+    _unreadSub = DashboardService.unreadStream().listen((count) {
+      if (!mounted) return;
+      setState(() => _unreadCount = count);
+    });
+  }
+
+  @override
+  void dispose() {
+    _unreadSub?.cancel();
+    super.dispose();
+  }
+
+  void setTab(int index) {
+    if (index < 0 || index >= _screens.length) return;
+    setState(() => _currentIndex = index);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: _screens[_currentIndex],
-      bottomNavigationBar: _buildBottomNavigationBar(),
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        // System back: go to Dashboard instead of blank screen
+        if (_currentIndex != 0) {
+          setTab(0);
+        }
+      },
+      child: Scaffold(
+        body: IndexedStack(
+          index: _currentIndex,
+          children: _screens,
+        ),
+        bottomNavigationBar: _buildBottomNavigationBar(),
+      ),
     );
   }
 
-  // ==================== BOTTOM NAVIGATION BAR ====================
   Widget _buildBottomNavigationBar() {
     return Container(
       decoration: BoxDecoration(
@@ -57,11 +94,7 @@ class _DriverMainScreenState extends State<DriverMainScreen> {
       ),
       child: BottomNavigationBar(
         currentIndex: _currentIndex,
-        onTap: (index) {
-          setState(() {
-            _currentIndex = index;
-          });
-        },
+        onTap: setTab,
         type: BottomNavigationBarType.fixed,
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -90,7 +123,7 @@ class _DriverMainScreenState extends State<DriverMainScreen> {
             index: 2,
             icon: Icons.notifications_rounded,
             label: 'Alerts',
-            badgeCount: 3, // Example notification count
+            badgeCount: _unreadCount,
           ),
           _buildNavItem(
             index: 3,
@@ -102,22 +135,21 @@ class _DriverMainScreenState extends State<DriverMainScreen> {
     );
   }
 
-  // ==================== NAVIGATION ITEM WITH BADGE ====================
   BottomNavigationBarItem _buildNavItem({
     required int index,
     required IconData icon,
     required String label,
-    int? badgeCount,
+    int badgeCount = 0,
   }) {
+    final showBadge = badgeCount > 0 && index == 2;
+    final badgeLabel = badgeCount > 9 ? '9+' : '$badgeCount';
+
     return BottomNavigationBarItem(
       icon: Stack(
         clipBehavior: Clip.none,
         children: [
-          Icon(
-            icon,
-            size: 24,
-          ),
-          if (badgeCount != null && badgeCount > 0 && index == 2)
+          Icon(icon, size: 24),
+          if (showBadge)
             Positioned(
               top: -2,
               right: -8,
@@ -139,7 +171,7 @@ class _DriverMainScreenState extends State<DriverMainScreen> {
                 ),
                 child: Center(
                   child: Text(
-                    badgeCount.toString(),
+                    badgeLabel,
                     style: GoogleFonts.poppins(
                       fontSize: 9,
                       fontWeight: FontWeight.w600,

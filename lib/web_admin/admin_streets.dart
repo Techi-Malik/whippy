@@ -3173,8 +3173,7 @@ import 'package:http/http.dart' as http;
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:whippy_bois/utlis/app_theme.dart';
-import 'package:whippy_bois/web_admin/widgets/admin_sidebar.dart';
-import 'package:whippy_bois/web_admin/widgets/admin_header.dart';
+import 'package:whippy_bois/web_admin/widgets/admin_shell.dart';
 
 // ══════════════════════════════════════════════════════
 //  Nominatim result model
@@ -3931,128 +3930,125 @@ class _AdminStreetsAndRoutesScreenState
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [Color(0xFF0A0F1E), Color(0xFF0D1824)],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-          ),
-        ),
-        child: Row(
-          children: [
-            const AdminSidebar(currentIndex: 4),
-            Expanded(
-              child: Column(
-                children: [
-                  const AdminHeader(title: 'Streets & Route Monitoring'),
-                  Container(
-                    margin: const EdgeInsets.fromLTRB(24, 12, 24, 0),
-                    decoration: BoxDecoration(
-                      color: AppColors.card,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: AppColors.border),
-                    ),
-                    child: TabBar(
-                      controller: _tabController,
-                      indicator: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [AppColors.accent, AppColors.blue],
-                        ),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      labelColor: Colors.white,
-                      unselectedLabelColor: AppColors.textMuted,
-                      labelStyle: GoogleFonts.poppins(
-                          fontSize: 14, fontWeight: FontWeight.w600),
-                      unselectedLabelStyle: GoogleFonts.poppins(fontSize: 14),
-                      dividerColor: Colors.transparent,
-                      tabs: [
-                        // Tab 1 — Streets
-                        Tab(
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: const [
-                              Icon(Icons.add_road_rounded, size: 18),
-                              SizedBox(width: 8),
-                              Text('Streets & Areas'),
-                            ],
-                          ),
-                        ),
-                        // Tab 2 — Menu/Gallery
-                        Tab(
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              const Icon(Icons.restaurant_menu_rounded,
-                                  size: 18),
-                              const SizedBox(width: 8),
-                              const Text('Menu / Gallery'),
-                              if (_menuItems.isNotEmpty) ...[
-                                const SizedBox(width: 6),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 7, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.accent,
-                                    borderRadius: BorderRadius.circular(20),
-                                  ),
-                                  child: Text('${_menuItems.length}',
-                                      style: const TextStyle(
-                                          fontSize: 10,
-                                          color: Colors.white,
-                                          fontWeight: FontWeight.w700)),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                        // Tab 3 — Route Monitoring
-                        Tab(
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              const Icon(Icons.satellite_alt_rounded, size: 18),
-                              const SizedBox(width: 8),
-                              const Text('Route Monitoring'),
-                              if (_onRouteDrivers > 0) ...[
-                                const SizedBox(width: 6),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 7, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    color: Colors.green,
-                                    borderRadius: BorderRadius.circular(20),
-                                  ),
-                                  child: Text('$_onRouteDrivers',
-                                      style: const TextStyle(
-                                          fontSize: 10,
-                                          color: Colors.white,
-                                          fontWeight: FontWeight.w700)),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Expanded(
-                    child: TabBarView(
-                      controller: _tabController,
-                      children: [
-                        _buildStreetsTab(),
-                        _buildMenuGalleryTab(),
-                        _buildRouteMonitoringTab(),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+    return AdminShell(
+      currentIndex: 4,
+      title: 'Streets & Routes',
+      body: Column(
+        children: [
+          Container(
+            margin: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: AppColors.card,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppColors.border),
             ),
-          ],
-        ),
+            child: TabBar(
+              controller: _tabController,
+              isScrollable: false,
+              indicatorSize: TabBarIndicatorSize.tab,
+              indicator: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [AppColors.accent, AppColors.blue],
+                ),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              labelColor: Colors.white,
+              unselectedLabelColor: AppColors.textMuted,
+              labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+              labelStyle: GoogleFonts.poppins(
+                  fontSize: 13, fontWeight: FontWeight.w600),
+              unselectedLabelStyle: GoogleFonts.poppins(fontSize: 13),
+              dividerColor: Colors.transparent,
+              tabs: [
+                const Tab(
+                  height: 46,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.add_road_rounded, size: 18),
+                      SizedBox(width: 6),
+                      Text('Streets'),
+                    ],
+                  ),
+                ),
+                Tab(
+                  height: 46,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.restaurant_menu_rounded, size: 18),
+                      const SizedBox(width: 6),
+                      const Text('Menu'),
+                      if (_menuItems.isNotEmpty) ...[
+                        const SizedBox(width: 5),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: AppColors.accent,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            '${_menuItems.length}',
+                            style: const TextStyle(
+                              fontSize: 10,
+                              color: Colors.white,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                Tab(
+                  height: 46,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.satellite_alt_rounded, size: 18),
+                      const SizedBox(width: 6),
+                      const Text('Routes'),
+                      if (_onRouteDrivers > 0) ...[
+                        const SizedBox(width: 5),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: Colors.green,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            '$_onRouteDrivers',
+                            style: const TextStyle(
+                              fontSize: 10,
+                              color: Colors.white,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: TabBarView(
+              controller: _tabController,
+              children: [
+                _buildStreetsTab(),
+                _buildMenuGalleryTab(),
+                _buildRouteMonitoringTab(),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -4063,122 +4059,199 @@ class _AdminStreetsAndRoutesScreenState
     if (_isLoading) {
       return Center(child: CircularProgressIndicator(color: AppColors.accent));
     }
-    return SingleChildScrollView(
-      physics: const BouncingScrollPhysics(),
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isNarrow = constraints.maxWidth < 560;
+        return SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          padding: EdgeInsets.all(isNarrow ? 16 : 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Manage Streets & Areas',
-                      style: GoogleFonts.poppins(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textPrimary)),
-                  Text(
-                      '$_totalStreets streets • $_activeStreets active • $_totalCustomers customers',
-                      style: GoogleFonts.poppins(
-                          fontSize: 13, color: AppColors.textMuted)),
-                ],
-              ),
-              const Spacer(),
-              _iconBtn(Icons.refresh_rounded, _loadStreetsFromFirebase),
-              const SizedBox(width: 10),
-              Container(
-                height: 48,
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                      colors: [AppColors.accent, AppColors.blue]),
-                  borderRadius: BorderRadius.circular(14),
+              if (isNarrow) ...[
+                Text('Manage Streets & Areas',
+                    style: GoogleFonts.poppins(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary)),
+                Text(
+                    '$_totalStreets streets • $_activeStreets active • $_totalCustomers customers',
+                    style: GoogleFonts.poppins(
+                        fontSize: 12, color: AppColors.textMuted)),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    _iconBtn(Icons.refresh_rounded, _loadStreetsFromFirebase),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Container(
+                        height: 44,
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                              colors: [AppColors.accent, AppColors.blue]),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Material(
+                          color: Colors.transparent,
+                          child: InkWell(
+                            onTap: _showAddStreetDialog,
+                            borderRadius: BorderRadius.circular(14),
+                            child: Center(
+                              child: Text('Add Street',
+                                  style: GoogleFonts.poppins(
+                                      color: Colors.white,
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600)),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-                child: Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    onTap: _showAddStreetDialog,
-                    borderRadius: BorderRadius.circular(14),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      child: Row(
+              ] else
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Icon(Icons.add_road_rounded,
-                              color: Colors.white, size: 18),
-                          const SizedBox(width: 8),
-                          Text('Add Street',
+                          Text('Manage Streets & Areas',
                               style: GoogleFonts.poppins(
-                                  color: Colors.white,
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600)),
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.textPrimary)),
+                          Text(
+                              '$_totalStreets streets • $_activeStreets active • $_totalCustomers customers',
+                              style: GoogleFonts.poppins(
+                                  fontSize: 13, color: AppColors.textMuted)),
                         ],
                       ),
                     ),
+                    _iconBtn(Icons.refresh_rounded, _loadStreetsFromFirebase),
+                    const SizedBox(width: 10),
+                    Container(
+                      height: 48,
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                            colors: [AppColors.accent, AppColors.blue]),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          onTap: _showAddStreetDialog,
+                          borderRadius: BorderRadius.circular(14),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 20),
+                            child: Row(
+                              children: [
+                                const Icon(Icons.add_road_rounded,
+                                    color: Colors.white, size: 18),
+                                const SizedBox(width: 8),
+                                Text('Add Street',
+                                    style: GoogleFonts.poppins(
+                                        color: Colors.white,
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w600)),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              const SizedBox(height: 20),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    _statChip(Icons.streetview_rounded, '$_totalStreets',
+                        'Streets', AppColors.accent),
+                    const SizedBox(width: 12),
+                    _statChip(Icons.check_circle_rounded, '$_activeStreets',
+                        'Active', Colors.green),
+                    const SizedBox(width: 12),
+                    _statChip(Icons.people_rounded, '$_totalCustomers',
+                        'Customers', AppColors.blue),
+                    const SizedBox(width: 12),
+                    _statChip(
+                        Icons.local_shipping_rounded,
+                        '$_activeDriverCount',
+                        'Drivers on Route',
+                        Colors.orange),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 20),
+              Container(
+                height: 48,
+                decoration: BoxDecoration(
+                  color: AppColors.card,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: TextField(
+                  controller: _searchController,
+                  style: GoogleFonts.poppins(
+                      color: AppColors.textPrimary, fontSize: 14),
+                  decoration: InputDecoration(
+                    hintText: 'Search streets or areas...',
+                    hintStyle: GoogleFonts.poppins(
+                        color: AppColors.textMuted, fontSize: 14),
+                    prefixIcon: const Icon(Icons.search_rounded,
+                        color: AppColors.textMuted, size: 20),
+                    border: InputBorder.none,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 14),
                   ),
                 ),
               ),
+              const SizedBox(height: 20),
+              _filteredStreets.isEmpty
+                  ? _emptyState()
+                  : LayoutBuilder(
+                      builder: (context, gridConstraints) {
+                        final cols = gridConstraints.maxWidth < 560
+                            ? 1
+                            : gridConstraints.maxWidth < 900
+                                ? 2
+                                : 3;
+
+                        // Fixed aspect ratio clips card content on phones —
+                        // use a list of intrinsic-height cards instead.
+                        if (cols == 1) {
+                          return Column(
+                            children: [
+                              for (final street in _filteredStreets) ...[
+                                _buildStreetCard(street),
+                                const SizedBox(height: 16),
+                              ],
+                            ],
+                          );
+                        }
+
+                        return GridView.builder(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          gridDelegate:
+                              SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: cols,
+                            crossAxisSpacing: 16,
+                            mainAxisSpacing: 16,
+                            childAspectRatio: cols == 2 ? 1.05 : 1.15,
+                          ),
+                          itemCount: _filteredStreets.length,
+                          itemBuilder: (context, i) =>
+                              _buildStreetCard(_filteredStreets[i]),
+                        );
+                      },
+                    ),
+              const SizedBox(height: 20),
             ],
           ),
-          const SizedBox(height: 20),
-          Row(
-            children: [
-              _statChip(Icons.streetview_rounded, '$_totalStreets', 'Streets',
-                  AppColors.accent),
-              const SizedBox(width: 12),
-              _statChip(Icons.check_circle_rounded, '$_activeStreets', 'Active',
-                  Colors.green),
-              const SizedBox(width: 12),
-              _statChip(Icons.people_rounded, '$_totalCustomers', 'Customers',
-                  AppColors.blue),
-              const SizedBox(width: 12),
-              _statChip(Icons.local_shipping_rounded, '$_activeDriverCount',
-                  'Drivers on Route', Colors.orange),
-            ],
-          ),
-          const SizedBox(height: 20),
-          Container(
-            height: 48,
-            decoration: BoxDecoration(
-              color: AppColors.card,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppColors.border),
-            ),
-            child: TextField(
-              controller: _searchController,
-              style: GoogleFonts.poppins(
-                  color: AppColors.textPrimary, fontSize: 14),
-              decoration: InputDecoration(
-                hintText: 'Search streets or areas...',
-                hintStyle: GoogleFonts.poppins(
-                    color: AppColors.textMuted, fontSize: 14),
-                prefixIcon: const Icon(Icons.search_rounded,
-                    color: AppColors.textMuted, size: 20),
-                border: InputBorder.none,
-                contentPadding: const EdgeInsets.symmetric(vertical: 14),
-              ),
-            ),
-          ),
-          const SizedBox(height: 20),
-          _filteredStreets.isEmpty
-              ? _emptyState()
-              : GridView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  gridDelegate:
-                      const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    crossAxisSpacing: 16,
-                    mainAxisSpacing: 16,
-                    childAspectRatio: 1.45,
-                  ),
-                  itemCount: _filteredStreets.length,
-                  itemBuilder: (context, i) =>
-                      _buildStreetCard(_filteredStreets[i]),
-                ),
-          const SizedBox(height: 20),
-        ],
-      ),
+        );
+      },
     );
   }
 
@@ -4476,23 +4549,22 @@ class _AdminStreetsAndRoutesScreenState
   // ==================== TAB 3: LIVE ROUTE MONITORING ====================
 
   Widget _buildRouteMonitoringTab() {
-    return Row(
-      children: [
-        // LEFT: Driver list
-        Container(
-          width: 300,
-          margin: const EdgeInsets.fromLTRB(24, 20, 0, 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Column(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isNarrow = constraints.maxWidth < 720;
+
+        final driverList = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text('Live Drivers',
                           style: GoogleFonts.poppins(
-                              fontSize: 18,
+                              fontSize: isNarrow ? 16 : 18,
                               fontWeight: FontWeight.w700,
                               color: AppColors.textPrimary)),
                       Row(
@@ -4512,61 +4584,107 @@ class _AdminStreetsAndRoutesScreenState
                                   color: Colors.green,
                                   fontWeight: FontWeight.w700)),
                           const SizedBox(width: 6),
-                          Text(
-                            '$_onRouteDrivers on route • ${_liveDrivers.length} total',
-                            style: GoogleFonts.poppins(
-                                fontSize: 11, color: AppColors.textMuted),
+                          Flexible(
+                            child: Text(
+                              '$_onRouteDrivers on route • ${_liveDrivers.length} total',
+                              style: GoogleFonts.poppins(
+                                  fontSize: 11, color: AppColors.textMuted),
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
                         ],
                       ),
                     ],
                   ),
-                ],
-              ),
-              const SizedBox(height: 16),
-
-              if (_isLoadingDrivers)
-                Expanded(
-                  child: Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        CircularProgressIndicator(color: AppColors.accent),
-                        const SizedBox(height: 12),
-                        Text('Connecting to live data...',
-                            style: GoogleFonts.poppins(
-                                fontSize: 12, color: AppColors.textMuted)),
-                      ],
-                    ),
-                  ),
-                )
-              else if (_liveDrivers.isEmpty)
-                Expanded(child: _buildNoDriversState())
-              else
-                Expanded(
-                  child: ListView.separated(
-                    itemCount: _liveDrivers.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 10),
-                    itemBuilder: (context, i) =>
-                        _buildLiveDriverTile(_liveDrivers[i]),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            if (_isLoadingDrivers)
+              Expanded(
+                child: Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      CircularProgressIndicator(color: AppColors.accent),
+                      const SizedBox(height: 12),
+                      Text('Connecting to live data...',
+                          style: GoogleFonts.poppins(
+                              fontSize: 12, color: AppColors.textMuted)),
+                    ],
                   ),
                 ),
-            ],
-          ),
-        ),
+              )
+            else if (_liveDrivers.isEmpty)
+              Expanded(child: _buildNoDriversState())
+            else
+              Expanded(
+                child: ListView.separated(
+                  itemCount: _liveDrivers.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 10),
+                  itemBuilder: (context, i) =>
+                      _buildLiveDriverTile(_liveDrivers[i]),
+                ),
+              ),
+          ],
+        );
 
-        const SizedBox(width: 20),
+        if (isNarrow) {
+          // Phone: full-width list, or full-width detail when a driver is selected
+          if (_selectedDriver != null) {
+            return Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: () =>
+                          setState(() => _selectedDriver = null),
+                      icon: const Icon(Icons.arrow_back_rounded, size: 18),
+                      label: const Text('Back to drivers'),
+                      style: TextButton.styleFrom(
+                        foregroundColor: AppColors.accent,
+                      ),
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                    child: _buildLiveDriverDetailPanel(_selectedDriver!),
+                  ),
+                ),
+              ],
+            );
+          }
 
-        // RIGHT: Driver detail + Live Map
-        Expanded(
-          child: Container(
-            margin: const EdgeInsets.fromLTRB(0, 20, 24, 24),
-            child: _selectedDriver == null
-                ? _buildSelectDriverHint()
-                : _buildLiveDriverDetailPanel(_selectedDriver!),
-          ),
-        ),
-      ],
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+            child: driverList,
+          );
+        }
+
+        // Wide: side-by-side list + detail
+        return Row(
+          children: [
+            Container(
+              width: 300,
+              margin: const EdgeInsets.fromLTRB(24, 20, 0, 24),
+              child: driverList,
+            ),
+            const SizedBox(width: 20),
+            Expanded(
+              child: Container(
+                margin: const EdgeInsets.fromLTRB(0, 20, 24, 24),
+                child: _selectedDriver == null
+                    ? _buildSelectDriverHint()
+                    : _buildLiveDriverDetailPanel(_selectedDriver!),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -4759,51 +4877,63 @@ class _AdminStreetsAndRoutesScreenState
 
   Widget _buildSelectDriverHint() {
     return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
         color: AppColors.card,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: AppColors.border),
       ),
       child: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.satellite_alt_rounded,
-                size: 70, color: AppColors.textMuted.withOpacity(0.3)),
-            const SizedBox(height: 16),
-            Text('Select a driver to view\nlive route & location',
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 280),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.satellite_alt_rounded,
+                  size: 56, color: AppColors.textMuted.withOpacity(0.3)),
+              const SizedBox(height: 16),
+              Text(
+                'Select a driver to view live route & location',
                 textAlign: TextAlign.center,
                 style: GoogleFonts.poppins(
-                    fontSize: 15, color: AppColors.textMuted)),
-            const SizedBox(height: 8),
-            if (_onRouteDrivers > 0)
-              Container(
-                margin: const EdgeInsets.only(top: 8),
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 14, vertical: 6),
-                decoration: BoxDecoration(
-                  color: Colors.green.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(20),
-                  border:
-                      Border.all(color: Colors.green.withOpacity(0.3)),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                        width: 7,
-                        height: 7,
-                        decoration: const BoxDecoration(
-                            color: Colors.green,
-                            shape: BoxShape.circle)),
-                    const SizedBox(width: 6),
-                    Text('$_onRouteDrivers driver(s) on route now',
-                        style: GoogleFonts.poppins(
-                            fontSize: 11, color: Colors.green)),
-                  ],
-                ),
+                    fontSize: 14, color: AppColors.textMuted),
               ),
-          ],
+              const SizedBox(height: 8),
+              if (_onRouteDrivers > 0)
+                Container(
+                  margin: const EdgeInsets.only(top: 8),
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 14, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: Colors.green.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(20),
+                    border:
+                        Border.all(color: Colors.green.withOpacity(0.3)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                          width: 7,
+                          height: 7,
+                          decoration: const BoxDecoration(
+                              color: Colors.green,
+                              shape: BoxShape.circle)),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          '$_onRouteDrivers driver(s) on route now',
+                          style: GoogleFonts.poppins(
+                              fontSize: 11, color: Colors.green),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -4829,8 +4959,79 @@ class _AdminStreetsAndRoutesScreenState
   }
 
   Widget _buildDriverHeaderCard(LiveDriverModel driver) {
+    final isNarrow = MediaQuery.sizeOf(context).width < 720;
+    final statusColor = driver.isOnRoute
+        ? Colors.green
+        : driver.isOnline
+            ? AppColors.blue
+            : Colors.grey;
+
+    final statusBadge = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: statusColor.withOpacity(0.2),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(
+              color: statusColor,
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 4),
+          Text(
+            driver.isOnRoute
+                ? 'ON ROUTE'
+                : driver.isOnline
+                    ? 'ONLINE'
+                    : 'OFFLINE',
+            style: GoogleFonts.poppins(
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                color: statusColor),
+          ),
+        ],
+      ),
+    );
+
+    final statsRow = isNarrow
+        ? Row(
+            children: [
+              Expanded(
+                child: _liveStatBadge(Icons.notifications_rounded,
+                    '${driver.totalNotificationsSent}', 'Sent'),
+              ),
+              Expanded(
+                child: _liveStatBadge(Icons.reply_rounded,
+                    '${driver.totalResponses}', 'Responses'),
+              ),
+              Expanded(
+                child: _liveStatBadge(Icons.route_rounded,
+                    '${driver.remainingStreets}', 'Remaining'),
+              ),
+            ],
+          )
+        : Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _liveStatBadge(Icons.notifications_rounded,
+                  '${driver.totalNotificationsSent}', 'Sent'),
+              const SizedBox(width: 14),
+              _liveStatBadge(Icons.reply_rounded,
+                  '${driver.totalResponses}', 'Responses'),
+              const SizedBox(width: 14),
+              _liveStatBadge(Icons.route_rounded,
+                  '${driver.remainingStreets}', 'Remaining'),
+            ],
+          );
+
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: EdgeInsets.all(isNarrow ? 14 : 20),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: driver.isOnRoute
@@ -4857,119 +5058,85 @@ class _AdminStreetsAndRoutesScreenState
                   : AppColors.border,
         ),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          CircleAvatar(
-            radius: 30,
-            backgroundColor: driver.isOnRoute
-                ? Colors.green.withOpacity(0.2)
-                : Colors.grey.withOpacity(0.2),
-            child: Text(
-              driver.initials,
-              style: GoogleFonts.poppins(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
-                  color: driver.isOnRoute
-                      ? Colors.green
-                      : driver.isOnline
-                          ? AppColors.blue
-                          : Colors.grey),
-            ),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(driver.name,
-                    style: GoogleFonts.poppins(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary)),
-                Row(
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              CircleAvatar(
+                radius: isNarrow ? 24 : 30,
+                backgroundColor: statusColor.withOpacity(0.2),
+                child: Text(
+                  driver.initials,
+                  style: GoogleFonts.poppins(
+                      fontSize: isNarrow ? 16 : 20,
+                      fontWeight: FontWeight.w800,
+                      color: statusColor),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: driver.isOnRoute
-                            ? Colors.green.withOpacity(0.2)
-                            : driver.isOnline
-                                ? AppColors.blue.withOpacity(0.2)
-                                : Colors.grey.withOpacity(0.2),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
+                    Text(driver.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.poppins(
+                            fontSize: isNarrow ? 16 : 20,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textPrimary)),
+                    const SizedBox(height: 6),
+                    statusBadge,
+                    const SizedBox(height: 6),
+                    Text(
+                      'Last seen: ${driver.lastSeenText}',
+                      style: GoogleFonts.poppins(
+                          fontSize: 11, color: AppColors.textMuted),
+                    ),
+                    if (driver.currentLocation != null) ...[
+                      const SizedBox(height: 4),
+                      Row(
                         children: [
-                          Container(
-                            width: 6,
-                            height: 6,
-                            decoration: BoxDecoration(
-                              color: driver.isOnRoute
-                                  ? Colors.green
-                                  : driver.isOnline
-                                      ? AppColors.blue
-                                      : Colors.grey,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
+                          const Icon(Icons.gps_fixed_rounded,
+                              size: 11, color: Colors.green),
                           const SizedBox(width: 4),
-                          Text(
-                            driver.isOnRoute
-                                ? 'ON ROUTE'
-                                : driver.isOnline
-                                    ? 'ONLINE'
-                                    : 'OFFLINE',
-                            style: GoogleFonts.poppins(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                                color: driver.isOnRoute
-                                    ? Colors.green
-                                    : driver.isOnline
-                                        ? AppColors.blue
-                                        : Colors.grey),
+                          Expanded(
+                            child: Text(
+                              '${driver.currentLocation!.latitude.toStringAsFixed(5)}, '
+                              '${driver.currentLocation!.longitude.toStringAsFixed(5)}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.poppins(
+                                  fontSize: 10, color: AppColors.textMuted),
+                            ),
                           ),
                         ],
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text('Last seen: ${driver.lastSeenText}',
-                        style: GoogleFonts.poppins(
-                            fontSize: 11, color: AppColors.textMuted)),
+                    ],
                   ],
                 ),
-                if (driver.currentLocation != null) ...[
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      const Icon(Icons.gps_fixed_rounded,
-                          size: 11, color: Colors.green),
-                      const SizedBox(width: 4),
-                      Text(
-                        '${driver.currentLocation!.latitude.toStringAsFixed(5)}, '
-                        '${driver.currentLocation!.longitude.toStringAsFixed(5)}',
-                        style: GoogleFonts.poppins(
-                            fontSize: 10, color: AppColors.textMuted),
-                      ),
-                    ],
-                  ),
-                ],
+              ),
+              if (!isNarrow) ...[
+                const SizedBox(width: 12),
+                statsRow,
               ],
-            ),
-          ),
-          Row(
-            children: [
-              _liveStatBadge(Icons.notifications_rounded,
-                  '${driver.totalNotificationsSent}', 'Sent'),
-              const SizedBox(width: 14),
-              _liveStatBadge(
-                  Icons.reply_rounded, '${driver.totalResponses}', 'Responses'),
-              const SizedBox(width: 14),
-              _liveStatBadge(Icons.route_rounded,
-                  '${driver.remainingStreets}', 'Remaining'),
             ],
           ),
+          if (isNarrow) ...[
+            const SizedBox(height: 14),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+              decoration: BoxDecoration(
+                color: Colors.black.withOpacity(0.2),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: statsRow,
+            ),
+          ],
         ],
       ),
     );
@@ -5380,6 +5547,7 @@ class _AdminStreetsAndRoutesScreenState
 
   Widget _liveStatBadge(IconData icon, String value, String label) {
     return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
         Icon(icon, size: 16, color: AppColors.textMuted),
         const SizedBox(height: 2),
@@ -5389,6 +5557,9 @@ class _AdminStreetsAndRoutesScreenState
                 fontWeight: FontWeight.w700,
                 color: AppColors.textPrimary)),
         Text(label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
             style: GoogleFonts.poppins(
                 fontSize: 9, color: AppColors.textMuted)),
       ],
@@ -5435,6 +5606,7 @@ class _AdminStreetsAndRoutesScreenState
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
                 padding: const EdgeInsets.all(8),
@@ -5454,40 +5626,49 @@ class _AdminStreetsAndRoutesScreenState
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(street['name'],
-                        style: GoogleFonts.poppins(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.textPrimary)),
-                    Text('${street['area']}, ${street['city'] ?? ''}',
-                        style: GoogleFonts.poppins(
-                            fontSize: 11, color: AppColors.textMuted)),
-                  ],
-                ),
-              ),
-              GestureDetector(
-                onTap: () => _toggleStreetStatus(street),
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: isActive
-                        ? Colors.green.withOpacity(0.2)
-                        : Colors.grey.withOpacity(0.15),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: isActive
-                          ? Colors.green.withOpacity(0.4)
-                          : Colors.grey.withOpacity(0.3),
+                    Text(
+                      '${street['name'] ?? ''}',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.poppins(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textPrimary),
                     ),
-                  ),
-                  child: Text(
-                    isActive ? 'Active' : 'Inactive',
-                    style: GoogleFonts.poppins(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w600,
-                        color: isActive ? Colors.green : Colors.grey),
-                  ),
+                    Text(
+                      '${street['area']}, ${street['city'] ?? ''}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.poppins(
+                          fontSize: 11, color: AppColors.textMuted),
+                    ),
+                    const SizedBox(height: 6),
+                    GestureDetector(
+                      onTap: () => _toggleStreetStatus(street),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: isActive
+                              ? Colors.green.withOpacity(0.2)
+                              : Colors.grey.withOpacity(0.15),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: isActive
+                                ? Colors.green.withOpacity(0.4)
+                                : Colors.grey.withOpacity(0.3),
+                          ),
+                        ),
+                        child: Text(
+                          isActive ? 'Active' : 'Inactive',
+                          style: GoogleFonts.poppins(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w600,
+                              color: isActive ? Colors.green : Colors.grey),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
               PopupMenuButton(

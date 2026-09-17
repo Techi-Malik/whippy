@@ -919,6 +919,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:intl/intl.dart';
+import 'package:whippy_bois/driver_app/main_screen.dart';
 import 'package:whippy_bois/utlis/app_theme.dart';
 
 // ============================================================
@@ -1091,7 +1092,16 @@ class DashboardService {
         .where('driverId', isEqualTo: id)
         .where('read', isEqualTo: false)
         .snapshots()
-        .map((s) => s.docs.length);
+        .map((s) {
+      // Match DriverNotificationsService filters so badge = real unread for drivers
+      return s.docs.where((doc) {
+        final d = doc.data();
+        if (d['audience']?.toString() == 'customer') return false;
+        if (d['rawType']?.toString() == 'driver_coming') return false;
+        if (d['forCustomer'] == true) return false;
+        return true;
+      }).length;
+    });
   }
 
   static Future<void> updateLocation(double lat, double lng) async {
@@ -1404,7 +1414,7 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen>
             ),
           ),
           GestureDetector(
-            onTap: () {},
+            onTap: () => DriverMainScreen.goToTab(context, 2),
             child: Stack(
               children: [
                 Container(

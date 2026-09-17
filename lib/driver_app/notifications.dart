@@ -1005,6 +1005,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:intl/intl.dart';
+import 'package:whippy_bois/driver_app/main_screen.dart';
 import 'package:whippy_bois/utlis/app_theme.dart';
 
 // ============================================================
@@ -1062,6 +1063,10 @@ class DriverNotification {
     if (d['amount']      != null) extra['amount']      = d['amount'];
     if (d['priority']    != null) extra['priority']    = d['priority'];
     if (d['adminName']   != null) extra['adminName']   = d['adminName'];
+    extra['audience'] = d['audience'];
+    extra['rawType'] = rawType;
+    extra['forCustomer'] = d['forCustomer'] == true;
+    extra['driverId'] = d['driverId'];
 
     if (!extra.containsKey('amount')) {
       final body = d['body']?.toString() ?? d['message']?.toString() ?? '';
@@ -1162,6 +1167,14 @@ class DriverNotificationsService {
         .map((snap) {
           final list = snap.docs
               .map(DriverNotification.fromFirestore)
+              .where((n) {
+                final audience = n.extra['audience']?.toString();
+                final rawType = n.extra['rawType']?.toString();
+                if (audience == 'customer') return false;
+                if (rawType == 'driver_coming') return false;
+                if (n.extra['forCustomer'] == true) return false;
+                return true;
+              })
               .toList();
           list.sort((a, b) => b.createdAt.compareTo(a.createdAt));
           return list;
@@ -1347,7 +1360,7 @@ class _DriverNotificationsScreenState
       child: Row(
         children: [
           GestureDetector(
-            onTap: () => Navigator.pop(context),
+            onTap: () => DriverMainScreen.goToTab(context, 0),
             child: Container(
               width: 44, height: 44,
               decoration: BoxDecoration(

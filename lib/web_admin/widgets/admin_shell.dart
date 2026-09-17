@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:whippy_bois/utlis/app_theme.dart';
 import 'package:whippy_bois/web_admin/widgets/admin_header.dart';
 import 'package:whippy_bois/web_admin/widgets/admin_sidebar.dart';
@@ -22,47 +23,69 @@ class AdminShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final isWide = constraints.maxWidth >= kAdminWideBreakpoint;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.light,
+        systemNavigationBarColor: Color(0xFF0A0F1E),
+        systemNavigationBarIconBrightness: Brightness.light,
+        systemNavigationBarContrastEnforced: true,
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final isWide = constraints.maxWidth >= kAdminWideBreakpoint;
+          final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
 
-        return Scaffold(
-          backgroundColor: const Color(0xFF0A0F1E),
-          drawer: isWide
-              ? null
-              : Drawer(
-                  backgroundColor: AppColors.card,
-                  width: 280,
-                  child: AdminSidebar(currentIndex: currentIndex),
+          return Scaffold(
+            backgroundColor: const Color(0xFF0A0F1E),
+            drawer: isWide
+                ? null
+                : Drawer(
+                    backgroundColor: AppColors.card,
+                    width: 280,
+                    child: SafeArea(
+                      child: AdminSidebar(currentIndex: currentIndex),
+                    ),
+                  ),
+            body: Container(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [Color(0xFF0A0F1E), Color(0xFF0D1824)],
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
                 ),
-          body: Container(
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                colors: [Color(0xFF0A0F1E), Color(0xFF0D1824)],
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
+              ),
+              child: Row(
+                children: [
+                  if (isWide)
+                    SafeArea(
+                      right: false,
+                      child: AdminSidebar(currentIndex: currentIndex),
+                    ),
+                  Expanded(
+                    child: Column(
+                      children: [
+                        AdminHeader(
+                          title: title,
+                          showMenuButton: !isWide,
+                          actions: headerActions,
+                        ),
+                        // Keep content above Android back/home/recent bar
+                        Expanded(
+                          child: Padding(
+                            padding: EdgeInsets.only(bottom: bottomInset),
+                            child: body,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
-            child: Row(
-              children: [
-                if (isWide) AdminSidebar(currentIndex: currentIndex),
-                Expanded(
-                  child: Column(
-                    children: [
-                      AdminHeader(
-                        title: title,
-                        showMenuButton: !isWide,
-                        actions: headerActions,
-                      ),
-                      Expanded(child: body),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 }

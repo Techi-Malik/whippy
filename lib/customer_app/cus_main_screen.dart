@@ -1,12 +1,12 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:whippy_bois/auth/notifications.dart';
 import 'package:whippy_bois/customer_app/customer_profile.dart';
 import 'package:whippy_bois/customer_app/home_page.dart';
-import 'package:whippy_bois/customer_app/home.dart';
 import 'package:whippy_bois/customer_app/event_booking.dart';
 import 'package:whippy_bois/customer_app/order_screen.dart';
-import 'package:whippy_bois/utlis/app_theme.dart'; // You'll need to create this
+import 'package:whippy_bois/utlis/app_theme.dart';
 
 class CustomerMainScreen extends StatefulWidget {
   const CustomerMainScreen({super.key});
@@ -17,43 +17,75 @@ class CustomerMainScreen extends StatefulWidget {
 
 class _CustomerMainScreenState extends State<CustomerMainScreen> {
   int _currentIndex = 0;
-  
-  // Screens for bottom navigation
-  final List<Widget> _screens = [
-    const HomeScreen(),
-    const EventBookingScreen(),
-    const OrdersScreen (), 
-    const NotificationsScreen(),
-    const CustomerProfileScreen(),
+  int _orderBadge = 0;
+  int _alertBadge = 0;
+  StreamSubscription? _ordersSub;
+  StreamSubscription? _alertsSub;
+
+  // Keep screens alive so list data and badges stay in sync
+  final List<Widget> _screens = const [
+    HomeScreen(),
+    EventBookingScreen(),
+    OrdersScreen(),
+    NotificationsScreen(),
+    CustomerProfileScreen(),
   ];
 
-  // Titles for bottom nav items
-  final List<String> _titles = [
-    'Home',
-    'Book Event',
-    'Orders',
-    'Alerts',
-    'Profile',
-  ];
+  @override
+  void initState() {
+    super.initState();
+    _ordersSub = OrdersFirebaseService.ordersStream().listen(
+      (orders) {
+        if (!mounted) return;
+        setState(() {
+          // Only count actionable orders that appear on Orders screen
+          _orderBadge = orders
+              .where(
+                (o) =>
+                    o.needsQuoteDecision ||
+                    o.status == 'pending' ||
+                    o.status == 'approved',
+              )
+              .length;
+        });
+      },
+      onError: (_) {
+        if (!mounted) return;
+        setState(() => _orderBadge = 0);
+      },
+    );
+    _alertsSub = NotificationsService.stream().listen(
+      (list) {
+        if (!mounted) return;
+        setState(() {
+          _alertBadge = list.where((n) => !n.isRead).length;
+        });
+      },
+      onError: (_) {
+        if (!mounted) return;
+        setState(() => _alertBadge = 0);
+      },
+    );
+  }
 
-  // Icons for bottom nav items
-  final List<IconData> _icons = [
-    Icons.home_rounded,
-    Icons.event_available_rounded,
-    Icons.shopping_bag_rounded,
-    Icons.notifications_rounded,
-    Icons.person_rounded,
-  ];
+  @override
+  void dispose() {
+    _ordersSub?.cancel();
+    _alertsSub?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: _screens[_currentIndex],
+      body: IndexedStack(
+        index: _currentIndex,
+        children: _screens,
+      ),
       bottomNavigationBar: _buildBottomNavigationBar(),
     );
   }
 
-  // ==================== BOTTOM NAVIGATION BAR ====================
   Widget _buildBottomNavigationBar() {
     return Container(
       decoration: BoxDecoration(
@@ -104,13 +136,13 @@ class _CustomerMainScreenState extends State<CustomerMainScreen> {
             index: 2,
             icon: Icons.shopping_bag_rounded,
             label: 'Orders',
-            badgeCount: 2, // Active orders count
+            badgeCount: _orderBadge,
           ),
           _buildNavItem(
             index: 3,
             icon: Icons.notifications_rounded,
             label: 'Alerts',
-            badgeCount: 5, // Unread notifications count
+            badgeCount: _alertBadge,
           ),
           _buildNavItem(
             index: 4,
@@ -122,7 +154,67 @@ class _CustomerMainScreenState extends State<CustomerMainScreen> {
     );
   }
 
-  // ==================== NAVIGATION ITEM WITH BADGE ====================
+  Widget _badgeIcon(IconData icon, int? badgeCount, {bool selected = false}) {
+    final iconWidget = selected
+        ? Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [
+                  AppColors.accent.withOpacity(0.2),
+                  AppColors.blue.withOpacity(0.1),
+                ],
+              ),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Icon(
+              icon,
+              color: AppColors.accent,
+              size: 24,
+            ),
+          )
+        : Icon(icon, size: 24);
+
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        iconWidget,
+        if (badgeCount != null && badgeCount > 0)
+          Positioned(
+            top: -2,
+            right: -8,
+            child: Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [AppColors.accent, Colors.red],
+                ),
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: AppColors.card,
+                  width: 1.5,
+                ),
+              ),
+              constraints: const BoxConstraints(
+                minWidth: 16,
+                minHeight: 16,
+              ),
+              child: Center(
+                child: Text(
+                  badgeCount > 9 ? '9+' : badgeCount.toString(),
+                  style: GoogleFonts.poppins(
+                    fontSize: 9,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
   BottomNavigationBarItem _buildNavItem({
     required int index,
     required IconData icon,
@@ -130,64 +222,8 @@ class _CustomerMainScreenState extends State<CustomerMainScreen> {
     int? badgeCount,
   }) {
     return BottomNavigationBarItem(
-      icon: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Icon(
-            icon,
-            size: 24,
-          ),
-          if (badgeCount != null && badgeCount > 0 && (index == 2 || index == 3))
-            Positioned(
-              top: -2,
-              right: -8,
-              child: Container(
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [AppColors.accent, Colors.red],
-                  ),
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: AppColors.card,
-                    width: 1.5,
-                  ),
-                ),
-                constraints: const BoxConstraints(
-                  minWidth: 16,
-                  minHeight: 16,
-                ),
-                child: Center(
-                  child: Text(
-                    badgeCount.toString(),
-                    style: GoogleFonts.poppins(
-                      fontSize: 9,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-      activeIcon: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: [
-              AppColors.accent.withOpacity(0.2),
-              AppColors.blue.withOpacity(0.1),
-            ],
-          ),
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Icon(
-          icon,
-          color: AppColors.accent,
-          size: 24,
-        ),
-      ),
+      icon: _badgeIcon(icon, badgeCount),
+      activeIcon: _badgeIcon(icon, badgeCount, selected: true),
       label: label,
     );
   }

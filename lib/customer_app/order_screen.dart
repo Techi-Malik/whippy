@@ -1775,19 +1775,24 @@ class EventOrder {
 
     String locationStr = '';
     if (d['location'] is Map) {
-      locationStr = (d['location'] as Map)['address'] ?? '';
+      locationStr = (d['location'] as Map)['address']?.toString() ?? '';
     } else {
       locationStr = d['location']?.toString() ?? '';
     }
 
+    DateTime readDate(dynamic value, {DateTime? fallback}) {
+      if (value is Timestamp) return value.toDate();
+      return fallback ?? DateTime.now();
+    }
+
     return EventOrder(
       id: doc.id,
-      eventType: d['eventType'] ?? 'Event',
-      eventDate: d['eventDate'] != null
-          ? (d['eventDate'] as Timestamp).toDate()
-          : DateTime.now(),
+      eventType: d['eventType']?.toString() ?? 'Event',
+      eventDate: readDate(d['eventDate']),
       location: locationStr,
-      guestCount: d['numberOfPeople'] ?? 0,
+      guestCount: (d['numberOfPeople'] is num)
+          ? (d['numberOfPeople'] as num).toInt()
+          : int.tryParse('${d['numberOfPeople'] ?? 0}') ?? 0,
       status: (d['status'] ?? 'pending').toString().trim().toLowerCase(),
       adminQuote: d['adminQuote'] != null
           ? (d['adminQuote'] as num).toDouble()
@@ -1795,22 +1800,18 @@ class EventOrder {
       estimatedPrice: d['estimatedPrice'] != null
           ? (d['estimatedPrice'] as num).toDouble()
           : null,
-      adminNotes: d['adminNotes'],
-      createdAt: d['createdAt'] != null
-          ? (d['createdAt'] as Timestamp).toDate()
-          : DateTime.now(),
-      updatedAt: d['updatedAt'] != null
-          ? (d['updatedAt'] as Timestamp).toDate()
-          : null,
-      userName: d['userName'] ?? '',
-      userEmail: d['userEmail'] ?? '',
-      userPhone: d['userPhone'] ?? '',
-      specialRequests: d['specialRequests'] ?? '',
+      adminNotes: d['adminNotes']?.toString(),
+      createdAt: readDate(d['createdAt']),
+      updatedAt: d['updatedAt'] != null ? readDate(d['updatedAt']) : null,
+      userName: d['userName']?.toString() ?? '',
+      userEmail: d['userEmail']?.toString() ?? '',
+      userPhone: d['userPhone']?.toString() ?? '',
+      specialRequests: d['specialRequests']?.toString() ?? '',
       quoteResponse: (d['quoteResponse'] ?? 'none')
           .toString()
           .trim()
           .toLowerCase(),
-      revisionNote: d['revisionNote'],
+      revisionNote: d['revisionNote']?.toString(),
     );
   }
 
@@ -1839,7 +1840,14 @@ class OrdersFirebaseService {
         .where('userId', isEqualTo: uid)
         .snapshots()
         .map((snap) {
-          final orders = snap.docs.map(EventOrder.fromFirestore).toList();
+          final orders = <EventOrder>[];
+          for (final doc in snap.docs) {
+            try {
+              orders.add(EventOrder.fromFirestore(doc));
+            } catch (_) {
+              // Skip malformed booking docs so the list still loads
+            }
+          }
           orders.sort((a, b) => b.createdAt.compareTo(a.createdAt));
           return orders;
         });
@@ -2112,24 +2120,26 @@ class _OrdersScreenState extends State<OrdersScreen>
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
       child: Row(
         children: [
-          GestureDetector(
-            onTap: () => Navigator.pop(context),
-            child: Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: AppColors.card,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: AppColors.border),
-              ),
-              child: const Icon(
-                Icons.arrow_back_rounded,
-                color: AppColors.textPrimary,
-                size: 22,
+          if (Navigator.canPop(context)) ...[
+            GestureDetector(
+              onTap: () => Navigator.pop(context),
+              child: Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: AppColors.card,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: const Icon(
+                  Icons.arrow_back_rounded,
+                  color: AppColors.textPrimary,
+                  size: 22,
+                ),
               ),
             ),
-          ),
-          const SizedBox(width: 14),
+            const SizedBox(width: 14),
+          ],
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

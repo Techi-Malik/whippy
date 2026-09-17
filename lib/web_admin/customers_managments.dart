@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:whippy_bois/utlis/app_theme.dart';
-import 'package:whippy_bois/web_admin/widgets/admin_sidebar.dart';
-import 'package:whippy_bois/web_admin/widgets/admin_header.dart';
+import 'package:whippy_bois/web_admin/widgets/admin_shell.dart';
 
 // 🔥 Firebase imports
 import 'package:firebase_auth/firebase_auth.dart';
@@ -216,215 +215,241 @@ class _AdminCustomersScreenState extends State<AdminCustomersScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [Color(0xFF0A0F1E), Color(0xFF0D1824)],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-          ),
-        ),
-        child: Row(
-          children: [
-            // Sidebar
-            const AdminSidebar(currentIndex: 2), // 2 for Customers tab
-            
-            // Main content
-            Expanded(
-              child: Column(
-                children: [
-                  const AdminHeader(title: 'Customer Management'),
-                  
-                  Expanded(
-                    child: SingleChildScrollView(
-                      physics: const BouncingScrollPhysics(),
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // Header with stats
-                          Row(
-                            children: [
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Manage Customers',
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 24,
-                                      fontWeight: FontWeight.w700,
-                                      color: AppColors.textPrimary,
-                                    ),
-                                  ),
-                                  Text(
-                                    '${_customers.length} total • $_activeCount active • $_inactiveCount inactive',
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 14,
-                                      color: AppColors.textMuted,
-                                    ),
-                                  ),
-                                ],
+    return AdminShell(
+      currentIndex: 2,
+      title: 'Customers',
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final isNarrow = constraints.maxWidth < 700;
+          final pad = isNarrow ? 12.0 : 24.0;
+
+          Widget buildSearchField() {
+            return Container(
+              height: 50,
+              decoration: BoxDecoration(
+                color: AppColors.card,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: TextField(
+                controller: _searchController,
+                onChanged: (value) => setState(() {}),
+                style: GoogleFonts.poppins(
+                  color: AppColors.textPrimary,
+                  fontSize: 14,
+                ),
+                decoration: InputDecoration(
+                  hintText: isNarrow
+                      ? 'Search customers...'
+                      : 'Search customers by name, email, phone, address...',
+                  hintStyle: GoogleFonts.poppins(
+                    color: AppColors.textMuted,
+                    fontSize: 14,
+                  ),
+                  prefixIcon: const Icon(
+                    Icons.search_rounded,
+                    color: AppColors.textMuted,
+                    size: 20,
+                  ),
+                  border: InputBorder.none,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                ),
+              ),
+            );
+          }
+
+          Widget buildStatusFilter({double? width}) {
+            return Container(
+              width: width,
+              height: 50,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                color: AppColors.card,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: DropdownButton<String>(
+                value: _selectedFilter,
+                dropdownColor: AppColors.card,
+                isExpanded: true,
+                underline: const SizedBox(),
+                icon: const Icon(Icons.arrow_drop_down_rounded,
+                    color: AppColors.textMuted),
+                style: GoogleFonts.poppins(
+                  color: AppColors.textPrimary,
+                  fontSize: 13,
+                ),
+                items: const [
+                  DropdownMenuItem(
+                      value: 'all', child: Text('All Customers')),
+                  DropdownMenuItem(
+                      value: 'active', child: Text('Active Only')),
+                  DropdownMenuItem(
+                      value: 'inactive', child: Text('Inactive Only')),
+                ],
+                onChanged: (value) {
+                  if (value != null) {
+                    setState(() => _selectedFilter = value);
+                  }
+                },
+              ),
+            );
+          }
+
+          Widget buildAreaFilter({double? width}) {
+            return Container(
+              width: width,
+              height: 50,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                color: AppColors.card,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: DropdownButton<String>(
+                value: _selectedArea,
+                dropdownColor: AppColors.card,
+                isExpanded: true,
+                underline: const SizedBox(),
+                icon: const Icon(Icons.arrow_drop_down_rounded,
+                    color: AppColors.textMuted),
+                style: GoogleFonts.poppins(
+                  color: AppColors.textPrimary,
+                  fontSize: 13,
+                ),
+                items: [
+                  const DropdownMenuItem(
+                      value: 'all', child: Text('All Areas')),
+                  ..._areas.map((area) => DropdownMenuItem(
+                        value: area,
+                        child: Text(area),
+                      )),
+                ],
+                onChanged: (value) {
+                  if (value != null) {
+                    setState(() => _selectedArea = value);
+                  }
+                },
+              ),
+            );
+          }
+
+          final exportBtn = Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: _exportCustomers,
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                height: 40,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      AppColors.accent.withOpacity(0.2),
+                      AppColors.blue.withOpacity(0.1)
+                    ],
+                  ),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.download_rounded,
+                      color: AppColors.accent,
+                      size: 18,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      isNarrow ? 'Export' : 'Export List',
+                      style: GoogleFonts.poppins(
+                        color: AppColors.accent,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+
+          return SingleChildScrollView(
+            physics: const BouncingScrollPhysics(),
+            padding: EdgeInsets.fromLTRB(pad, pad, pad, pad + 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (isNarrow) ...[
+                  Text(
+                    'Manage Customers',
+                    style: GoogleFonts.poppins(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${_customers.length} total • $_activeCount active • $_inactiveCount inactive',
+                    style: GoogleFonts.poppins(
+                      fontSize: 12,
+                      color: AppColors.textMuted,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  exportBtn,
+                ] else
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Manage Customers',
+                              style: GoogleFonts.poppins(
+                                fontSize: 24,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textPrimary,
                               ),
-                              const Spacer(),
-                              
-                              // Export button
-                              Container(
-                                height: 45,
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    colors: [AppColors.accent.withOpacity(0.2), AppColors.blue.withOpacity(0.1)],
-                                  ),
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(color: AppColors.border),
-                                ),
-                                child: Material(
-                                  color: Colors.transparent,
-                                  child: InkWell(
-                                    onTap: _exportCustomers,
-                                    borderRadius: BorderRadius.circular(12),
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                                      child: Row(
-                                        children: [
-                                          const Icon(
-                                            Icons.download_rounded,
-                                            color: AppColors.accent,
-                                            size: 18,
-                                          ),
-                                          const SizedBox(width: 8),
-                                          Text(
-                                            'Export List',
-                                            style: GoogleFonts.poppins(
-                                              color: AppColors.accent,
-                                              fontSize: 13,
-                                              fontWeight: FontWeight.w500,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ),
+                            ),
+                            Text(
+                              '${_customers.length} total • $_activeCount active • $_inactiveCount inactive',
+                              style: GoogleFonts.poppins(
+                                fontSize: 13,
+                                color: AppColors.textMuted,
                               ),
-                            ],
-                          ),
-                          
-                          const SizedBox(height: 24),
-                          
-                          // Search and filters
-                          Row(
-                            children: [
-                              // Search bar
-                              Expanded(
-                                flex: 2,
-                                child: Container(
-                                  height: 50,
-                                  decoration: BoxDecoration(
-                                    color: AppColors.card,
-                                    borderRadius: BorderRadius.circular(14),
-                                    border: Border.all(color: AppColors.border),
-                                  ),
-                                  child: TextField(
-                                    controller: _searchController,
-                                    onChanged: (value) => setState(() {}),
-                                    style: GoogleFonts.poppins(
-                                      color: AppColors.textPrimary,
-                                      fontSize: 14,
-                                    ),
-                                    decoration: InputDecoration(
-                                      hintText: 'Search customers by name, email, phone, address...',
-                                      hintStyle: GoogleFonts.poppins(
-                                        color: AppColors.textMuted,
-                                        fontSize: 14,
-                                      ),
-                                      prefixIcon: const Icon(
-                                        Icons.search_rounded,
-                                        color: AppColors.textMuted,
-                                        size: 20,
-                                      ),
-                                      border: InputBorder.none,
-                                      contentPadding: const EdgeInsets.symmetric(vertical: 14),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              
-                              // Status filter
-                              Container(
-                                width: 140,
-                                height: 50,
-                                padding: const EdgeInsets.symmetric(horizontal: 12),
-                                decoration: BoxDecoration(
-                                  color: AppColors.card,
-                                  borderRadius: BorderRadius.circular(14),
-                                  border: Border.all(color: AppColors.border),
-                                ),
-                                child: DropdownButton<String>(
-                                  value: _selectedFilter,
-                                  dropdownColor: AppColors.card,
-                                  isExpanded: true,
-                                  underline: const SizedBox(),
-                                  icon: const Icon(Icons.arrow_drop_down_rounded, color: AppColors.textMuted),
-                                  style: GoogleFonts.poppins(
-                                    color: AppColors.textPrimary,
-                                    fontSize: 13,
-                                  ),
-                                  items: const [
-                                    DropdownMenuItem(value: 'all', child: Text('All Customers')),
-                                    DropdownMenuItem(value: 'active', child: Text('Active Only')),
-                                    DropdownMenuItem(value: 'inactive', child: Text('Inactive Only')),
-                                  ],
-                                  onChanged: (value) {
-                                    if (value != null) {
-                                      setState(() {
-                                        _selectedFilter = value;
-                                      });
-                                    }
-                                  },
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              
-                              // Area filter
-                              Container(
-                                width: 160,
-                                height: 50,
-                                padding: const EdgeInsets.symmetric(horizontal: 12),
-                                decoration: BoxDecoration(
-                                  color: AppColors.card,
-                                  borderRadius: BorderRadius.circular(14),
-                                  border: Border.all(color: AppColors.border),
-                                ),
-                                child: DropdownButton<String>(
-                                  value: _selectedArea,
-                                  dropdownColor: AppColors.card,
-                                  isExpanded: true,
-                                  underline: const SizedBox(),
-                                  icon: const Icon(Icons.arrow_drop_down_rounded, color: AppColors.textMuted),
-                                  style: GoogleFonts.poppins(
-                                    color: AppColors.textPrimary,
-                                    fontSize: 13,
-                                  ),
-                                  items: [
-                                    const DropdownMenuItem(value: 'all', child: Text('All Areas')),
-                                    ..._areas.map((area) => DropdownMenuItem(
-                                      value: area,
-                                      child: Text(area),
-                                    )),
-                                  ],
-                                  onChanged: (value) {
-                                    if (value != null) {
-                                      setState(() {
-                                        _selectedArea = value;
-                                      });
-                                    }
-                                  },
-                                ),
-                              ),
-                            ],
-                          ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      exportBtn,
+                    ],
+                  ),
+                const SizedBox(height: 20),
+                if (isNarrow) ...[
+                  buildSearchField(),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(child: buildStatusFilter()),
+                      const SizedBox(width: 8),
+                      Expanded(child: buildAreaFilter()),
+                    ],
+                  ),
+                ] else
+                  Row(
+                    children: [
+                      Expanded(flex: 2, child: buildSearchField()),
+                      const SizedBox(width: 12),
+                      buildStatusFilter(width: 140),
+                      const SizedBox(width: 12),
+                      buildAreaFilter(width: 160),
+                    ],
+                  ),
                           
                           const SizedBox(height: 24),
                           
@@ -490,16 +515,11 @@ class _AdminCustomersScreenState extends State<AdminCustomersScreen> {
                               ),
                           ],
                           
-                          const SizedBox(height: 20),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+                const SizedBox(height: 20),
+              ],
             ),
-          ],
-        ),
+          );
+        },
       ),
     );
   }
@@ -507,10 +527,11 @@ class _AdminCustomersScreenState extends State<AdminCustomersScreen> {
   // ==================== CUSTOMER CARD ====================
   Widget _buildCustomerCard(Map<String, dynamic> customer) {
     final isActive = customer['status'] == 'active';
+    final isNarrow = MediaQuery.sizeOf(context).width < 700;
     
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.all(20),
+      padding: EdgeInsets.all(isNarrow ? 14 : 20),
       decoration: BoxDecoration(
         color: AppColors.card,
         borderRadius: BorderRadius.circular(20),
@@ -672,6 +693,7 @@ class _AdminCustomersScreenState extends State<AdminCustomersScreen> {
                 ),
                 const SizedBox(height: 8),
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Icon(
                       Icons.streetview_rounded,
@@ -679,26 +701,36 @@ class _AdminCustomersScreenState extends State<AdminCustomersScreen> {
                       size: 16,
                     ),
                     const SizedBox(width: 8),
-                    Text(
-                      'Street: ${customer['street'] ?? 'N/A'}',
-                      style: GoogleFonts.poppins(
-                        fontSize: 13,
-                        color: AppColors.textPrimary,
+                    Expanded(
+                      child: Text(
+                        'Street: ${customer['street'] ?? 'N/A'}',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.poppins(
+                          fontSize: 13,
+                          color: AppColors.textPrimary,
+                        ),
                       ),
                     ),
-                    const Spacer(),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: AppColors.accent.withOpacity(0.2),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        customer['area'],
-                        style: GoogleFonts.poppins(
-                          fontSize: 11,
-                          color: AppColors.accent,
-                          fontWeight: FontWeight.w600,
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: AppColors.accent.withOpacity(0.2),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          '${customer['area'] ?? 'Unknown'}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: GoogleFonts.poppins(
+                            fontSize: 11,
+                            color: AppColors.accent,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                     ),
@@ -830,40 +862,56 @@ class _AdminCustomersScreenState extends State<AdminCustomersScreen> {
 
   // ==================== CUSTOMER DETAILS DIALOG ====================
   void _showCustomerDetails(Map<String, dynamic> customer) {
-    final TextEditingController _notesController = TextEditingController(
+    final TextEditingController notesController = TextEditingController(
       text: customer['notes'] ?? '',
     );
-    
+    final isActive = customer['status'] == 'active';
+
     showDialog(
       context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) {
-          return Dialog(
-            backgroundColor: AppColors.card,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(24),
+      barrierDismissible: true,
+      builder: (dialogContext) {
+        final media = MediaQuery.of(dialogContext);
+        final maxH = media.size.height * 0.88;
+        final bottomPad = media.viewPadding.bottom;
+
+        return Dialog(
+          backgroundColor: AppColors.card,
+          insetPadding: EdgeInsets.fromLTRB(
+            16,
+            media.viewPadding.top + 16,
+            16,
+            bottomPad + 16,
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+          ),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: 500,
+              maxHeight: maxH,
             ),
-            child: Container(
-              width: 500,
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Header with status toggle
-                  Row(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Sticky header
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 8, 12),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Container(
-                        width: 60,
-                        height: 60,
+                        width: 52,
+                        height: 52,
                         decoration: BoxDecoration(
                           gradient: const LinearGradient(
                             colors: [AppColors.accent, AppColors.blue],
                           ),
-                          borderRadius: BorderRadius.circular(20),
+                          borderRadius: BorderRadius.circular(16),
                           image: customer['profileImage'] != null
                               ? DecorationImage(
-                                  image: NetworkImage(customer['profileImage']),
+                                  image: NetworkImage(
+                                      customer['profileImage']),
                                   fit: BoxFit.cover,
                                 )
                               : null,
@@ -874,217 +922,271 @@ class _AdminCustomersScreenState extends State<AdminCustomersScreen> {
                                   _getInitials(customer['name']),
                                   style: const TextStyle(
                                     color: Colors.white,
-                                    fontSize: 22,
+                                    fontSize: 18,
                                     fontWeight: FontWeight.bold,
                                   ),
                                 ),
                               )
                             : null,
                       ),
-                      const SizedBox(width: 16),
+                      const SizedBox(width: 12),
                       Expanded(
                         child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                          crossAxisAlignment:
+                              CrossAxisAlignment.start,
                           children: [
                             Text(
-                              customer['name'],
+                              (customer['name'] == null ||
+                                      customer['name']
+                                          .toString()
+                                          .trim()
+                                          .isEmpty)
+                                  ? (customer['email'] ?? 'Customer')
+                                  : customer['name'],
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: GoogleFonts.poppins(
-                                fontSize: 22,
+                                fontSize: 18,
                                 fontWeight: FontWeight.w700,
                                 color: AppColors.textPrimary,
                               ),
                             ),
+                            const SizedBox(height: 2),
                             Text(
-                              customer['email'],
+                              customer['email'] ?? '',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: GoogleFonts.poppins(
-                                fontSize: 14,
+                                fontSize: 12,
                                 color: AppColors.textMuted,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: isActive
+                                    ? Colors.green.withOpacity(0.2)
+                                    : Colors.grey.withOpacity(0.2),
+                                borderRadius:
+                                    BorderRadius.circular(20),
+                              ),
+                              child: Text(
+                                isActive ? '✓ Active' : 'Inactive',
+                                style: GoogleFonts.poppins(
+                                  fontSize: 11,
+                                  color: isActive
+                                      ? Colors.green
+                                      : Colors.grey,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ),
                           ],
                         ),
                       ),
-                      // Status toggle button
-                      GestureDetector(
-                        onTap: () async {
-                          Navigator.pop(context);
-                          await _toggleCustomerStatus(
-                            customer['id'],
-                            customer['status'] == 'active',
-                          );
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: customer['status'] == 'active' 
-                                ? Colors.green.withOpacity(0.2)
-                                : Colors.grey.withOpacity(0.2),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(
-                                customer['status'] == 'active'
-                                    ? Icons.check_circle_rounded
-                                    : Icons.cancel_rounded,
-                                size: 14,
-                                color: customer['status'] == 'active' ? Colors.green : Colors.grey,
+                      IconButton(
+                        onPressed: () =>
+                            Navigator.pop(dialogContext),
+                        icon: const Icon(Icons.close_rounded,
+                            color: AppColors.textMuted),
+                        tooltip: 'Close',
+                      ),
+                    ],
+                  ),
+                ),
+                const Divider(height: 1, color: AppColors.border),
+                // Scrollable body
+                Flexible(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _buildDetailSection(
+                          title: 'Contact Information',
+                          icon: Icons.contact_phone_rounded,
+                          children: [
+                            _buildDetailRow(Icons.phone_rounded,
+                                'Phone', customer['phone'] ?? 'N/A'),
+                            _buildDetailRow(Icons.email_rounded,
+                                'Email', customer['email'] ?? 'N/A'),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+                        _buildDetailSection(
+                          title: 'Address Details',
+                          icon: Icons.location_on_rounded,
+                          children: [
+                            _buildDetailRow(
+                                Icons.home_rounded,
+                                'Full Address',
+                                customer['address'] ?? 'N/A'),
+                            _buildDetailRow(
+                                Icons.streetview_rounded,
+                                'Street',
+                                customer['street'] ?? 'N/A'),
+                            _buildDetailRow(
+                                Icons.location_city_rounded,
+                                'City',
+                                customer['area'] ?? 'N/A'),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+                        _buildDetailSection(
+                          title: 'Statistics',
+                          icon: Icons.analytics_rounded,
+                          children: [
+                            _buildDetailRow(
+                                Icons.shopping_bag_rounded,
+                                'Total Orders',
+                                '${customer['totalOrders']}'),
+                            _buildDetailRow(
+                                Icons.event_rounded,
+                                'Total Events',
+                                '${customer['totalEvents']}'),
+                            _buildDetailRow(
+                                Icons.calendar_today_rounded,
+                                'Joined',
+                                customer['joinDate']),
+                            _buildDetailRow(
+                                Icons.access_time_rounded,
+                                'Last Order',
+                                customer['lastOrder']),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+                        _buildDetailSection(
+                          title: 'Preferences',
+                          icon: Icons.settings_rounded,
+                          children: [
+                            _buildDetailRow(
+                                Icons.access_time_rounded,
+                                'Preferred Time',
+                                customer['preferredTime']),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+                        _buildDetailSection(
+                          title: 'Notes',
+                          icon: Icons.note_rounded,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: Colors.black.withOpacity(0.2),
+                                borderRadius:
+                                    BorderRadius.circular(12),
+                                border: Border.all(
+                                    color: AppColors.border),
                               ),
-                              const SizedBox(width: 4),
-                              Text(
-                                customer['status'] == 'active' ? 'Active' : 'Inactive',
+                              child: TextFormField(
+                                controller: notesController,
+                                maxLines: 3,
                                 style: GoogleFonts.poppins(
-                                  fontSize: 12,
-                                  color: customer['status'] == 'active' ? Colors.green : Colors.grey,
-                                  fontWeight: FontWeight.w600,
+                                  fontSize: 13,
+                                  color: AppColors.textPrimary,
+                                ),
+                                decoration: InputDecoration(
+                                  hintText:
+                                      'Add notes about this customer...',
+                                  hintStyle: GoogleFonts.poppins(
+                                    color: AppColors.textMuted,
+                                    fontSize: 13,
+                                  ),
+                                  border: InputBorder.none,
+                                  contentPadding: EdgeInsets.zero,
                                 ),
                               ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  
-                  const SizedBox(height: 24),
-                  
-                  // Contact Info
-                  _buildDetailSection(
-                    title: 'Contact Information',
-                    icon: Icons.contact_phone_rounded,
-                    children: [
-                      _buildDetailRow(Icons.phone_rounded, 'Phone', customer['phone']),
-                      _buildDetailRow(Icons.email_rounded, 'Email', customer['email']),
-                    ],
-                  ),
-                  
-                  const SizedBox(height: 20),
-                  
-                  // Address Info
-                  _buildDetailSection(
-                    title: 'Address Details',
-                    icon: Icons.location_on_rounded,
-                    children: [
-                      _buildDetailRow(Icons.home_rounded, 'Full Address', customer['address'] ?? 'N/A'),
-                      _buildDetailRow(Icons.streetview_rounded, 'Street', customer['street'] ?? 'N/A'),
-                      _buildDetailRow(Icons.location_city_rounded, 'City', customer['area']),
-                    ],
-                  ),
-                  
-                  const SizedBox(height: 20),
-                  
-                  // Statistics
-                  _buildDetailSection(
-                    title: 'Statistics',
-                    icon: Icons.analytics_rounded,
-                    children: [
-                      _buildDetailRow(Icons.shopping_bag_rounded, 'Total Orders', '${customer['totalOrders']}'),
-                      _buildDetailRow(Icons.event_rounded, 'Total Events', '${customer['totalEvents']}'),
-                      _buildDetailRow(Icons.calendar_today_rounded, 'Joined', customer['joinDate']),
-                      _buildDetailRow(Icons.access_time_rounded, 'Last Order', customer['lastOrder']),
-                    ],
-                  ),
-                  
-                  const SizedBox(height: 20),
-                  
-                  // Preferences
-                  _buildDetailSection(
-                    title: 'Preferences',
-                    icon: Icons.settings_rounded,
-                    children: [
-                      _buildDetailRow(Icons.access_time_rounded, 'Preferred Time', customer['preferredTime']),
-                    ],
-                  ),
-                  
-                  const SizedBox(height: 20),
-                  
-                  // Notes with edit option
-                  _buildDetailSection(
-                    title: 'Notes',
-                    icon: Icons.note_rounded,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withOpacity(0.2),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: TextFormField(
-                          controller: _notesController,
-                          maxLines: 3,
-                          style: GoogleFonts.poppins(
-                            fontSize: 13,
-                            color: AppColors.textPrimary,
-                          ),
-                          decoration: InputDecoration(
-                            hintText: 'Add notes about this customer...',
-                            hintStyle: GoogleFonts.poppins(
-                              color: AppColors.textMuted,
-                              fontSize: 13,
                             ),
-                            border: InputBorder.none,
-                            contentPadding: EdgeInsets.zero,
-                          ),
+                          ],
                         ),
-                      ),
-                      const SizedBox(height: 8),
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: TextButton(
-                          onPressed: () async {
-                            Navigator.pop(context);
-                            await _updateCustomerNotes(customer['id'], _notesController.text);
-                          },
+                        const SizedBox(height: 8),
+                      ],
+                    ),
+                  ),
+                ),
+                // Sticky footer — always visible above system nav
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                  decoration: BoxDecoration(
+                    color: AppColors.card,
+                    border: Border(
+                      top: BorderSide(color: AppColors.border),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () =>
+                              Navigator.pop(dialogContext),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.textMuted,
+                            side: BorderSide(color: AppColors.border),
+                            minimumSize: const Size(0, 44),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
                           child: Text(
-                            'Save Notes',
+                            'Close',
                             style: GoogleFonts.poppins(
-                              color: AppColors.accent,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
                         ),
                       ),
-                    ],
-                  ),
-                  
-                  const SizedBox(height: 24),
-                  
-                  // Close button
-                  Center(
-                    child: Container(
-                      width: 200,
-                      height: 45,
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [AppColors.accent, AppColors.blue],
-                        ),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Material(
-                        color: Colors.transparent,
-                        child: InkWell(
-                          onTap: () => Navigator.pop(context),
-                          borderRadius: BorderRadius.circular(12),
-                          child: Center(
-                            child: Text(
-                              'Close',
-                              style: GoogleFonts.poppins(
-                                color: Colors.white,
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [
+                                AppColors.accent,
+                                AppColors.blue
+                              ],
+                            ),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Material(
+                            color: Colors.transparent,
+                            child: InkWell(
+                              onTap: () async {
+                                Navigator.pop(dialogContext);
+                                await _updateCustomerNotes(
+                                  customer['id'],
+                                  notesController.text,
+                                );
+                              },
+                              borderRadius:
+                                  BorderRadius.circular(12),
+                              child: SizedBox(
+                                height: 44,
+                                child: Center(
+                                  child: Text(
+                                    'Save Notes',
+                                    style: GoogleFonts.poppins(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
                               ),
                             ),
                           ),
                         ),
                       ),
-                    ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
 

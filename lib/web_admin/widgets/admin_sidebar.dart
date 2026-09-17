@@ -5,7 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:whippy_bois/utlis/app_theme.dart';
 import 'package:whippy_bois/web_admin/Admin_notification_screen.dart';
 import 'package:whippy_bois/web_admin/admin_dashboard.dart';
-import 'package:whippy_bois/web_admin/admin_login.dart';
+import 'package:whippy_bois/auth/role_login.dart';
 import 'package:whippy_bois/web_admin/admin_streets.dart';
 import 'package:whippy_bois/web_admin/customer_req.dart';
 import 'package:whippy_bois/web_admin/customers_managments.dart';
@@ -180,7 +180,10 @@ class _AdminSidebarState extends State<AdminSidebar> {
       if (mounted) {
         Navigator.pushAndRemoveUntil(
           context,
-          MaterialPageRoute(builder: (_) => const AdminLoginScreen()),
+          MaterialPageRoute(
+            builder: (_) =>
+                const RoleLoginScreen(initialRole: LoginRole.admin),
+          ),
           (route) => false,
         );
       }
@@ -202,7 +205,13 @@ class _AdminSidebarState extends State<AdminSidebar> {
 
   // ── Navigation ──
   void _navigateTo(int index, BuildContext context) {
-    if (_selectedIndex == index) return; // Already on this screen
+    if (widget.currentIndex == index) return;
+
+    final scaffold = Scaffold.maybeOf(context);
+    if (scaffold?.isDrawerOpen == true) {
+      Navigator.of(context).pop();
+    }
+
     setState(() => _selectedIndex = index);
 
     switch (index) {

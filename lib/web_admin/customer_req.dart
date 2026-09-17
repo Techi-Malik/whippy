@@ -6,8 +6,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:whippy_bois/utlis/app_theme.dart';
-import 'package:whippy_bois/web_admin/widgets/admin_sidebar.dart';
-import 'package:whippy_bois/web_admin/widgets/admin_header.dart';
+import 'package:whippy_bois/web_admin/widgets/admin_shell.dart';
 
 // ══════════════════════════════════════════════════════
 //  MODELS
@@ -405,72 +404,88 @@ class _AdminCustomerRequestsScreenState
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [Color(0xFF0A0F1E), Color(0xFF0D1824)],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-          ),
-        ),
-        child: Row(
-          children: [
-            const AdminSidebar(currentIndex: 5),
-            Expanded(
-              child: Column(
-                children: [
-                  const AdminHeader(title: 'Customer Request Management'),
-                  Expanded(
-                    child: _isLoading
-                        ? Center(
-                            child: CircularProgressIndicator(
-                                color: AppColors.accent))
-                        : _buildBody(),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
+    return AdminShell(
+      currentIndex: 6,
+      title: 'Customer Requests',
+      body: _isLoading
+          ? Center(
+              child: CircularProgressIndicator(color: AppColors.accent))
+          : _buildBody(),
     );
   }
 
   Widget _buildBody() {
-    return Row(
-      children: [
-        // ── LEFT PANEL: Requests list ──
-        Container(
-          width: 420,
-          decoration: BoxDecoration(
-            border: Border(
-                right: BorderSide(color: AppColors.border)),
-          ),
-          child: Column(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isNarrow = constraints.maxWidth < 720;
+
+        // Mobile: full-width list, or full-width detail when selected
+        if (isNarrow) {
+          if (_selectedRequest != null) {
+            return Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: () =>
+                          setState(() => _selectedRequest = null),
+                      icon: const Icon(Icons.arrow_back_rounded, size: 18),
+                      label: const Text('Back to list'),
+                      style: TextButton.styleFrom(
+                        foregroundColor: AppColors.accent,
+                      ),
+                    ),
+                  ),
+                ),
+                Expanded(child: _buildRequestDetail(_selectedRequest!)),
+              ],
+            );
+          }
+          return Column(
             children: [
               _buildLeftHeader(),
               _buildFiltersBar(),
               Expanded(child: _buildRequestsList()),
             ],
-          ),
-        ),
+          );
+        }
 
-        // ── RIGHT PANEL: Detail view ──
-        Expanded(
-          child: _selectedRequest == null
-              ? _buildEmptyDetail()
-              : _buildRequestDetail(_selectedRequest!),
-        ),
-      ],
+        return Row(
+          children: [
+            Container(
+              width: 420,
+              decoration: BoxDecoration(
+                border: Border(
+                    right: BorderSide(color: AppColors.border)),
+              ),
+              child: Column(
+                children: [
+                  _buildLeftHeader(),
+                  _buildFiltersBar(),
+                  Expanded(child: _buildRequestsList()),
+                ],
+              ),
+            ),
+            Expanded(
+              child: _selectedRequest == null
+                  ? _buildEmptyDetail()
+                  : _buildRequestDetail(_selectedRequest!),
+            ),
+          ],
+        );
+      },
     );
   }
 
   // ── LEFT HEADER ──
 
   Widget _buildLeftHeader() {
+    final isMobile = MediaQuery.sizeOf(context).width < 720;
     return Container(
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+      padding: EdgeInsets.fromLTRB(
+          isMobile ? 12 : 20, isMobile ? 12 : 20, isMobile ? 12 : 20, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -501,20 +516,38 @@ class _AdminCustomerRequestsScreenState
             ],
           ),
           const SizedBox(height: 12),
-          // Stat row
-          Row(
-            children: [
-              _miniStat('$_totalToday', 'Today', AppColors.accent),
-              const SizedBox(width: 10),
-              _miniStat('$_pendingCount', 'Pending', Colors.orange),
-              const SizedBox(width: 10),
-              _miniStat('$_assignedCount', 'Assigned', Colors.blue),
-              const SizedBox(width: 10),
-              _miniStat('$_completedCount', 'Done', Colors.green),
-            ],
+          // Always 2x2 on phone so the last card never clips
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final useGrid = constraints.maxWidth < 480 || isMobile;
+              final gap = 8.0;
+              final stats = [
+                _miniStat('$_totalToday', 'Today', AppColors.accent),
+                _miniStat('$_pendingCount', 'Pending', Colors.orange),
+                _miniStat('$_assignedCount', 'Assigned', Colors.blue),
+                _miniStat('$_completedCount', 'Done', Colors.green),
+              ];
+              if (useGrid) {
+                final cellW = (constraints.maxWidth - gap) / 2;
+                return Wrap(
+                  spacing: gap,
+                  runSpacing: gap,
+                  children: stats
+                      .map((w) => SizedBox(width: cellW, child: w))
+                      .toList(),
+                );
+              }
+              return Row(
+                children: [
+                  for (int i = 0; i < stats.length; i++) ...[
+                    if (i > 0) SizedBox(width: gap),
+                    Expanded(child: stats[i]),
+                  ],
+                ],
+              );
+            },
           ),
           const SizedBox(height: 12),
-          // Search
           Container(
             height: 42,
             decoration: BoxDecoration(
@@ -554,26 +587,27 @@ class _AdminCustomerRequestsScreenState
   }
 
   Widget _miniStat(String value, String label, Color color) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        decoration: BoxDecoration(
-          color: color.withOpacity(0.08),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: color.withOpacity(0.2)),
-        ),
-        child: Column(
-          children: [
-            Text(value,
-                style: GoogleFonts.poppins(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                    color: color)),
-            Text(label,
-                style: GoogleFonts.poppins(
-                    fontSize: 9, color: AppColors.textMuted)),
-          ],
-        ),
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.08),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: color.withOpacity(0.2)),
+      ),
+      child: Column(
+        children: [
+          Text(value,
+              style: GoogleFonts.poppins(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: color)),
+          Text(label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.poppins(
+                  fontSize: 9, color: AppColors.textMuted)),
+        ],
       ),
     );
   }
@@ -581,35 +615,32 @@ class _AdminCustomerRequestsScreenState
   // ── FILTERS BAR ──
 
   Widget _buildFiltersBar() {
+    final isMobile = MediaQuery.sizeOf(context).width < 720;
     return Container(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+      padding: EdgeInsets.fromLTRB(
+          isMobile ? 12 : 20, 0, isMobile ? 12 : 20, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Status filter chips
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                _filterChip('all', 'All', Icons.list_rounded),
-                const SizedBox(width: 6),
-                _filterChip('pending', 'Pending',
-                    Icons.hourglass_empty_rounded,
-                    color: Colors.orange),
-                const SizedBox(width: 6),
-                _filterChip('assigned', 'Assigned',
-                    Icons.local_shipping_rounded,
-                    color: Colors.blue),
-                const SizedBox(width: 6),
-                _filterChip('completed', 'Completed',
-                    Icons.check_circle_rounded,
-                    color: Colors.green),
-                const SizedBox(width: 6),
-                _filterChip('cancelled', 'Cancelled',
-                    Icons.cancel_rounded,
-                    color: Colors.red),
-              ],
-            ),
+          // Status filter chips — wrap on mobile so none clip
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              _filterChip('all', 'All', Icons.list_rounded),
+              _filterChip('pending', 'Pending',
+                  Icons.hourglass_empty_rounded,
+                  color: Colors.orange),
+              _filterChip('assigned', 'Assigned',
+                  Icons.local_shipping_rounded,
+                  color: Colors.blue),
+              _filterChip('completed', 'Completed',
+                  Icons.check_circle_rounded,
+                  color: Colors.green),
+              _filterChip('cancelled', 'Cancelled',
+                  Icons.cancel_rounded,
+                  color: Colors.red),
+            ],
           ),
           const SizedBox(height: 8),
           // Area filter

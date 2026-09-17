@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:whippy_bois/auth/login.dart';
+import 'package:whippy_bois/auth/role_login.dart';
+import 'package:whippy_bois/auth/notifications.dart';
+import 'package:whippy_bois/customer_app/account_pages.dart';
 import 'package:whippy_bois/utlis/app_theme.dart';
 import 'package:image_picker/image_picker.dart';
 import 'dart:io';
@@ -195,7 +197,10 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       Navigator.pushAndRemoveUntil(
         context,
-        MaterialPageRoute(builder: (context) => const LoginScreen()),
+        MaterialPageRoute(
+          builder: (context) =>
+              const RoleLoginScreen(initialRole: LoginRole.customer),
+        ),
         (route) => false,
       );
     });
@@ -217,6 +222,7 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
         });
       }
     } catch (e) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Error picking image: $e'),
@@ -231,34 +237,99 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
   Future<String?> _uploadProfileImage() async {
     if (_profileImage == null) return _profileImageUrl;
 
+    final uid = _customerId ?? _auth.currentUser?.uid;
+    if (uid == null || uid.isEmpty) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Please log in again to upload a photo'),
+            backgroundColor: Colors.red,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+      return _profileImageUrl;
+    }
+
     try {
-      // Create reference
-      Reference storageRef = _storage
+      if (!await _profileImage!.exists()) {
+        throw Exception('Selected image file was not found on device');
+      }
+
+      final bytes = await _profileImage!.readAsBytes();
+      if (bytes.isEmpty) {
+        throw Exception('Selected image is empty');
+      }
+
+      // Unique path per user — overwrite previous profile photo
+      final storageRef = _storage
           .ref()
           .child('profile_images')
-          .child('$_customerId.jpg');
+          .child(uid)
+          .child('avatar.jpg');
 
-      // Upload file
-      UploadTask uploadTask = storageRef.putFile(_profileImage!);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Uploading image...'),
+            backgroundColor: AppColors.accent,
+            behavior: SnackBarBehavior.floating,
+            duration: Duration(seconds: 2),
+          ),
+        );
+      }
 
-      // Show uploading message
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Uploading image...'),
-          backgroundColor: AppColors.accent,
-          behavior: SnackBarBehavior.floating,
+      final snapshot = await storageRef.putData(
+        bytes,
+        SettableMetadata(
+          contentType: 'image/jpeg',
+          cacheControl: 'public,max-age=3600',
+          customMetadata: {
+            'uploadedBy': uid,
+            'uploadedAt': DateTime.now().toIso8601String(),
+          },
         ),
       );
 
-      // Wait for upload to complete
-      TaskSnapshot snapshot = await uploadTask;
+      if (snapshot.state != TaskState.success) {
+        throw Exception('Upload failed (${snapshot.state})');
+      }
 
-      // Get download URL
-      String downloadUrl = await snapshot.ref.getDownloadURL();
-
+      // Use the same reference that received the upload
+      final downloadUrl = await storageRef.getDownloadURL();
       return downloadUrl;
+    } on FirebaseException catch (e) {
+      debugPrint('Error uploading image: ${e.code} ${e.message}');
+      if (!mounted) return _profileImageUrl;
+
+      String message;
+      switch (e.code) {
+        case 'object-not-found':
+        case 'bucket-not-found':
+          message =
+              'Firebase Storage is not set up. In Firebase Console → Storage → Get started, then allow uploads in Rules.';
+          break;
+        case 'unauthorized':
+        case 'permission-denied':
+          message =
+              'Storage permission denied. Update Storage Rules to allow signed-in users to write profile_images/.';
+          break;
+        default:
+          message = 'Error uploading image: ${e.message ?? e.code}';
+      }
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: Colors.red,
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 5),
+        ),
+      );
+      return _profileImageUrl;
     } catch (e) {
-      print('Error uploading image: $e');
+      debugPrint('Error uploading image: $e');
+      if (!mounted) return _profileImageUrl;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Error uploading image: $e'),
@@ -305,6 +376,7 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
       if (imageUrl != null) {
         setState(() {
           _profileImageUrl = imageUrl;
+          _profileImage = null;
         });
       }
 
@@ -398,7 +470,10 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
         // Navigate to login screen
         Navigator.pushAndRemoveUntil(
           context,
-          MaterialPageRoute(builder: (context) => const LoginScreen()),
+          MaterialPageRoute(
+          builder: (context) =>
+              const RoleLoginScreen(initialRole: LoginRole.customer),
+        ),
           (route) => false,
         );
       } catch (e) {
@@ -533,23 +608,24 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
       child: Row(
         children: [
-          // Back button
-          Container(
-            decoration: BoxDecoration(
-              color: AppColors.card,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppColors.border),
-            ),
-            child: IconButton(
-              onPressed: () => Navigator.pop(context),
-              icon: const Icon(
-                Icons.arrow_back_rounded,
-                color: AppColors.textPrimary,
-                size: 24,
+          if (Navigator.canPop(context)) ...[
+            Container(
+              decoration: BoxDecoration(
+                color: AppColors.card,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: IconButton(
+                onPressed: () => Navigator.pop(context),
+                icon: const Icon(
+                  Icons.arrow_back_rounded,
+                  color: AppColors.textPrimary,
+                  size: 24,
+                ),
               ),
             ),
-          ),
-          const SizedBox(width: 16),
+            const SizedBox(width: 16),
+          ],
 
           // Title
           Text(
@@ -641,12 +717,17 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
                     offset: const Offset(0, 10),
                   ),
                 ],
-                image: _profileImageUrl != null
+                image: _profileImage != null
                     ? DecorationImage(
-                        image: NetworkImage(_profileImageUrl!),
+                        image: FileImage(_profileImage!),
                         fit: BoxFit.cover,
                       )
-                    : null,
+                    : (_profileImageUrl != null && _profileImageUrl!.isNotEmpty)
+                        ? DecorationImage(
+                            image: NetworkImage(_profileImageUrl!),
+                            fit: BoxFit.cover,
+                          )
+                        : null,
               ),
               child: (_profileImageUrl == null && _profileImage == null)
                   ? Center(
@@ -1026,21 +1107,30 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
             icon: Icons.notifications_rounded,
             title: 'Notifications',
             subtitle: 'Manage your alert preferences',
-            onTap: () {},
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const NotificationsScreen()),
+            ),
           ),
 
           _buildSettingTile(
             icon: Icons.lock_rounded,
             title: 'Privacy',
             subtitle: 'Control your data and privacy',
-            onTap: () {},
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const PrivacySettingsScreen()),
+            ),
           ),
 
           _buildSettingTile(
             icon: Icons.help_outline_rounded,
             title: 'Help & Support',
             subtitle: 'Get assistance with your orders',
-            onTap: () {},
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const HelpSupportScreen()),
+            ),
             showDivider: false,
           ),
         ],

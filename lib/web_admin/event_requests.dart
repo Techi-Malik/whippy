@@ -1827,8 +1827,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:whippy_bois/utlis/app_theme.dart';
-import 'package:whippy_bois/web_admin/widgets/admin_sidebar.dart';
-import 'package:whippy_bois/web_admin/widgets/admin_header.dart';
+import 'package:whippy_bois/web_admin/widgets/admin_shell.dart';
 import 'package:intl/intl.dart';
 
 class AdminEventRequestsScreen extends StatefulWidget {
@@ -2020,24 +2019,10 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [Color(0xFF0A0F1E), Color(0xFF0D1824)],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-          ),
-        ),
-        child: Row(
-          children: [
-            const AdminSidebar(currentIndex: 3),
-            Expanded(
-              child: Column(
-                children: [
-                  const AdminHeader(title: 'Event Booking Requests'),
-                  Expanded(
-                    child: StreamBuilder<QuerySnapshot>(
+    return AdminShell(
+      currentIndex: 3,
+      title: 'Event Bookings',
+      body: StreamBuilder<QuerySnapshot>(
                       stream: _bookingsStream,
                       builder: (context, snapshot) {
                         if (snapshot.hasError) {
@@ -2119,161 +2104,280 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
                               (b['location']?['address']?.toLowerCase() ?? '').contains(query)).toList();
                         }
 
-                        return SingleChildScrollView(
+                        return LayoutBuilder(
+                          builder: (context, outerConstraints) {
+                            final isNarrow =
+                                outerConstraints.maxWidth < 700 ||
+                                    MediaQuery.sizeOf(context).width < 700;
+                            final pad = isNarrow ? 12.0 : 24.0;
+
+                            return SingleChildScrollView(
                           physics: const BouncingScrollPhysics(),
-                          padding: const EdgeInsets.all(24),
+                          padding: EdgeInsets.fromLTRB(pad, pad, pad, pad + 32),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              // Header
-                              Row(children: [
-                                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              // Header — always stacks on phone so badge/export never clip
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
                                   Text('Event Requests',
-                                      style: GoogleFonts.poppins(fontSize: 24,
+                                      style: GoogleFonts.poppins(
+                                          fontSize: isNarrow ? 20 : 24,
                                           fontWeight: FontWeight.w700,
                                           color: AppColors.textPrimary)),
+                                  const SizedBox(height: 4),
                                   Text(
                                     '${bookings.length} total  •  $pendingCount pending  •  $completedCount completed  •  $cancelledCount cancelled',
                                     style: GoogleFonts.poppins(
-                                        fontSize: 13, color: AppColors.textMuted),
+                                        fontSize: 12,
+                                        color: AppColors.textMuted),
                                   ),
-                                ]),
-                                const Spacer(),
-                                if (awaitingResponse > 0)
-                                  Container(
-                                    margin: const EdgeInsets.only(right: 12),
-                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                    decoration: BoxDecoration(
-                                      color: Colors.orange.withOpacity(0.15),
-                                      borderRadius: BorderRadius.circular(20),
-                                      border: Border.all(color: Colors.orange.withOpacity(0.4)),
+                                  if (awaitingResponse > 0 ||
+                                      customerRevision > 0) ...[
+                                    const SizedBox(height: 10),
+                                    Wrap(
+                                      spacing: 8,
+                                      runSpacing: 8,
+                                      children: [
+                                        if (awaitingResponse > 0)
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 10, vertical: 8),
+                                            decoration: BoxDecoration(
+                                              color: Colors.orange
+                                                  .withOpacity(0.15),
+                                              borderRadius:
+                                                  BorderRadius.circular(20),
+                                              border: Border.all(
+                                                  color: Colors.orange
+                                                      .withOpacity(0.4)),
+                                            ),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                const Icon(
+                                                    Icons
+                                                        .hourglass_empty_rounded,
+                                                    color: Colors.orange,
+                                                    size: 14),
+                                                const SizedBox(width: 6),
+                                                Text(
+                                                  isNarrow
+                                                      ? '$awaitingResponse awaiting'
+                                                      : '$awaitingResponse Awaiting Customer Response',
+                                                  style: GoogleFonts.poppins(
+                                                      fontSize: 12,
+                                                      color: Colors.orange,
+                                                      fontWeight:
+                                                          FontWeight.w600),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        if (customerRevision > 0)
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 10, vertical: 8),
+                                            decoration: BoxDecoration(
+                                              color: Colors.purple
+                                                  .withOpacity(0.15),
+                                              borderRadius:
+                                                  BorderRadius.circular(20),
+                                              border: Border.all(
+                                                  color: Colors.purple
+                                                      .withOpacity(0.4)),
+                                            ),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                const Icon(
+                                                    Icons.rate_review_rounded,
+                                                    color: Colors.purple,
+                                                    size: 14),
+                                                const SizedBox(width: 6),
+                                                Text(
+                                                  isNarrow
+                                                      ? '$customerRevision revision'
+                                                      : '$customerRevision Revision${customerRevision > 1 ? 's' : ''} Requested',
+                                                  style: GoogleFonts.poppins(
+                                                      fontSize: 12,
+                                                      color: Colors.purple,
+                                                      fontWeight:
+                                                          FontWeight.w600),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                      ],
                                     ),
-                                    child: Row(children: [
-                                      const Icon(Icons.hourglass_empty_rounded,
-                                          color: Colors.orange, size: 14),
-                                      const SizedBox(width: 6),
-                                      Text('$awaitingResponse Awaiting Customer Response',
-                                          style: GoogleFonts.poppins(fontSize: 12,
-                                              color: Colors.orange, fontWeight: FontWeight.w600)),
-                                    ]),
-                                  ),
-                                if (customerRevision > 0)
-                                  Container(
-                                    margin: const EdgeInsets.only(right: 12),
-                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                    decoration: BoxDecoration(
-                                      color: Colors.purple.withOpacity(0.15),
-                                      borderRadius: BorderRadius.circular(20),
-                                      border: Border.all(color: Colors.purple.withOpacity(0.4)),
-                                    ),
-                                    child: Row(children: [
-                                      const Icon(Icons.rate_review_rounded,
-                                          color: Colors.purple, size: 14),
-                                      const SizedBox(width: 6),
-                                      Text('$customerRevision Revision${customerRevision > 1 ? 's' : ''} Requested',
-                                          style: GoogleFonts.poppins(fontSize: 12,
-                                              color: Colors.purple, fontWeight: FontWeight.w600)),
-                                    ]),
-                                  ),
-                                Container(
-                                  height: 45,
-                                  decoration: BoxDecoration(
-                                    gradient: LinearGradient(colors: [
-                                      AppColors.accent.withOpacity(0.2),
-                                      AppColors.blue.withOpacity(0.1)
-                                    ]),
-                                    borderRadius: BorderRadius.circular(12),
-                                    border: Border.all(color: AppColors.border),
-                                  ),
-                                  child: Material(
+                                  ],
+                                  const SizedBox(height: 10),
+                                  Material(
                                     color: Colors.transparent,
                                     child: InkWell(
                                       onTap: () => _exportReport(bookings),
                                       borderRadius: BorderRadius.circular(12),
                                       child: Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                                        child: Row(children: [
-                                          const Icon(Icons.download_rounded,
-                                              color: AppColors.accent, size: 18),
-                                          const SizedBox(width: 8),
-                                          Text('Export Report',
+                                        height: 40,
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 12),
+                                        decoration: BoxDecoration(
+                                          gradient: LinearGradient(colors: [
+                                            AppColors.accent.withOpacity(0.2),
+                                            AppColors.blue.withOpacity(0.1)
+                                          ]),
+                                          borderRadius:
+                                              BorderRadius.circular(12),
+                                          border: Border.all(
+                                              color: AppColors.border),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            const Icon(Icons.download_rounded,
+                                                color: AppColors.accent,
+                                                size: 18),
+                                            const SizedBox(width: 6),
+                                            Text(
+                                              isNarrow
+                                                  ? 'Export'
+                                                  : 'Export Report',
                                               style: GoogleFonts.poppins(
                                                   color: AppColors.accent,
-                                                  fontSize: 13,
-                                                  fontWeight: FontWeight.w500)),
-                                        ]),
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w500),
+                                            ),
+                                          ],
+                                        ),
                                       ),
                                     ),
                                   ),
-                                ),
-                              ]),
+                                ],
+                              ),
 
                               const SizedBox(height: 24),
 
                               // Search + Filter
-                              Row(children: [
-                                Expanded(
-                                  flex: 2,
-                                  child: Container(
+                              LayoutBuilder(
+                                builder: (context, constraints) {
+                                  final stack =
+                                      constraints.maxWidth < 560;
+                                  final searchField = Container(
                                     height: 50,
                                     decoration: BoxDecoration(
                                       color: AppColors.card,
-                                      borderRadius: BorderRadius.circular(14),
-                                      border: Border.all(color: AppColors.border),
+                                      borderRadius:
+                                          BorderRadius.circular(14),
+                                      border: Border.all(
+                                          color: AppColors.border),
                                     ),
                                     child: TextField(
                                       controller: _searchController,
                                       style: GoogleFonts.poppins(
-                                          color: AppColors.textPrimary, fontSize: 14),
+                                          color: AppColors.textPrimary,
+                                          fontSize: 14),
                                       decoration: InputDecoration(
-                                        hintText: 'Search by customer, event type, location...',
+                                        hintText: stack
+                                            ? 'Search requests...'
+                                            : 'Search by customer, event type, location...',
                                         hintStyle: GoogleFonts.poppins(
-                                            color: AppColors.textMuted, fontSize: 14),
-                                        prefixIcon: const Icon(Icons.search_rounded,
-                                            color: AppColors.textMuted, size: 20),
+                                            color: AppColors.textMuted,
+                                            fontSize: 14),
+                                        prefixIcon: const Icon(
+                                            Icons.search_rounded,
+                                            color: AppColors.textMuted,
+                                            size: 20),
                                         border: InputBorder.none,
                                         contentPadding:
-                                            const EdgeInsets.symmetric(vertical: 14),
+                                            const EdgeInsets.symmetric(
+                                                vertical: 14),
                                       ),
                                     ),
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Container(
-                                  width: 220,
-                                  height: 50,
-                                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.card,
-                                    borderRadius: BorderRadius.circular(14),
-                                    border: Border.all(color: AppColors.border),
-                                  ),
-                                  child: DropdownButton<String>(
-                                    value: _selectedFilter,
-                                    dropdownColor: AppColors.card,
-                                    isExpanded: true,
-                                    underline: const SizedBox(),
-                                    icon: const Icon(Icons.arrow_drop_down_rounded,
-                                        color: AppColors.textMuted),
-                                    style: GoogleFonts.poppins(
-                                        color: AppColors.textPrimary, fontSize: 13),
-                                    items: const [
-                                      DropdownMenuItem(value: 'all', child: Text('All Requests')),
-                                      DropdownMenuItem(value: 'pending', child: Text('Pending')),
-                                      DropdownMenuItem(value: 'approved', child: Text('Approved (Quoted)')),
-                                      DropdownMenuItem(value: 'awaiting_response', child: Text('Awaiting Customer Response')),
-                                      DropdownMenuItem(value: 'accepted', child: Text('Customer Accepted ✅')),
-                                      DropdownMenuItem(value: 'revision', child: Text('Revision Requested 📝')),
-                                      DropdownMenuItem(value: 'completed', child: Text('Completed')),
-                                      DropdownMenuItem(value: 'rejected', child: Text('Rejected')),
-                                      DropdownMenuItem(value: 'cancelled', child: Text('Cancelled')),
-                                    ],
-                                    onChanged: (value) {
-                                      if (value != null) setState(() => _selectedFilter = value);
-                                    },
-                                  ),
-                                ),
-                              ]),
+                                  );
+                                  final filterDropdown = Container(
+                                    width: stack ? double.infinity : 220,
+                                    height: 50,
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 12),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.card,
+                                      borderRadius:
+                                          BorderRadius.circular(14),
+                                      border: Border.all(
+                                          color: AppColors.border),
+                                    ),
+                                    child: DropdownButton<String>(
+                                      value: _selectedFilter,
+                                      dropdownColor: AppColors.card,
+                                      isExpanded: true,
+                                      underline: const SizedBox(),
+                                      icon: const Icon(
+                                          Icons.arrow_drop_down_rounded,
+                                          color: AppColors.textMuted),
+                                      style: GoogleFonts.poppins(
+                                          color: AppColors.textPrimary,
+                                          fontSize: 13),
+                                      items: const [
+                                        DropdownMenuItem(
+                                            value: 'all',
+                                            child: Text('All Requests')),
+                                        DropdownMenuItem(
+                                            value: 'pending',
+                                            child: Text('Pending')),
+                                        DropdownMenuItem(
+                                            value: 'approved',
+                                            child: Text(
+                                                'Approved (Quoted)')),
+                                        DropdownMenuItem(
+                                            value: 'awaiting_response',
+                                            child: Text(
+                                                'Awaiting Customer Response')),
+                                        DropdownMenuItem(
+                                            value: 'accepted',
+                                            child: Text(
+                                                'Customer Accepted ✅')),
+                                        DropdownMenuItem(
+                                            value: 'revision',
+                                            child: Text(
+                                                'Revision Requested 📝')),
+                                        DropdownMenuItem(
+                                            value: 'completed',
+                                            child: Text('Completed')),
+                                        DropdownMenuItem(
+                                            value: 'rejected',
+                                            child: Text('Rejected')),
+                                        DropdownMenuItem(
+                                            value: 'cancelled',
+                                            child: Text('Cancelled')),
+                                      ],
+                                      onChanged: (value) {
+                                        if (value != null) {
+                                          setState(() =>
+                                              _selectedFilter = value);
+                                        }
+                                      },
+                                    ),
+                                  );
+
+                                  if (stack) {
+                                    return Column(
+                                      children: [
+                                        searchField,
+                                        const SizedBox(height: 12),
+                                        filterDropdown,
+                                      ],
+                                    );
+                                  }
+
+                                  return Row(children: [
+                                    Expanded(
+                                        flex: 2, child: searchField),
+                                    const SizedBox(width: 12),
+                                    filterDropdown,
+                                  ]);
+                                },
+                              ),
 
                               const SizedBox(height: 24),
 
@@ -2313,15 +2417,10 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
                             ],
                           ),
                         );
+                          },
+                        );
                       },
                     ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 
@@ -2383,39 +2482,74 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
         ],
       ),
       child: Column(children: [
-        // Header row
-        Row(children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(
-              color: statusColor.withOpacity(0.1),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Row(children: [
-              Icon(statusIcon, color: statusColor, size: 14),
-              const SizedBox(width: 4),
-              Text(booking['id']?.substring(0, 8) ?? 'N/A',
-                  style: GoogleFonts.poppins(fontSize: 12, color: statusColor,
-                      fontWeight: FontWeight.w600)),
-            ]),
-          ),
-          const SizedBox(width: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(
-              color: statusColor.withOpacity(0.1),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Text(
-              (booking['status'] ?? 'UNKNOWN').toString().toUpperCase(),
-              style: GoogleFonts.poppins(fontSize: 11, color: statusColor,
-                  fontWeight: FontWeight.w600),
-            ),
-          ),
-          const Spacer(),
-          Text('Submitted: ${_formatDate(booking['createdAt'])}',
-              style: GoogleFonts.poppins(fontSize: 11, color: AppColors.textMuted)),
-        ]),
+        // Header row — wraps on narrow screens
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final isNarrow = constraints.maxWidth < 420;
+            final idChip = Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: statusColor.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(statusIcon, color: statusColor, size: 14),
+                const SizedBox(width: 4),
+                Text(booking['id']?.substring(0, 8) ?? 'N/A',
+                    style: GoogleFonts.poppins(
+                        fontSize: 12,
+                        color: statusColor,
+                        fontWeight: FontWeight.w600)),
+              ]),
+            );
+            final statusChip = Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: statusColor.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                (booking['status'] ?? 'UNKNOWN').toString().toUpperCase(),
+                style: GoogleFonts.poppins(
+                    fontSize: 11,
+                    color: statusColor,
+                    fontWeight: FontWeight.w600),
+              ),
+            );
+            final submitted = Text(
+              'Submitted: ${_formatDate(booking['createdAt'])}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.poppins(
+                  fontSize: 11, color: AppColors.textMuted),
+            );
+
+            if (isNarrow) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [idChip, statusChip],
+                  ),
+                  const SizedBox(height: 8),
+                  submitted,
+                ],
+              );
+            }
+
+            return Row(
+              children: [
+                idChip,
+                const SizedBox(width: 8),
+                statusChip,
+                const SizedBox(width: 8),
+                Expanded(child: submitted),
+              ],
+            );
+          },
+        ),
 
         const SizedBox(height: 16),
 
@@ -2472,12 +2606,15 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
                       : 'Not set')),
             ]),
             const SizedBox(height: 12),
-            Row(children: [
-              Expanded(child: _buildDetailItem(icon: Icons.location_on_rounded,
-                  label: 'Location', value: locationAddress)),
-              Expanded(child: _buildDetailItem(icon: Icons.attach_money_rounded,
-                  label: 'Est. Price', value: 'Rs. $estimatedPrice')),
-            ]),
+            _buildDetailItem(
+                icon: Icons.location_on_rounded,
+                label: 'Location',
+                value: locationAddress),
+            const SizedBox(height: 12),
+            _buildDetailItem(
+                icon: Icons.attach_money_rounded,
+                label: 'Est. Price',
+                value: 'Rs. $estimatedPrice'),
           ]),
         ),
 
@@ -2504,28 +2641,56 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
         if (hasQuote) ...[
           const SizedBox(height: 12),
           Container(
+            width: double.infinity,
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
               color: Colors.green.withOpacity(0.08),
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: Colors.green.withOpacity(0.3)),
             ),
-            child: Row(children: [
-              const Icon(Icons.attach_money_rounded, color: Colors.green, size: 16),
-              const SizedBox(width: 8),
-              Text('Quote sent: Rs. ${booking['adminQuote']}',
-                  style: GoogleFonts.poppins(fontSize: 13,
-                      fontWeight: FontWeight.w600, color: Colors.green)),
-              const SizedBox(width: 8),
-              Container(width: 1, height: 14, color: Colors.green.withOpacity(0.3)),
-              const SizedBox(width: 8),
-              Icon(Icons.access_time_rounded, size: 12, color: Colors.green.withOpacity(0.7)),
-              const SizedBox(width: 4),
-              Text(
-                booking['quotedAt'] != null ? _formatDate(booking['quotedAt']) : 'Just now',
-                style: GoogleFonts.poppins(fontSize: 11, color: Colors.green.withOpacity(0.7)),
-              ),
-            ]),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.attach_money_rounded,
+                        color: Colors.green, size: 16),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Quote sent: Rs. ${booking['adminQuote']}',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.poppins(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.green),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Icon(Icons.access_time_rounded,
+                        size: 12, color: Colors.green.withOpacity(0.7)),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(
+                        booking['quotedAt'] != null
+                            ? _formatDate(booking['quotedAt'])
+                            : 'Just now',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.poppins(
+                            fontSize: 11,
+                            color: Colors.green.withOpacity(0.7)),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ],
 
@@ -2648,9 +2813,17 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
         child: Row(children: [
           const Icon(Icons.hourglass_empty_rounded, color: Colors.orange, size: 16),
           const SizedBox(width: 10),
-          Text('Waiting for customer to respond to quote...',
-              style: GoogleFonts.poppins(fontSize: 12, color: Colors.orange,
-                  fontWeight: FontWeight.w500)),
+          Expanded(
+            child: Text(
+              'Waiting for customer to respond to quote...',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.poppins(
+                  fontSize: 12,
+                  color: Colors.orange,
+                  fontWeight: FontWeight.w500),
+            ),
+          ),
         ]),
       );
     }
@@ -2795,7 +2968,7 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
         Text(value,
             style: GoogleFonts.poppins(fontSize: 12, fontWeight: FontWeight.w500,
                 color: AppColors.textPrimary),
-            maxLines: 1, overflow: TextOverflow.ellipsis),
+            maxLines: 3, overflow: TextOverflow.ellipsis, softWrap: true),
       ])),
     ]);
   }

@@ -549,7 +549,7 @@
 // }
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:whippy_bois/auth/login.dart';
+import 'package:whippy_bois/auth/role_login.dart';
 import 'package:whippy_bois/customer_app/cus_main_screen.dart'; 
 import 'package:whippy_bois/customer_app/home.dart';
 import 'package:whippy_bois/utlis/app_theme.dart';
@@ -765,7 +765,11 @@ class _RegisterScreenState extends State<RegisterScreen>
                                   GestureDetector(
                                     onTap: () => Navigator.pushReplacement(
                                       context,
-                                      MaterialPageRoute(builder: (_) => const LoginScreen()),
+                                      MaterialPageRoute(
+                                        builder: (_) => const RoleLoginScreen(
+                                          initialRole: LoginRole.customer,
+                                        ),
+                                      ),
                                     ),
                                     child: Text(
                                       'Login',

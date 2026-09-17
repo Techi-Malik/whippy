@@ -275,6 +275,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:whippy_bois/utlis/app_theme.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:whippy_bois/web_admin/admin_dashboard.dart'; 
 
 class AdminLoginScreen extends StatefulWidget {
@@ -301,7 +302,72 @@ class _AdminLoginScreenState extends State<AdminLoginScreen>
     'superadmin@whippybois.com',
     'owner@whippybois.com',
     'whippy@gmail.com',
+    'hunainhalder5555@gmail.com',
+    'fahadsiddiqui590@gmail.com',
   ];
+
+  bool _isAllowlistedAdminEmail(String? email) {
+    final normalized = (email ?? '').trim().toLowerCase();
+    if (normalized.isEmpty) return false;
+    return _adminEmails
+        .map((e) => e.trim().toLowerCase())
+        .contains(normalized);
+  }
+
+  Future<bool> _isAuthorizedAdmin(User user, {String? typedEmail}) async {
+    final authEmail = (user.email ?? '').trim().toLowerCase();
+    final formEmail = (typedEmail ?? '').trim().toLowerCase();
+
+    if (_isAllowlistedAdminEmail(authEmail) ||
+        _isAllowlistedAdminEmail(formEmail)) {
+      return true;
+    }
+
+    try {
+      final adminDoc = await FirebaseFirestore.instance
+          .collection('admins')
+          .doc(user.uid)
+          .get();
+      if (adminDoc.exists) return true;
+    } catch (e) {
+      debugPrint('Admin uid check failed: $e');
+    }
+
+    final emailsToCheck = <String>{
+      if (authEmail.isNotEmpty) authEmail,
+      if (formEmail.isNotEmpty) formEmail,
+    };
+    for (final email in emailsToCheck) {
+      try {
+        final byEmail = await FirebaseFirestore.instance
+            .collection('admins')
+            .where('email', isEqualTo: email)
+            .limit(1)
+            .get();
+        if (byEmail.docs.isNotEmpty) return true;
+      } catch (e) {
+        debugPrint('Admin email query failed for $email: $e');
+      }
+    }
+
+    try {
+      final userDoc = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .get();
+      if (userDoc.exists) {
+        final role =
+            (userDoc.data()?['role'] ?? '').toString().toLowerCase();
+        if (role == 'admin' ||
+            role == 'administrator' ||
+            role == 'superadmin') {
+          return true;
+        }
+      }
+    } catch (_) {}
+
+    return false;
+  }
 
   @override
   void initState() {
@@ -354,12 +420,26 @@ class _AdminLoginScreenState extends State<AdminLoginScreen>
       User? user = userCredential.user;
       
       if (user != null) {
-        // Case-insensitive email check
-        String userEmail = user.email?.toLowerCase() ?? '';
-        
-        // Check if email is in admin list
-        if (_adminEmails.contains(userEmail)) {
-          // ✅ Admin login successful
+        final typedEmail = _emailController.text.trim();
+        final userEmail = (user.email ?? typedEmail).trim().toLowerCase();
+        final authorized =
+            await _isAuthorizedAdmin(user, typedEmail: typedEmail);
+
+        debugPrint(
+          'Admin check → authEmail=${user.email}, typed=$typedEmail, '
+          'uid=${user.uid}, authorized=$authorized',
+        );
+
+        if (authorized) {
+          try {
+            await FirebaseFirestore.instance.collection('admins').doc(user.uid).set({
+              'email': userEmail,
+              'name': user.displayName ?? userEmail.split('@').first,
+              'role': 'Administrator',
+              'updatedAt': FieldValue.serverTimestamp(),
+            }, SetOptions(merge: true));
+          } catch (_) {}
+
           if (mounted) {
             setState(() => _isLoading = false);
             
@@ -372,7 +452,6 @@ class _AdminLoginScreenState extends State<AdminLoginScreen>
               ),
             );
             
-            // 🎯 Navigate to AdminDashboardScreen
             Navigator.pushReplacement(
               context,
               MaterialPageRoute(
@@ -381,11 +460,15 @@ class _AdminLoginScreenState extends State<AdminLoginScreen>
             );
           }
         } else {
-          // ❌ Not an admin
           await FirebaseAuth.instance.signOut();
           if (mounted) {
             setState(() => _isLoading = false);
-            _showError('You are not authorized as admin');
+            _showError(
+              'Not authorized as admin.\n'
+              'Email: $userEmail\n'
+              'UID: ${user.uid}\n'
+              'Firestore admins doc ID must be this UID. Fully restart app.',
+            );
           }
         }
       }

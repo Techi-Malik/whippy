@@ -1088,13 +1088,22 @@ class AppNotification {
     }
 
     // Extract amount from body
-    final body = d['body']?.toString() ?? '';
+    final body = d['body']?.toString() ?? d['message']?.toString() ?? '';
     Map<String, dynamic> extra = {};
     if (d['bookingId'] != null) extra['bookingId'] = d['bookingId'];
+    if (d['streetId'] != null) extra['streetId'] = d['streetId'];
+    if (d['userId'] != null) extra['userId'] = d['userId'];
+    if (d['customerId'] != null) extra['customerId'] = d['customerId'];
 
     final amountMatch = RegExp(r'Rs\.?\s*(\d+)').firstMatch(body);
     if (amountMatch != null) {
       extra['amount'] = int.tryParse(amountMatch.group(1) ?? '') ?? 0;
+    }
+
+    DateTime createdAt = DateTime.now();
+    final rawCreated = d['createdAt'] ?? d['sentAt'];
+    if (rawCreated is Timestamp) {
+      createdAt = rawCreated.toDate();
     }
 
     return AppNotification(
@@ -1104,10 +1113,8 @@ class AppNotification {
       // Admin saved 'body', not 'message'
       message: d['body'] ?? d['message'] ?? '',
       // Admin saved 'read', not 'isRead'
-      isRead: d['read'] ?? d['isRead'] ?? false,
-      createdAt: d['createdAt'] != null
-          ? (d['createdAt'] as Timestamp).toDate()
-          : DateTime.now(),
+      isRead: d['read'] == true || d['isRead'] == true,
+      createdAt: createdAt,
       extra: extra,
     );
   }
@@ -1201,57 +1208,188 @@ class NotificationsService {
     return snap.docs.map((d) => d.id).toList();
   }
 
-  // ─── Real-time stream ───
-  // Firestore 'in' query supports max 30 items
-  // If more bookings exist, fetch in batches
+  static Future<List<String>> _getUserStreetIds(String uid) async {
+    final ids = <String>{};
+    try {
+      final customer = await _db.collection('customers').doc(uid).get();
+      if (customer.exists) {
+        final d = customer.data() ?? {};
+        final streetId = d['streetId']?.toString();
+        if (streetId != null && streetId.isNotEmpty) ids.add(streetId);
+        final streetIds = d['streetIds'];
+        if (streetIds is List) {
+          for (final s in streetIds) {
+            final v = s?.toString() ?? '';
+            if (v.isNotEmpty) ids.add(v);
+          }
+        }
+      }
+      final user = await _db.collection('users').doc(uid).get();
+      if (user.exists) {
+        final d = user.data() ?? {};
+        final streetIds = d['streetIds'];
+        if (streetIds is List) {
+          for (final s in streetIds) {
+            final v = s?.toString() ?? '';
+            if (v.isNotEmpty) ids.add(v);
+          }
+        }
+      }
+    } catch (_) {}
+    return ids.toList();
+  }
+
+  /// Only keep alerts that belong to this customer.
+  /// Excludes admin send-history logs and other users' notifications.
+  static bool _belongsToUser(
+    Map<String, dynamic> data,
+    String uid,
+    Set<String> bookingIds,
+    Set<String> streetIds,
+  ) {
+    if (data['audience'] == 'driver' || data['forDriver'] == true) {
+      return false;
+    }
+    // Admin Notification Control history — not a personal customer alert
+    if (data['source'] == 'admin_notification_control') return false;
+    if (data['type'] == 'admin_notification' &&
+        data['userId'] == null &&
+        data['customerId'] == null &&
+        data['bookingId'] == null &&
+        data['streetId'] == null) {
+      return false;
+    }
+
+    final userId = data['userId']?.toString();
+    final customerId = data['customerId']?.toString();
+    if (userId == uid || customerId == uid) return true;
+
+    final bookingId = data['bookingId']?.toString();
+    if (bookingId != null &&
+        bookingId.isNotEmpty &&
+        bookingIds.contains(bookingId)) {
+      return true;
+    }
+
+    final streetId = data['streetId']?.toString();
+    if (streetId != null &&
+        streetId.isNotEmpty &&
+        streetIds.contains(streetId)) {
+      return true;
+    }
+
+    return false;
+  }
+
+  // ─── Real-time stream (current user only) ───
   static Stream<List<AppNotification>> stream() {
     final uid = _uid;
     if (uid == null) return Stream.value([]);
 
-    // Using StreamController for dynamic stream
-    // because bookingIds need to be fetched asynchronously first
-    final controller = StreamController<List<AppNotification>>();
+    final subs = <StreamSubscription>[];
+    late final StreamController<List<AppNotification>> controller;
+    controller = StreamController<List<AppNotification>>(
+      onCancel: () async {
+        for (final s in subs) {
+          await s.cancel();
+        }
+      },
+    );
 
-    _setupStream(uid, controller);
-
+    _setupStream(uid, controller, subs);
     return controller.stream;
   }
 
   static Future<void> _setupStream(
     String uid,
     StreamController<List<AppNotification>> controller,
+    List<StreamSubscription> subs,
   ) async {
     try {
-      // Step 1: Get user's booking IDs
-      final bookingIds = await _getUserBookingIds(uid);
+      final bookingIds = (await _getUserBookingIds(uid)).toSet();
+      final streetIds = (await _getUserStreetIds(uid)).toSet();
+      final merged = <String, AppNotification>{};
+      // Keep raw docs per query key so removals from one query don't wipe others
+      final byQuery = <String, Set<String>>{};
 
-      if (bookingIds.isEmpty) {
-        controller.add([]);
-        return;
+      void emit() {
+        final list = merged.values.toList()
+          ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+        if (!controller.isClosed) controller.add(list);
       }
 
-      // Step 2: Firestore 'in' max 30 — take first 30
-      final batch = bookingIds.take(30).toList();
+      void upsertQuery(String queryKey, Iterable<QueryDocumentSnapshot> docs) {
+        final nextIds = <String>{};
+        for (final doc in docs) {
+          final data = doc.data() as Map<String, dynamic>?;
+          if (data == null) continue;
+          if (!_belongsToUser(data, uid, bookingIds, streetIds)) continue;
+          try {
+            merged[doc.id] = AppNotification.fromGlobalFirestore(doc);
+            nextIds.add(doc.id);
+          } catch (_) {
+            // Skip malformed notification docs
+          }
+        }
+        final prevIds = byQuery[queryKey] ?? <String>{};
+        for (final id in prevIds.difference(nextIds)) {
+          // Only remove if no other query still references it
+          final stillUsed = byQuery.entries.any(
+            (e) => e.key != queryKey && e.value.contains(id),
+          );
+          if (!stillUsed) merged.remove(id);
+        }
+        byQuery[queryKey] = nextIds;
+        emit();
+      }
 
-      // Step 3: Listen to notifications collection
-      _db
-          .collection('notifications')
-          .where('bookingId', whereIn: batch)
-          .snapshots()
-          .listen(
-        (snap) {
-          final list = snap.docs
-              .map((doc) => AppNotification.fromGlobalFirestore(doc))
-              .toList();
-          list.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-          if (!controller.isClosed) controller.add(list);
-        },
-        onError: (e) {
-          if (!controller.isClosed) controller.addError(e);
-        },
+      void listenQuery(String key, Query query) {
+        subs.add(
+          query.snapshots().listen(
+            (snap) => upsertQuery(key, snap.docs),
+            onError: (_) {
+              // Don't fail the whole feed if one query is denied/missing index
+              if (merged.isEmpty && !controller.isClosed) emit();
+            },
+          ),
+        );
+      }
+
+      listenQuery(
+        'userId',
+        _db.collection('notifications').where('userId', isEqualTo: uid),
       );
+      listenQuery(
+        'customerId',
+        _db.collection('notifications').where('customerId', isEqualTo: uid),
+      );
+
+      // Booking-linked alerts (quotes, approvals, etc.)
+      final bookingList = bookingIds.take(30).toList();
+      if (bookingList.isNotEmpty) {
+        listenQuery(
+          'bookingId',
+          _db
+              .collection('notifications')
+              .where('bookingId', whereIn: bookingList),
+        );
+      }
+
+      // Street-targeted driver alerts for this customer's streets only
+      final streetList = streetIds.take(30).toList();
+      if (streetList.isNotEmpty) {
+        listenQuery(
+          'streetId',
+          _db
+              .collection('notifications')
+              .where('streetId', whereIn: streetList),
+        );
+      }
+
+      // Emit empty immediately so UI doesn't stay on a stale badge/list
+      emit();
     } catch (e) {
-      if (!controller.isClosed) controller.addError(e);
+      if (!controller.isClosed) controller.add([]);
     }
   }
 
@@ -1438,20 +1576,22 @@ class _NotificationsScreenState extends State<NotificationsScreen>
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
       child: Row(
         children: [
-          GestureDetector(
-            onTap: () => Navigator.pop(context),
-            child: Container(
-              width: 44, height: 44,
-              decoration: BoxDecoration(
-                color: AppColors.card,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: AppColors.border),
+          if (Navigator.canPop(context)) ...[
+            GestureDetector(
+              onTap: () => Navigator.pop(context),
+              child: Container(
+                width: 44, height: 44,
+                decoration: BoxDecoration(
+                  color: AppColors.card,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: const Icon(Icons.arrow_back_rounded,
+                    color: AppColors.textPrimary, size: 22),
               ),
-              child: const Icon(Icons.arrow_back_rounded,
-                  color: AppColors.textPrimary, size: 22),
             ),
-          ),
-          const SizedBox(width: 14),
+            const SizedBox(width: 14),
+          ],
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

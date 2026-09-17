@@ -1685,6 +1685,9 @@ class _EventBookingScreenState extends State<EventBookingScreen>
   final FirebaseAuth _auth = FirebaseAuth.instance;
 
   final _formKey = GlobalKey<FormState>();
+  final _scrollController = ScrollController();
+  /// Bumped after each successful booking so Form fields remount empty.
+  int _formVersion = 0;
 
   // Form fields controllers
   final _locationController = TextEditingController();
@@ -1809,6 +1812,7 @@ class _EventBookingScreenState extends State<EventBookingScreen>
   @override
   void dispose() {
     _animController.dispose();
+    _scrollController.dispose();
     _locationController.dispose();
     _fullNameController.dispose();
     _phoneController.dispose();
@@ -2026,6 +2030,7 @@ class _EventBookingScreenState extends State<EventBookingScreen>
       await _sendAdminNotification(docRef.id, bookingData);
 
       if (!mounted) return;
+      _resetForm();
       _showSuccessDialog(docRef.id);
     } on FirebaseException catch (e) {
       if (!mounted) return;
@@ -2035,6 +2040,46 @@ class _EventBookingScreenState extends State<EventBookingScreen>
       _showSnackBar('Error: $e', isError: true);
     } finally {
       _safeSetState(() => _isLoading = false);
+    }
+  }
+
+  // ==================== RESET FORM AFTER SUCCESS ====================
+  void _resetForm() {
+    // Clear all text fields first
+    _locationController.clear();
+    _specialRequestsController.clear();
+    _fullNameController.clear();
+    _phoneController.clear();
+    _emailController.clear();
+
+    _safeSetState(() {
+      _selectedEventType = null;
+      _selectedDate = null;
+      _selectedTime = null;
+      _numberOfPeople = 1;
+      _termsAccepted = false;
+      _selectedLocation = null;
+      _selectedAddress = '';
+      _formVersion++; // force Form / TextFormFields to remount empty
+    });
+
+    // Drop any leftover FormField validation/error state
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _formKey.currentState?.reset();
+      if (_scrollController.hasClients) {
+        _scrollController.animateTo(
+          0,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOut,
+        );
+      }
+    });
+
+    // Re-fill only saved profile contact details for the next booking
+    if (_currentUser != null) {
+      _emailController.text = _currentUser!.email ?? '';
+      _loadUserProfile();
     }
   }
 
@@ -2158,6 +2203,7 @@ class _EventBookingScreenState extends State<EventBookingScreen>
             child: TextButton(
               onPressed: () {
                 Navigator.pop(context);
+                if (mounted) _resetForm();
               },
               child: Text(
                 'Done',
@@ -2236,22 +2282,24 @@ class _EventBookingScreenState extends State<EventBookingScreen>
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
       child: Row(
         children: [
-          Container(
-            decoration: BoxDecoration(
-              color: AppColors.card,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppColors.border),
-            ),
-            child: IconButton(
-              onPressed: () => Navigator.pop(context),
-              icon: const Icon(
-                Icons.arrow_back_rounded,
-                color: AppColors.textPrimary,
-                size: 24,
+          if (Navigator.canPop(context)) ...[
+            Container(
+              decoration: BoxDecoration(
+                color: AppColors.card,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: IconButton(
+                onPressed: () => Navigator.pop(context),
+                icon: const Icon(
+                  Icons.arrow_back_rounded,
+                  color: AppColors.textPrimary,
+                  size: 24,
+                ),
               ),
             ),
-          ),
-          const SizedBox(width: 16),
+            const SizedBox(width: 16),
+          ],
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -2280,34 +2328,37 @@ class _EventBookingScreenState extends State<EventBookingScreen>
   // ==================== FORM ====================
   Widget _buildForm() {
     return SingleChildScrollView(
+      controller: _scrollController,
       physics: const BouncingScrollPhysics(),
       padding: const EdgeInsets.all(20),
       child: Form(
         key: _formKey,
-        child: Column(
-          children: [
-            _buildSectionTitle('Personal Information', Icons.person_rounded),
-            const SizedBox(height: 12),
-            _buildPersonalInfoFields(),
-            const SizedBox(height: 24),
-            _buildSectionTitle('Event Type', Icons.category_rounded),
-            const SizedBox(height: 12),
-            _buildEventTypeGrid(),
-            const SizedBox(height: 24),
-            _buildSectionTitle('Date & Time', Icons.calendar_month_rounded),
-            const SizedBox(height: 12),
-            _buildDateTimeRow(),
-            const SizedBox(height: 24),
-            _buildSectionTitle('Location', Icons.location_on_rounded),
-            const SizedBox(height: 12),
-            _buildLocationField(),
-            if (_selectedLocation != null) _buildLocationPreview(),
-            const SizedBox(height: 24),
-            _buildSectionTitle('Number of People', Icons.people_rounded),
-            const SizedBox(height: 12),
-            _buildPeopleCounter(),
-            const SizedBox(height: 24),
-            _buildSectionTitle(
+        child: KeyedSubtree(
+          key: ValueKey('event-form-$_formVersion'),
+          child: Column(
+            children: [
+              _buildSectionTitle('Personal Information', Icons.person_rounded),
+              const SizedBox(height: 12),
+              _buildPersonalInfoFields(),
+              const SizedBox(height: 24),
+              _buildSectionTitle('Event Type', Icons.category_rounded),
+              const SizedBox(height: 12),
+              _buildEventTypeGrid(),
+              const SizedBox(height: 24),
+              _buildSectionTitle('Date & Time', Icons.calendar_month_rounded),
+              const SizedBox(height: 12),
+              _buildDateTimeRow(),
+              const SizedBox(height: 24),
+              _buildSectionTitle('Location', Icons.location_on_rounded),
+              const SizedBox(height: 12),
+              _buildLocationField(),
+              if (_selectedLocation != null) _buildLocationPreview(),
+              const SizedBox(height: 24),
+              _buildSectionTitle('Number of People', Icons.people_rounded),
+              const SizedBox(height: 12),
+              _buildPeopleCounter(),
+              const SizedBox(height: 24),
+              _buildSectionTitle(
               'Special Requests (Optional)',
               Icons.note_rounded,
             ),
@@ -2349,6 +2400,7 @@ class _EventBookingScreenState extends State<EventBookingScreen>
             ),
             const SizedBox(height: 20),
           ],
+        ),
         ),
       ),
     );
