@@ -93,7 +93,7 @@
 //       switch (status) {
 //         case 'quoted':
 //           title = 'Quote Received!';
-//           body = 'Admin has sent you a quote of Rs. $quotePrice for your event.';
+//           body = 'Admin has sent you a quote of £$quotePrice for your event.';
 //           break;
 //         case 'approved':
 //           title = 'Booking Approved!';
@@ -176,7 +176,7 @@
 //       case 'pending':
 //         return Icons.access_time_rounded;
 //       case 'quoted':
-//         return Icons.attach_money_rounded;
+//         return Icons.currency_pound;
 //       case 'approved':
 //         return Icons.check_circle_rounded;
 //       case 'rejected':
@@ -728,9 +728,9 @@
 //                   ),
 //                   Expanded(
 //                     child: _buildDetailItem(
-//                       icon: Icons.attach_money_rounded,
+//                       icon: Icons.currency_pound,
 //                       label: 'Est. Price',
-//                       value: 'Rs. $estimatedPrice',
+//                       value: '£$estimatedPrice',
 //                     ),
 //                   ),
 //                 ],
@@ -784,13 +784,13 @@
 //             child: Row(
 //               children: [
 //                 const Icon(
-//                   Icons.attach_money_rounded,
+//                   Icons.currency_pound,
 //                   color: Colors.green,
 //                   size: 16,
 //                 ),
 //                 const SizedBox(width: 8),
 //                 Text(
-//                   'Quote sent: Rs. ${booking['adminQuote']}',
+//                   'Quote sent: £${booking['adminQuote']}',
 //                   style: GoogleFonts.poppins(
 //                     fontSize: 13,
 //                     fontWeight: FontWeight.w600,
@@ -865,7 +865,7 @@
 //               Expanded(
 //                 child: _buildActionButton(
 //                   label: 'View & Quote',
-//                   icon: Icons.attach_money_rounded,
+//                   icon: Icons.currency_pound,
 //                   color: AppColors.accent,
 //                   onTap: () => _showQuoteDialog(booking),
 //                 ),
@@ -1048,7 +1048,7 @@
 //                 borderRadius: BorderRadius.circular(12),
 //               ),
 //               child: const Icon(
-//                 Icons.attach_money_rounded,
+//                 Icons.currency_pound,
 //                 color: Colors.white,
 //                 size: 20,
 //               ),
@@ -1117,7 +1117,7 @@
               
 //               // Price input
 //               Text(
-//                 'Quote Price (Rs.)',
+//                 'Quote Price (£)',
 //                 style: GoogleFonts.poppins(
 //                   fontSize: 13,
 //                   fontWeight: FontWeight.w500,
@@ -1139,7 +1139,7 @@
 //                     fontSize: 14,
 //                   ),
 //                   decoration: InputDecoration(
-//                     prefixIcon: const Icon(Icons.attach_money_rounded, color: AppColors.accent),
+//                     prefixIcon: const Icon(Icons.currency_pound, color: AppColors.accent),
 //                     hintText: 'Enter amount',
 //                     hintStyle: GoogleFonts.poppins(
 //                       color: AppColors.textMuted,
@@ -1583,7 +1583,7 @@
 //                 if (lat != null && lng != null)
 //                   _buildDetailRow('Coordinates', 
 //                       '${lat.toStringAsFixed(4)}, ${lng.toStringAsFixed(4)}'),
-//                 _buildDetailRow('Est. Price', 'Rs. $estimatedPrice'),
+//                 _buildDetailRow('Est. Price', '£$estimatedPrice'),
 //               ],
 //             ),
             
@@ -1618,9 +1618,9 @@
 //             if (booking['adminQuote'] != null)
 //               _buildDetailSection(
 //                 title: 'Quote Information',
-//                 icon: Icons.attach_money_rounded,
+//                 icon: Icons.currency_pound,
 //                 children: [
-//                   _buildDetailRow('Quoted Price', 'Rs. ${booking['adminQuote']}'),
+//                   _buildDetailRow('Quoted Price', '£${booking['adminQuote']}'),
 //                   _buildDetailRow('Quoted At', booking['quotedAt'] != null 
 //                       ? _formatDate(booking['quotedAt'])
 //                       : 'N/A'),
@@ -1845,6 +1845,21 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
   String _selectedFilter = 'all'; // all, pending, approved, rejected, quoted, accepted, revision
   Stream<QuerySnapshot>? _bookingsStream;
 
+  /// Always GBP — strip legacy Rs./PKR/₹ prefixes from stored values.
+  String _money(dynamic amount) {
+    if (amount == null) return '£0';
+    final raw = amount.toString().trim();
+    final cleaned = raw
+        .replaceAll(RegExp(r'^(Rs\.?|PKR|INR|₹|GBP|USD|\$|€)\s*', caseSensitive: false), '')
+        .replaceAll(',', '')
+        .trim();
+    final parsed = num.tryParse(cleaned);
+    if (parsed != null) {
+      return '£${parsed.toStringAsFixed(parsed % 1 == 0 ? 0 : 2)}';
+    }
+    return '£$cleaned';
+  }
+
   @override
   void initState() {
     super.initState();
@@ -1903,7 +1918,7 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
       switch (status) {
         case 'quoted':
           title = 'Quote Received!';
-          body = 'Admin has sent you a quote of Rs. $quotePrice for your event.';
+          body = 'Admin has sent you a quote of ${_money(quotePrice)} for your event.';
           break;
         case 'approved':
           title = 'Booking Approved!';
@@ -1975,7 +1990,7 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
   IconData _getStatusIcon(String status) {
     switch (status) {
       case 'pending': return Icons.access_time_rounded;
-      case 'quoted': return Icons.attach_money_rounded;
+      case 'quoted': return Icons.currency_pound;
       case 'approved': return Icons.check_circle_rounded;
       case 'rejected': return Icons.cancel_rounded;
       case 'completed': return Icons.task_alt_rounded;
@@ -2612,9 +2627,9 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
                 value: locationAddress),
             const SizedBox(height: 12),
             _buildDetailItem(
-                icon: Icons.attach_money_rounded,
+                icon: Icons.currency_pound,
                 label: 'Est. Price',
-                value: 'Rs. $estimatedPrice'),
+                value: _money(estimatedPrice)),
           ]),
         ),
 
@@ -2653,12 +2668,12 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.attach_money_rounded,
+                    const Icon(Icons.currency_pound,
                         color: Colors.green, size: 16),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'Quote sent: Rs. ${booking['adminQuote']}',
+                        'Quote sent: ${_money(booking['adminQuote'])}',
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.poppins(
@@ -2733,7 +2748,7 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
         if (booking['status'] == 'pending')
           Row(children: [
             Expanded(child: _buildActionButton(
-              label: 'View & Quote', icon: Icons.attach_money_rounded,
+              label: 'View & Quote', icon: Icons.currency_pound,
               color: AppColors.accent, onTap: () => _showQuoteDialog(booking))),
             const SizedBox(width: 10),
             Expanded(child: _buildActionButton(
@@ -2758,7 +2773,7 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
           const SizedBox(height: 8),
           Row(children: [
             Expanded(child: _buildActionButton(
-              label: 'Send New Quote', icon: Icons.attach_money_rounded,
+              label: 'Send New Quote', icon: Icons.currency_pound,
               color: AppColors.accent, onTap: () => _showQuoteDialog(booking))),
             const SizedBox(width: 10),
             Expanded(child: _buildActionButton(
@@ -3026,7 +3041,7 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
               gradient: const LinearGradient(colors: [AppColors.accent, AppColors.blue]),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(isRevision ? Icons.rate_review_rounded : Icons.attach_money_rounded,
+            child: Icon(isRevision ? Icons.rate_review_rounded : Icons.currency_pound,
                 color: Colors.white, size: 20),
           ),
           const SizedBox(width: 12),
@@ -3095,7 +3110,7 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
 
             const SizedBox(height: 16),
 
-            Text('Quote Price (Rs.)',
+            Text('Quote Price (£)',
                 style: GoogleFonts.poppins(fontSize: 13, fontWeight: FontWeight.w500,
                     color: AppColors.textMuted)),
             const SizedBox(height: 6),
@@ -3110,7 +3125,7 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
                 keyboardType: TextInputType.number,
                 style: GoogleFonts.poppins(color: AppColors.textPrimary, fontSize: 14),
                 decoration: InputDecoration(
-                  prefixIcon: const Icon(Icons.attach_money_rounded, color: AppColors.accent),
+                  prefixIcon: const Icon(Icons.currency_pound, color: AppColors.accent),
                   hintText: 'Enter amount',
                   hintStyle: GoogleFonts.poppins(color: AppColors.textMuted, fontSize: 13),
                   border: InputBorder.none,
@@ -3390,7 +3405,7 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
                 if (lat != null && lng != null)
                   _buildDetailRow('Coordinates',
                       '${lat.toStringAsFixed(4)}, ${lng.toStringAsFixed(4)}'),
-                _buildDetailRow('Est. Price', 'Rs. $estimatedPrice'),
+                _buildDetailRow('Est. Price', _money(estimatedPrice)),
               ]),
 
               if (specialRequests.isNotEmpty) ...[
@@ -3411,9 +3426,9 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
 
               if (booking['adminQuote'] != null) ...[
                 const SizedBox(height: 16),
-                _buildDetailSection(title: 'Quote Information', icon: Icons.attach_money_rounded,
+                _buildDetailSection(title: 'Quote Information', icon: Icons.currency_pound,
                     children: [
-                  _buildDetailRow('Quoted Price', 'Rs. ${booking['adminQuote']}'),
+                  _buildDetailRow('Quoted Price', _money(booking['adminQuote'])),
                   _buildDetailRow('Quoted At', booking['quotedAt'] != null
                       ? _formatDate(booking['quotedAt']) : 'N/A'),
                   if (adminNotes.isNotEmpty) _buildDetailRow('Notes', adminNotes),

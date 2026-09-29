@@ -1,10 +1,10 @@
 # Whippy Bois — Play Store Deployment Notes
 
-**Version:** `1.0.4`  
-**Build / versionCode:** `4`  
-**Previous:** `1.0.4+3`  
+**Version:** `1.0.6`  
+**Build / versionCode:** `6`  
+**Previous:** `1.0.5+5`  
 **Package:** `com.whippy_bois.app`  
-**Date:** 17 Sep 2026  
+**Date:** 28 Sep 2026  
 
 ---
 

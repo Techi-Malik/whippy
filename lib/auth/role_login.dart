@@ -40,6 +40,7 @@ class _RoleLoginScreenState extends State<RoleLoginScreen>
     'superadmin@whippybois.com',
     'owner@whippybois.com',
     'whippy@gmail.com',
+    'whippybois@gmail.com',
     'hunainhalder5555@gmail.com',
     'fahadsiddiqui590@gmail.com',
   ];

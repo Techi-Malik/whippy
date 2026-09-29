@@ -94,7 +94,6 @@ class _FcmService {
               'priority': 'high',
               'notification': {
                 'sound': 'default',
-                'channel_id': channelId,
               },
             },
             'apns': {
@@ -272,7 +271,7 @@ class _AdminNotificationControlScreenState
     },
     {
       'title': '📍 Driver Nearby',
-      'body': 'Driver is just 100 yards away. Come outside now!'
+      'body': 'Driver is just 100 meters away. Come outside now!'
     },
     {
       'title': '⏰ Reminder',

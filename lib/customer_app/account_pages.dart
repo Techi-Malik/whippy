@@ -87,7 +87,7 @@ class HelpSupportScreen extends StatelessWidget {
                   _infoTile(
                     Icons.email_rounded,
                     'Contact support',
-                    'Email whippy@gmail.com if you need help with an order.',
+                    'Email Whippybois@gmail.com if you need help with an order.',
                     showDivider: false,
                   ),
                 ],

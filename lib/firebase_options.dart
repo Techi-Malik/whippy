@@ -52,7 +52,7 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: 'AIzaSyC3huowqKy51hXCVk2574HzZJrf_KgVs5U',
-    appId: '1:394860284542:android:1f4c7b5bc067a97e33e62f',
+    appId: '1:394860284542:android:7c980e94ac5039b133e62f',
     messagingSenderId: '394860284542',
     projectId: 'whippy-bois',
     storageBucket: 'whippy-bois.firebasestorage.app',
@@ -60,7 +60,7 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions ios = FirebaseOptions(
     apiKey: 'AIzaSyDt3TISgta0h5jWk5VlQCOuwDCIyHOJTkM',
-    appId: '1:394860284542:ios:74b1afc41a63e41933e62f',
+    appId: '1:394860284542:ios:3e8a60669328368233e62f',
     messagingSenderId: '394860284542',
     projectId: 'whippy-bois',
     storageBucket: 'whippy-bois.firebasestorage.app',
@@ -69,7 +69,7 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions macos = FirebaseOptions(
     apiKey: 'AIzaSyDt3TISgta0h5jWk5VlQCOuwDCIyHOJTkM',
-    appId: '1:394860284542:ios:74b1afc41a63e41933e62f',
+    appId: '1:394860284542:ios:3e8a60669328368233e62f',
     messagingSenderId: '394860284542',
     projectId: 'whippy-bois',
     storageBucket: 'whippy-bois.firebasestorage.app',

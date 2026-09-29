@@ -1711,39 +1711,9 @@ class _EventBookingScreenState extends State<EventBookingScreen>
   // Current user
   User? _currentUser;
 
-  // ==================== FIX 1: CURRENCY DETECTION ====================
-  String _getCurrencySymbol(String address) {
-    final lower = address.toLowerCase();
-    if (lower.contains('united kingdom') ||
-        lower.contains('england') ||
-        lower.contains('scotland') ||
-        lower.contains('wales') ||
-        lower.contains(', uk') ||
-        lower.contains('northern ireland')) {
-      return '£';
-    } else if (lower.contains('united states') ||
-        lower.contains('usa') ||
-        lower.contains(', us,')) {
-      return '\$';
-    } else if (lower.contains('germany') ||
-        lower.contains('france') ||
-        lower.contains('spain') ||
-        lower.contains('italy') ||
-        lower.contains('netherlands') ||
-        lower.contains('belgium') ||
-        lower.contains('austria') ||
-        lower.contains('portugal') ||
-        lower.contains('europe')) {
-      return '€';
-    } else if (lower.contains('canada')) {
-      return 'CA\$';
-    } else if (lower.contains('australia')) {
-      return 'A\$';
-    } else if (lower.contains('india')) {
-      return '₹';
-    }
-    return 'Rs.';
-  }
+  // ==================== FIX 1: CURRENCY ====================
+  // Whippy Bois is UK-only — always GBP
+  String _getCurrencySymbol(String address) => '£';
 
   // Event types for dropdown
   final List<Map<String, dynamic>> _eventTypes = [

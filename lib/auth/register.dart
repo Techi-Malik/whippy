@@ -348,7 +348,7 @@
 //           const InfoAlertBox(
 //             icon: Icons.notifications_active_rounded,
 //             message:
-//                 'Your address is used to send you alerts when our van is on your street or within 100 yards!',
+//                 'Your address is used to send you alerts when our van is on your street or within 100 meters!',
 //           ),
 //           const SizedBox(height: 14),
 
@@ -651,6 +651,10 @@ class _RegisterScreenState extends State<RegisterScreen>
           'street': _streetController.text,
           'address': _addressController.text,
           'city': _cityController.text,
+          // Used for FCM area_* topic subscription (same as admin send)
+          'area': _cityController.text.trim().isNotEmpty
+              ? _cityController.text.trim()
+              : _streetController.text.trim(),
           'postalCode': _postalCodeController.text,
           'location': _locationController.text,
           'createdAt': FieldValue.serverTimestamp(),
@@ -967,7 +971,7 @@ class _RegisterScreenState extends State<RegisterScreen>
           const InfoAlertBox(
             icon: Icons.notifications_active_rounded,
             message:
-                'Your address is used to send you alerts when our van is on your street or within 100 yards!',
+                'Your address is used to send you alerts when our van is on your street or within 100 meters!',
           ),
           const SizedBox(height: 14),
 

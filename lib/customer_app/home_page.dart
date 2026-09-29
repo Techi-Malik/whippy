@@ -39,7 +39,7 @@
 // }
 
 // class CustomerProximityService {
-//   static const double proximityRadiusMeters = 91.44;
+//   static const double proximityRadiusMeters = 100;
 //   static final Distance _dist = const Distance();
 //   static final _db = FirebaseFirestore.instance;
 //   static final _auth = FirebaseAuth.instance;
@@ -448,7 +448,7 @@
 //   }
 
 //   String _formatDistance(double meters) {
-//     if (meters < 91.44) return 'RIGHT OUTSIDE!';
+//     if (meters < 100) return 'RIGHT OUTSIDE!';
 //     return '${meters.round()}m away';
 //   }
 
@@ -939,7 +939,7 @@
 //                   circles: [
 //                     CircleMarker(
 //                       point: _customerPosition!,
-//                       radius: 91.44,
+//                       radius: 100,
 //                       useRadiusInMeter: true,
 //                       color: AppColors.accent.withOpacity(0.10),
 //                       borderColor: AppColors.accent.withOpacity(0.5),
@@ -1008,7 +1008,7 @@
 //                   borderRadius: BorderRadius.circular(8),
 //                 ),
 //                 child: Text(
-//                   '🔒 Driver visible only within 100 yards',
+//                   '🔒 Driver visible only within 100 meters',
 //                   style: GoogleFonts.poppins(
 //                       fontSize: 9, color: Colors.white70),
 //                 ),
@@ -1380,7 +1380,7 @@
 //                     ),
 //                     Text(
 //                       _locationGranted
-//                           ? "You'll be notified when a driver is within 100 yards"
+//                           ? "You'll be notified when a driver is within 100 meters"
 //                           : 'Enable location to see nearby drivers',
 //                       style: GoogleFonts.poppins(
 //                           fontSize: 11 * _fs,
@@ -1734,7 +1734,7 @@
 // }
 
 // class CustomerProximityService {
-//   static const double proximityRadiusMeters = 91.44;
+//   static const double proximityRadiusMeters = 100;
 //   static final Distance _dist = const Distance();
 //   static final _db = FirebaseFirestore.instance;
 //   static final _auth = FirebaseAuth.instance;
@@ -2185,7 +2185,7 @@
 //   }
 
 //   String _formatDistance(double meters) {
-//     if (meters < 91.44) return 'RIGHT OUTSIDE!';
+//     if (meters < 100) return 'RIGHT OUTSIDE!';
 //     return '${meters.round()}m away';
 //   }
 
@@ -2641,7 +2641,7 @@
 //                       if (_sw >= 360) ...[
 //                         const SizedBox(width: 4),
 //                         Text(
-//                           '(100 yard radius)',
+//                           '(100 meter radius)',
 //                           style: GoogleFonts.poppins(
 //                             fontSize: 10 * _fs,
 //                             color: AppColors.textMuted,
@@ -2698,7 +2698,7 @@
 //                   circles: [
 //                     CircleMarker(
 //                       point: _customerPosition!,
-//                       radius: 91.44,
+//                       radius: 100,
 //                       useRadiusInMeter: true,
 //                       color: AppColors.accent.withOpacity(0.10),
 //                       borderColor: AppColors.accent.withOpacity(0.5),
@@ -2770,7 +2770,7 @@
 //                   borderRadius: BorderRadius.circular(8),
 //                 ),
 //                 child: Text(
-//                   '🔒 Driver visible only within 100 yards',
+//                   '🔒 Driver visible only within 100 meters',
 //                   style: GoogleFonts.poppins(
 //                     fontSize: 9,
 //                     color: Colors.white70,
@@ -3177,7 +3177,7 @@
 //                     ),
 //                     Text(
 //                       _locationGranted
-//                           ? "You'll be notified when a driver is within 100 yards"
+//                           ? "You'll be notified when a driver is within 100 meters"
 //                           : 'Enable location to see nearby drivers',
 //                       style: GoogleFonts.poppins(
 //                         fontSize: 11 * _fs,
@@ -3777,7 +3777,7 @@
 //                                 ),
 //                                 const SizedBox(width: 6),
 //                                 Text(
-//                                   'Rs. ${adminQuote.toStringAsFixed(0)}',
+//                                   '£${adminQuote.toStringAsFixed(0)}',
 //                                   style: GoogleFonts.poppins(
 //                                     fontSize: 14 * _fs,
 //                                     fontWeight: FontWeight.w800,
@@ -4027,7 +4027,7 @@
 // }
 
 // class CustomerProximityService {
-//   static const double proximityRadiusMeters = 91.44;
+//   static const double proximityRadiusMeters = 100;
 //   static final Distance _dist = const Distance();
 //   static final _db = FirebaseFirestore.instance;
 //   static final _auth = FirebaseAuth.instance;
@@ -4473,7 +4473,7 @@
 //   }
 
 //   String _formatDistance(double meters) {
-//     if (meters < 91.44) return 'RIGHT OUTSIDE!';
+//     if (meters < 100) return 'RIGHT OUTSIDE!';
 //     return '${meters.round()}m away';
 //   }
 
@@ -4949,7 +4949,7 @@
 //                       if (_sw >= 360) ...[
 //                         const SizedBox(width: 4),
 //                         Text(
-//                           '(100 yard radius)',
+//                           '(100 meter radius)',
 //                           style: GoogleFonts.poppins(
 //                             fontSize: 10 * _fs,
 //                             color: AppColors.textMuted,
@@ -5006,7 +5006,7 @@
 //                   circles: [
 //                     CircleMarker(
 //                       point: _customerPosition!,
-//                       radius: 91.44,
+//                       radius: 100,
 //                       useRadiusInMeter: true,
 //                       color: AppColors.accent.withOpacity(0.10),
 //                       borderColor: AppColors.accent.withOpacity(0.5),
@@ -5078,7 +5078,7 @@
 //                   borderRadius: BorderRadius.circular(8),
 //                 ),
 //                 child: Text(
-//                   '🔒 Driver visible only within 100 yards',
+//                   '🔒 Driver visible only within 100 meters',
 //                   style: GoogleFonts.poppins(
 //                     fontSize: 9,
 //                     color: Colors.white70,
@@ -5485,7 +5485,7 @@
 //                     ),
 //                     Text(
 //                       _locationGranted
-//                           ? "You'll be notified when a driver is within 100 yards"
+//                           ? "You'll be notified when a driver is within 100 meters"
 //                           : 'Enable location to see nearby drivers',
 //                       style: GoogleFonts.poppins(
 //                         fontSize: 11 * _fs,
@@ -6096,7 +6096,7 @@
 //                                 ),
 //                                 const SizedBox(width: 6),
 //                                 Text(
-//                                   'Rs. ${adminQuote.toStringAsFixed(0)}',
+//                                   '£${adminQuote.toStringAsFixed(0)}',
 //                                   style: GoogleFonts.poppins(
 //                                     fontSize: 14 * _fs,
 //                                     fontWeight: FontWeight.w800,
@@ -6316,6 +6316,7 @@ import 'package:whippy_bois/auth/notifications.dart';
 import 'package:whippy_bois/customer_app/event_booking.dart';
 import 'package:whippy_bois/customer_app/order_screen.dart';
 import 'package:whippy_bois/utlis/app_theme.dart';
+import 'package:whippy_bois/utlis/fcm_bootstrap.dart';
 
 // ============================================================
 //  CUSTOMER PROXIMITY SERVICE
@@ -6346,7 +6347,7 @@ class NearbyDriver {
 }
 
 class CustomerProximityService {
-  static const double proximityRadiusMeters = 91.44;
+  static const double proximityRadiusMeters = 100;
   static final Distance _dist = const Distance();
   static final _db = FirebaseFirestore.instance;
   static final _auth = FirebaseAuth.instance;
@@ -6523,12 +6524,34 @@ class CustomerProximityService {
 
       if (!userDoc.exists) return;
 
-      final streetIds = userDoc.data()?['streetIds'] as List? ?? [];
-      for (final streetId in streetIds) {
-        await subscribeToStreet(streetId.toString());
+      final data = userDoc.data() ?? {};
+      final streetIds = (data['streetIds'] as List? ?? [])
+          .map((e) => e.toString())
+          .where((e) => e.isNotEmpty)
+          .toList();
+
+      // Prefer explicit area; fall back to city (registration stores city)
+      final area = (data['area'] as String? ?? data['city'] as String? ?? '')
+          .trim();
+      final streetName = (data['street'] as String? ?? '').trim();
+
+      // Subscribe to area topic used by admin ("area_north_side" style)
+      if (area.isNotEmpty) {
+        try {
+          final topic =
+              'area_${area.toLowerCase().replaceAll(' ', '_')}';
+          await FirebaseMessaging.instance.subscribeToTopic(topic);
+          debugPrint('Customer subscribed to $topic');
+        } catch (e) {
+          debugPrint('Area topic subscribe error: $e');
+        }
       }
 
-      final area = userDoc.data()?['area'] as String? ?? '';
+      for (final streetId in streetIds) {
+        await subscribeToStreet(streetId);
+      }
+
+      // Resolve streets by area name
       if (area.isNotEmpty) {
         final streetsSnap = await FirebaseFirestore.instance
             .collection('streets')
@@ -6537,6 +6560,17 @@ class CustomerProximityService {
             .get();
 
         for (final streetDoc in streetsSnap.docs) {
+          await subscribeToStreet(streetDoc.id);
+        }
+      }
+
+      // Fallback: match street by free-text name from profile/registration
+      if (streetIds.isEmpty && streetName.isNotEmpty) {
+        final byName = await FirebaseFirestore.instance
+            .collection('streets')
+            .where('name', isEqualTo: streetName)
+            .get();
+        for (final streetDoc in byName.docs) {
           await subscribeToStreet(streetDoc.id);
         }
       }
@@ -6628,6 +6662,7 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   Future<void> _initCustomer() async {
+    await FcmBootstrap.ensureInitialized();
     await _loadCustomerName();
     await _requestLocation();
     await CustomerProximityService.subscribeToCustomerStreets();
@@ -6794,6 +6829,9 @@ class _HomeScreenState extends State<HomeScreen>
   void _setupFCM() {
     FirebaseMessaging.onMessage.listen((message) {
       final data = message.data;
+      final title = message.notification?.title ?? data['title'] ?? 'Notification';
+      final body = message.notification?.body ?? data['body'] ?? '';
+
       if (data['type'] == 'proximity_notification' ||
           data['type'] == 'driver_notification') {
         _checkNearbyDrivers();
@@ -6814,6 +6852,21 @@ class _HomeScreenState extends State<HomeScreen>
                 : null,
           );
         }
+      } else if (mounted && (title.toString().isNotEmpty || body.toString().isNotEmpty)) {
+        // Show admin / general pushes while app is open
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              body.toString().isNotEmpty
+                  ? '$title\n$body'
+                  : title.toString(),
+              style: GoogleFonts.poppins(fontSize: 13),
+            ),
+            backgroundColor: AppColors.card,
+            behavior: SnackBarBehavior.floating,
+            duration: const Duration(seconds: 5),
+          ),
+        );
       }
     });
 
@@ -6878,7 +6931,7 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   String _formatDistance(double meters) {
-    if (meters < 91.44) return 'RIGHT OUTSIDE!';
+    if (meters < 100) return 'RIGHT OUTSIDE!';
     return '${meters.round()}m away';
   }
 
@@ -7355,7 +7408,7 @@ class _HomeScreenState extends State<HomeScreen>
                       if (_sw >= 360) ...[
                         const SizedBox(width: 4),
                         Text(
-                          '(100 yard radius)',
+                          '(100 meter radius)',
                           style: GoogleFonts.poppins(
                             fontSize: 10 * _fs,
                             color: AppColors.textMuted,
@@ -7412,7 +7465,7 @@ class _HomeScreenState extends State<HomeScreen>
                   circles: [
                     CircleMarker(
                       point: _customerPosition!,
-                      radius: 91.44,
+                      radius: 100,
                       useRadiusInMeter: true,
                       color: AppColors.accent.withOpacity(0.10),
                       borderColor: AppColors.accent.withOpacity(0.5),
@@ -7484,7 +7537,7 @@ class _HomeScreenState extends State<HomeScreen>
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
-                  '🔒 Driver visible only within 100 yards',
+                  '🔒 Driver visible only within 100 meters',
                   style: GoogleFonts.poppins(
                     fontSize: 9,
                     color: Colors.white70,
@@ -7559,7 +7612,7 @@ class _HomeScreenState extends State<HomeScreen>
               child: GestureDetector(
                 onTap: _isSubmittingResponse
                     ? null
-                    : () => _showTimePickerDialog(driver),
+                    : () => _submitResponse(driver, true),
                 child: Container(
                   height: btnHeight,
                   decoration: BoxDecoration(
@@ -7690,159 +7743,6 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
-  void _showTimePickerDialog(NearbyDriver driver) {
-    String? selectedTime;
-    final times = [
-      'Right now!',
-      'In 5 minutes',
-      'In 10 minutes',
-      'In 15 minutes',
-    ];
-
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (ctx) => SafeArea(
-        child: StatefulBuilder(
-          builder: (ctx, setModalState) => Container(
-            padding: EdgeInsets.fromLTRB(
-              _hPad,
-              20,
-              _hPad,
-              MediaQuery.of(ctx).viewInsets.bottom + 16,
-            ),
-            decoration: BoxDecoration(
-              color: const Color(0xFF0D1824),
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(28),
-              ),
-              border: Border.all(color: AppColors.border),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 40,
-                  height: 4,
-                  margin: const EdgeInsets.only(bottom: 18),
-                  decoration: BoxDecoration(
-                    color: AppColors.border,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-                Row(
-                  children: [
-                    const Text('🕐', style: TextStyle(fontSize: 20)),
-                    const SizedBox(width: 10),
-                    Text(
-                      'When are you ready?',
-                      style: GoogleFonts.poppins(
-                        fontSize: 15 * _fs,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                ...times.map(
-                  (t) => GestureDetector(
-                    onTap: () => setModalState(() => selectedTime = t),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
-                      margin: const EdgeInsets.only(bottom: 10),
-                      padding: EdgeInsets.symmetric(
-                        horizontal: _sw < 360 ? 12 : 16,
-                        vertical: _sw < 360 ? 12 : 14,
-                      ),
-                      decoration: BoxDecoration(
-                        color: selectedTime == t
-                            ? AppColors.accent.withOpacity(0.15)
-                            : AppColors.card,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: selectedTime == t
-                              ? AppColors.accent.withOpacity(0.5)
-                              : AppColors.border,
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            selectedTime == t
-                                ? Icons.check_circle_rounded
-                                : Icons.radio_button_unchecked_rounded,
-                            color: selectedTime == t
-                                ? AppColors.accent
-                                : AppColors.textMuted,
-                            size: 20,
-                          ),
-                          const SizedBox(width: 12),
-                          Text(
-                            t,
-                            style: GoogleFonts.poppins(
-                              fontSize: 13 * _fs,
-                              color: selectedTime == t
-                                  ? AppColors.textPrimary
-                                  : AppColors.textMuted,
-                              fontWeight: selectedTime == t
-                                  ? FontWeight.w600
-                                  : FontWeight.w400,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                SizedBox(
-                  width: double.infinity,
-                  height: _sw < 360 ? 48 : 54,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [AppColors.accent, AppColors.blue],
-                      ),
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: ElevatedButton(
-                      onPressed: () {
-                        Navigator.pop(ctx);
-                        _submitResponse(
-                          driver,
-                          true,
-                          time: selectedTime ?? 'Right now!',
-                        );
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.transparent,
-                        shadowColor: Colors.transparent,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                      ),
-                      child: Text(
-                        "Confirm — I'm Interested!",
-                        style: GoogleFonts.poppins(
-                          fontSize: 14 * _fs,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 4),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _buildDriverCard() {
     return Container(
       width: double.infinity,
@@ -7891,7 +7791,7 @@ class _HomeScreenState extends State<HomeScreen>
                     ),
                     Text(
                       _locationGranted
-                          ? "You'll be notified when a driver is within 100 yards"
+                          ? "You'll be notified when a driver is within 100 meters"
                           : 'Enable location to see nearby drivers',
                       style: GoogleFonts.poppins(
                         fontSize: 11 * _fs,
@@ -8492,7 +8392,7 @@ class _HomeScreenState extends State<HomeScreen>
                               ),
                               const SizedBox(width: 6),
                               Text(
-                                'Rs. ${adminQuote.toStringAsFixed(0)}',
+                                '£${adminQuote.toStringAsFixed(0)}',
                                 style: GoogleFonts.poppins(
                                   fontSize: 14 * _fs,
                                   fontWeight: FontWeight.w800,

@@ -45,7 +45,15 @@ android {
             if (keystorePropertiesFile.exists()) {
                 keyAlias = keystoreProperties["keyAlias"] as String
                 keyPassword = keystoreProperties["keyPassword"] as String
-                storeFile = file(keystoreProperties["storeFile"] as String)
+                // Always resolve from android/ folder so app/ vs android/ copies can't diverge
+                val storePath = keystoreProperties["storeFile"] as String
+                val fromAndroid = rootProject.file(storePath)
+                val fromApp = file(storePath)
+                storeFile = when {
+                    fromAndroid.exists() -> fromAndroid
+                    fromApp.exists() -> fromApp
+                    else -> error("Release keystore not found: $storePath (checked android/ and android/app/)")
+                }
                 storePassword = keystoreProperties["storePassword"] as String
             }
         }
@@ -53,11 +61,8 @@ android {
 
     buildTypes {
         release {
-            signingConfig = if (keystorePropertiesFile.exists()) {
-                signingConfigs.getByName("release")
-            } else {
-                signingConfigs.getByName("debug")
-            }
+            // Never fall back to debug for Play uploads — fail the build instead
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 }

@@ -1671,61 +1671,12 @@ enum OrderStatus { all, pending, approved, completed, cancelled }
 //  CURRENCY HELPER
 // ============================================================
 class CurrencyHelper {
-  static const Map<String, _CurrencyInfo> _countryMap = {
-    'pakistan': _CurrencyInfo('PKR', 'Rs.'),
-    'united kingdom': _CurrencyInfo('GBP', '£'),
-    'england': _CurrencyInfo('GBP', '£'),
-    'scotland': _CurrencyInfo('GBP', '£'),
-    'wales': _CurrencyInfo('GBP', '£'),
-    ' uk': _CurrencyInfo('GBP', '£'),
-    'united states': _CurrencyInfo('USD', '\$'),
-    'usa': _CurrencyInfo('USD', '\$'),
-    'united arab emirates': _CurrencyInfo('AED', 'AED'),
-    'uae': _CurrencyInfo('AED', 'AED'),
-    'dubai': _CurrencyInfo('AED', 'AED'),
-    'abu dhabi': _CurrencyInfo('AED', 'AED'),
-    'saudi arabia': _CurrencyInfo('SAR', 'SAR'),
-    'riyadh': _CurrencyInfo('SAR', 'SAR'),
-    'jeddah': _CurrencyInfo('SAR', 'SAR'),
-    'india': _CurrencyInfo('INR', '₹'),
-    'canada': _CurrencyInfo('CAD', 'CA\$'),
-    'australia': _CurrencyInfo('AUD', 'A\$'),
-    'germany': _CurrencyInfo('EUR', '€'),
-    'france': _CurrencyInfo('EUR', '€'),
-    'italy': _CurrencyInfo('EUR', '€'),
-    'spain': _CurrencyInfo('EUR', '€'),
-    'netherlands': _CurrencyInfo('EUR', '€'),
-  };
-
-  static String getSymbol(String location) {
-    final lower = location.toLowerCase();
-    for (final entry in _countryMap.entries) {
-      if (lower.contains(entry.key.trim())) {
-        return entry.value.symbol;
-      }
-    }
-    return 'Rs.';
-  }
+  /// Whippy Bois is UK-only — always format as GBP.
+  static String getSymbol(String location) => '£';
 
   static String format(String location, double amount) {
-    final symbol = getSymbol(location);
-    final formatted = amount.toStringAsFixed(0);
-    if (symbol == '£' ||
-        symbol == '\$' ||
-        symbol == '€' ||
-        symbol == '₹' ||
-        symbol == 'CA\$' ||
-        symbol == 'A\$') {
-      return '$symbol$formatted';
-    }
-    return '$symbol $formatted';
+    return '£${amount.toStringAsFixed(0)}';
   }
-}
-
-class _CurrencyInfo {
-  final String code;
-  final String symbol;
-  const _CurrencyInfo(this.code, this.symbol);
 }
 
 // ============================================================
@@ -2869,9 +2820,6 @@ class _OrdersScreenState extends State<OrdersScreen>
     final currencyFormatted = hasQuote
         ? CurrencyHelper.format(order.location, order.adminQuote!)
         : '';
-    final estimatedFormatted = order.estimatedPrice != null
-        ? CurrencyHelper.format(order.location, order.estimatedPrice!)
-        : '';
 
     showModalBottomSheet(
       context: context,
@@ -3037,16 +2985,6 @@ class _OrdersScreenState extends State<OrdersScreen>
               _sheetDivider('Pricing & Quote'),
               const SizedBox(height: 12),
 
-              if (order.estimatedPrice != null) ...[
-                _sheetRow(
-                  Icons.calculate_rounded,
-                  'Estimated Price',
-                  estimatedFormatted,
-                  Colors.orange,
-                ),
-                const SizedBox(height: 12),
-              ],
-
               // QUOTE BLOCK
               if (hasQuote) ...[
                 Container(
@@ -3104,64 +3042,6 @@ class _OrdersScreenState extends State<OrdersScreen>
                           ),
                         ],
                       ),
-
-                      // ✅ FIX 1 — Estimated diff Row (overflow fixed)
-                      if (order.estimatedPrice != null) ...[
-                        const SizedBox(height: 10),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 8,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withOpacity(0.2),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Row(
-                            children: [
-                              const Icon(
-                                Icons.compare_arrows_rounded,
-                                size: 14,
-                                color: AppColors.textMuted,
-                              ),
-                              const SizedBox(width: 8),
-                              Flexible(
-                                child: Text(
-                                  'Estimated: $estimatedFormatted',
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 11,
-                                    color: AppColors.textMuted,
-                                  ),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Builder(
-                                builder: (_) {
-                                  final diff =
-                                      order.adminQuote! - order.estimatedPrice!;
-                                  final isMore = diff > 0;
-                                  final diffStr = CurrencyHelper.format(
-                                    order.location,
-                                    diff.abs(),
-                                  );
-                                  return Text(
-                                    '${isMore ? '+' : '-'}$diffStr',
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
-                                      color: isMore
-                                          ? Colors.red
-                                          : Colors.green,
-                                    ),
-                                    overflow: TextOverflow.ellipsis,
-                                  );
-                                },
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
 
                       // ACTION BUTTONS
                       if (order.needsQuoteDecision) ...[

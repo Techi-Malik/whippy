@@ -364,6 +364,10 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
         'address': _addressController.text,
         'street': _streetController.text,
         'city': _cityController.text,
+        // Keep area in sync for FCM topic subscription
+        'area': _cityController.text.trim().isNotEmpty
+            ? _cityController.text.trim()
+            : _streetController.text.trim(),
         'postalCode': _postalCodeController.text,
         'updatedAt': FieldValue.serverTimestamp(),
       };

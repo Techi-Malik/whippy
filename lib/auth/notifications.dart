@@ -68,7 +68,7 @@
 //     Map<String, dynamic> extra = {};
 //     if (d['bookingId'] != null) extra['bookingId'] = d['bookingId'];
 
-//     final amountMatch = RegExp(r'Rs\.?\s*(\d+)').firstMatch(body);
+//     final amountMatch = RegExp(r'(?:Rs\.?|£|\$|€)\s*(\d+)').firstMatch(body);
 //     if (amountMatch != null) {
 //       extra['amount'] = int.tryParse(amountMatch.group(1) ?? '') ?? 0;
 //     }
@@ -806,7 +806,7 @@
 //           const Icon(Icons.receipt_long_rounded,
 //               size: 13, color: Colors.green),
 //           const SizedBox(width: 6),
-//           Text('Quote: Rs. $amount',
+//           Text('Quote: £$amount',
 //               style: GoogleFonts.poppins(
 //                   fontSize: 12,
 //                   fontWeight: FontWeight.w700,
@@ -1095,7 +1095,7 @@ class AppNotification {
     if (d['userId'] != null) extra['userId'] = d['userId'];
     if (d['customerId'] != null) extra['customerId'] = d['customerId'];
 
-    final amountMatch = RegExp(r'Rs\.?\s*(\d+)').firstMatch(body);
+    final amountMatch = RegExp(r'(?:Rs\.?|£|\$|€)\s*(\d+)').firstMatch(body);
     if (amountMatch != null) {
       extra['amount'] = int.tryParse(amountMatch.group(1) ?? '') ?? 0;
     }
@@ -1970,7 +1970,7 @@ class _NotificationsScreenState extends State<NotificationsScreen>
           const Icon(Icons.receipt_long_rounded,
               size: 13, color: Colors.green),
           const SizedBox(width: 6),
-          Text('Quote: Rs. $amount',
+          Text('Quote: £$amount',
               style: GoogleFonts.poppins(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,

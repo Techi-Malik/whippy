@@ -64,7 +64,7 @@
 
 //     if (!extra.containsKey('amount')) {
 //       final body = d['body']?.toString() ?? d['message']?.toString() ?? '';
-//       final match = RegExp(r'Rs\.?\s*(\d+)').firstMatch(body);
+//       final match = RegExp(r'(?:Rs\.?|£|\$|€)\s*(\d+)').firstMatch(body);
 //       if (match != null) extra['amount'] = int.tryParse(match.group(1) ?? '') ?? 0;
 //     }
 
@@ -1070,7 +1070,7 @@ class DriverNotification {
 
     if (!extra.containsKey('amount')) {
       final body = d['body']?.toString() ?? d['message']?.toString() ?? '';
-      final match = RegExp(r'Rs\.?\s*(\d+)').firstMatch(body);
+      final match = RegExp(r'(?:Rs\.?|£|\$|€)\s*(\d+)').firstMatch(body);
       if (match != null) extra['amount'] = int.tryParse(match.group(1) ?? '') ?? 0;
     }
 
@@ -1780,7 +1780,7 @@ class _DriverNotificationsScreenState
                             fontWeight: FontWeight.w600,
                             color: AppColors.textPrimary)),
                   if (n.extra['amount'] != null)
-                    Text('Rs. ${n.extra['amount']}',
+                    Text('£${n.extra['amount']}',
                         style: GoogleFonts.poppins(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
@@ -1804,7 +1804,7 @@ class _DriverNotificationsScreenState
                 color: Colors.amber, size: 16),
             const SizedBox(width: 8),
             if (n.extra['amount'] != null)
-              Text('Rs. ${n.extra['amount']}',
+              Text('£${n.extra['amount']}',
                   style: GoogleFonts.poppins(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,

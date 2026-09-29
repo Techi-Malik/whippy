@@ -2,12 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:whippy_bois/driver_app/drive_home.dart';
 import 'package:whippy_bois/driver_app/drive_route.dart';
 import 'package:whippy_bois/driver_app/driver_profile.dart';
 import 'package:whippy_bois/driver_app/notifications.dart';
 import 'package:whippy_bois/utlis/app_theme.dart';
+import 'package:whippy_bois/utlis/fcm_bootstrap.dart';
 
 class DriverMainScreen extends StatefulWidget {
   const DriverMainScreen({super.key});
@@ -38,11 +38,16 @@ class _DriverMainScreenState extends State<DriverMainScreen> {
   @override
   void initState() {
     super.initState();
-    FirebaseMessaging.instance.subscribeToTopic('all_drivers');
+    _initPush();
     _unreadSub = DashboardService.unreadStream().listen((count) {
       if (!mounted) return;
       setState(() => _unreadCount = count);
     });
+  }
+
+  Future<void> _initPush() async {
+    await FcmBootstrap.ensureInitialized();
+    await FcmBootstrap.subscribeDriverTopics();
   }
 
   @override

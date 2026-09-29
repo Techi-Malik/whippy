@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:whippy_bois/auth/role_login.dart';
+import 'package:whippy_bois/utlis/fcm_bootstrap.dart';
 import 'firebase_options.dart';
 
 void main() async {
@@ -9,6 +10,8 @@ void main() async {
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
     );
+    // Register background handler + request notification permission
+    await FcmBootstrap.ensureInitialized();
     print('✅ Firebase initialized successfully!');
   } catch (e) {
     print('❌ Firebase initialization error: $e');

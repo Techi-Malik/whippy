@@ -919,6 +919,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:intl/intl.dart';
+import 'package:whippy_bois/driver_app/drive_route.dart';
 import 'package:whippy_bois/driver_app/main_screen.dart';
 import 'package:whippy_bois/utlis/app_theme.dart';
 
@@ -1133,20 +1134,88 @@ class DashboardService {
     DashboardCustomer c,
     String driverName,
   ) async {
+    const title = '🚨 Driver is right outside!';
+    final body =
+        '$driverName is within 100 meters of ${c.streetName}. Come outside now!';
+    final data = <String, String>{
+      'type': 'proximity_notification',
+      'streetId': c.streetId,
+      'streetName': c.streetName,
+      'driverName': driverName,
+      'customerId': c.customerId,
+    };
+
+    // Push via street proximity topic
+    if (c.streetId.isNotEmpty) {
+      await FcmV1Service.sendToTopic(
+        topic: 'street_${c.streetId}_proximity',
+        title: title,
+        body: body,
+        data: data,
+      );
+    }
+
+    // Direct device token (most reliable for that customer)
+    try {
+      final customerDoc =
+          await _db.collection('customers').doc(c.customerId).get();
+      final token = customerDoc.data()?['fcmToken']?.toString();
+      if (token != null && token.isNotEmpty) {
+        await FcmV1Service.sendToToken(
+          fcmToken: token,
+          title: title,
+          body: body,
+          data: data,
+        );
+      }
+    } catch (e) {
+      debugPrint('notifyArrival token send error: $e');
+    }
+
     await _db.collection('notifications').add({
       'userId': c.customerId,
-      'type': 'driver_outside',
-      'title': 'Driver is outside! 🚐',
-      'body': '$driverName is outside your home — come out now!',
+      'customerId': c.customerId,
+      'type': 'proximity_notification',
+      'title': title,
+      'body': body,
+      'message': body,
       'read': false,
       'forCustomer': true,
+      'audience': 'customer',
+      'streetId': c.streetId,
+      'streetName': c.streetName,
+      'driverName': driverName,
       'bookingId': c.id,
       'createdAt': FieldValue.serverTimestamp(),
+      'sentAt': FieldValue.serverTimestamp(),
     });
     await _db.collection('route_responses').doc(c.id).update({
       'notifiedArrival': true,
       'arrivedAt': FieldValue.serverTimestamp(),
     });
+  }
+
+  /// Load street lat/lng for 100-meter checks when customer has no GeoPoint.
+  static Future<GeoPoint?> streetCoordinates(String streetId) async {
+    if (streetId.isEmpty) return null;
+    try {
+      final doc = await _db.collection('streets').doc(streetId).get();
+      if (!doc.exists) return null;
+      final d = doc.data() ?? {};
+      if (d['coordinates'] is GeoPoint) {
+        return d['coordinates'] as GeoPoint;
+      }
+      if (d['coordinates'] is Map) {
+        final m = d['coordinates'] as Map;
+        return GeoPoint(
+          (m['lat'] as num).toDouble(),
+          (m['lng'] as num).toDouble(),
+        );
+      }
+    } catch (e) {
+      debugPrint('streetCoordinates error: $e');
+    }
+    return null;
   }
 }
 
@@ -1176,6 +1245,8 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen>
   Position? _myPos;
 
   final Set<String> _notifiedIds = {};
+  final Set<String> _proximityNotifiedStreets = {};
+  final Map<String, GeoPoint> _streetCoordsCache = {};
 
   StreamSubscription? _driverSub;
   StreamSubscription<ActiveRouteInfo?>? _routeSub;
@@ -1280,14 +1351,85 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen>
   }
 
   void _checkProximity(Position pos) {
-    for (final c in _customers) {
-      if (_notifiedIds.contains(c.id) || c.served) continue;
-      final dist = c.distanceTo(pos.latitude, pos.longitude);
-      if (dist != null && dist <= 91) {
-        _notifiedIds.add(c.id);
-        DashboardService.notifyArrival(c, _driverData['name'] ?? 'Driver');
+    // 1) Street-level: auto-notify all customers subscribed to route streets
+    final route = _activeRoute;
+    if (route != null) {
+      for (final streetId in route.selectedStreetIds) {
+        if (_proximityNotifiedStreets.contains(streetId)) continue;
+        if (route.completedStreetIds.contains(streetId)) continue;
+
+        _streetCoords(streetId).then((coords) {
+          if (coords == null) return;
+          if (_proximityNotifiedStreets.contains(streetId)) return;
+          final dist = Geolocator.distanceBetween(
+            pos.latitude,
+            pos.longitude,
+            coords.latitude,
+            coords.longitude,
+          );
+          if (dist > 100) return;
+
+          _proximityNotifiedStreets.add(streetId);
+          final streetName = route.streets
+              .firstWhere(
+                (s) => s.id == streetId,
+                orElse: () => DashboardStreet(
+                  id: streetId,
+                  name: 'your street',
+                  isDone: false,
+                ),
+              )
+              .name;
+
+          RouteFirebaseService.sendProximityNotification(
+            routeId: route.id,
+            streetId: streetId,
+            driverName: _driverData['name'] ?? 'Driver',
+            streetName: streetName,
+          ).then((_) {
+            if (mounted) {
+              _showSnack('📍 Proximity alert sent for $streetName!');
+            }
+          });
+        });
       }
     }
+
+    // 2) Interested customers (token + topic via notifyArrival)
+    for (final c in _customers) {
+      if (_notifiedIds.contains(c.id) || c.served) continue;
+      _distanceToCustomer(c, pos).then((dist) {
+        if (dist == null || dist > 100) return;
+        if (_notifiedIds.contains(c.id)) return;
+        _notifiedIds.add(c.id);
+        DashboardService.notifyArrival(c, _driverData['name'] ?? 'Driver');
+      });
+    }
+  }
+
+  Future<GeoPoint?> _streetCoords(String streetId) async {
+    final cached = _streetCoordsCache[streetId];
+    if (cached != null) return cached;
+    final coords = await DashboardService.streetCoordinates(streetId);
+    if (coords != null) _streetCoordsCache[streetId] = coords;
+    return coords;
+  }
+
+  Future<double?> _distanceToCustomer(
+    DashboardCustomer c,
+    Position pos,
+  ) async {
+    final direct = c.distanceTo(pos.latitude, pos.longitude);
+    if (direct != null) return direct;
+    if (c.streetId.isEmpty) return null;
+    final coords = await _streetCoords(c.streetId);
+    if (coords == null) return null;
+    return Geolocator.distanceBetween(
+      pos.latitude,
+      pos.longitude,
+      coords.latitude,
+      coords.longitude,
+    );
   }
 
   Future<void> _toggleOnline() async {
@@ -1642,7 +1784,7 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen>
     final nearby = _customers.where((c) {
       if (c.served || _myPos == null) return false;
       final d = c.distanceTo(_myPos!.latitude, _myPos!.longitude);
-      return d != null && d <= 91;
+      return d != null && d <= 100;
     }).length;
 
     return Row(
@@ -1956,7 +2098,7 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen>
               final dist = _myPos != null
                   ? c.distanceTo(_myPos!.latitude, _myPos!.longitude)
                   : null;
-              final isNear = dist != null && dist <= 91;
+              final isNear = dist != null && dist <= 100;
               final distStr = dist == null
                   ? ''
                   : dist < 1000

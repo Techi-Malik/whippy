@@ -273,7 +273,7 @@
 // }
 
 // class DriverLocationService {
-//   static const double proximityRadiusMeters = 91.44;
+//   static const double proximityRadiusMeters = 100;
 //   static const double streetCompletionRadiusMeters = 150.0;
 //   static final Distance _distance = const Distance();
 
@@ -1992,7 +1992,7 @@
 //                           circles: [
 //                             CircleMarker(
 //                               point: _driverPosition!,
-//                               radius: 91.44,
+//                               radius: 100,
 //                               useRadiusInMeter: true,
 //                               color: AppColors.accent.withOpacity(0.12),
 //                               borderColor: AppColors.accent.withOpacity(0.4),
@@ -2854,7 +2854,10 @@ class FcmV1Service {
           'data': data,
           'android': {
             'priority': 'high',
-            'notification': {'sound': 'default', 'channel_id': 'driver_alerts'},
+            'notification': {
+              'sound': 'default',
+              'channel_id': 'high_importance_channel',
+            },
           },
           'apns': {
             'payload': {
@@ -2882,6 +2885,63 @@ class FcmV1Service {
       }
     } catch (e) {
       debugPrint('sendToTopic error: $e');
+      return false;
+    }
+  }
+
+  /// Send push to a single device FCM token.
+  static Future<bool> sendToToken({
+    required String fcmToken,
+    required String title,
+    required String body,
+    required Map<String, String> data,
+  }) async {
+    if (fcmToken.trim().isEmpty) return false;
+    try {
+      final accessToken = await getAccessToken();
+      if (accessToken == null) return false;
+
+      final projectId = _serviceAccount['project_id']!;
+      final url =
+          'https://fcm.googleapis.com/v1/projects/$projectId/messages:send';
+
+      final payload = {
+        'message': {
+          'token': fcmToken,
+          'notification': {'title': title, 'body': body},
+          'data': data,
+          'android': {
+            'priority': 'high',
+            'notification': {
+              'sound': 'default',
+              'channel_id': 'high_importance_channel',
+            },
+          },
+          'apns': {
+            'payload': {
+              'aps': {'sound': 'default', 'badge': 1},
+            },
+          },
+        },
+      };
+
+      final response = await http.post(
+        Uri.parse(url),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $accessToken',
+        },
+        body: jsonEncode(payload),
+      );
+
+      if (response.statusCode == 200) {
+        debugPrint('✅ FCM token notification sent');
+        return true;
+      }
+      debugPrint('❌ FCM token Error ${response.statusCode}: ${response.body}');
+      return false;
+    } catch (e) {
+      debugPrint('sendToToken error: $e');
       return false;
     }
   }
@@ -3057,7 +3117,7 @@ class ActiveRoute {
 }
 
 class DriverLocationService {
-  static const double proximityRadiusMeters = 91.44;
+  static const double proximityRadiusMeters = 100;
   static const double streetCompletionRadiusMeters = 150.0;
   static final Distance _distance = const Distance();
 
@@ -3298,27 +3358,90 @@ class RouteFirebaseService {
     required String streetName,
     List<String> vanItemNames = const [],
   }) async {
-    await FcmV1Service.sendToTopic(
+    // Deduplicate across dashboard + route screens
+    final already = await _db
+        .collection('fcm_dispatch')
+        .where('routeId', isEqualTo: routeId)
+        .where('streetId', isEqualTo: streetId)
+        .where('type', isEqualTo: 'proximity_alert')
+        .limit(1)
+        .get();
+    if (already.docs.isNotEmpty) {
+      debugPrint('Proximity already sent for $streetName — skipping');
+      return;
+    }
+
+    const title = '🚨 Driver is right outside!';
+    final body =
+        '$driverName is now within 100 meters of $streetName. Come outside now!';
+    final data = <String, String>{
+      'type': 'proximity_notification',
+      'routeId': routeId,
+      'streetId': streetId,
+      'driverName': driverName,
+      'streetName': streetName,
+      'vanItems': vanItemNames.join(','),
+    };
+
+    final ok = await FcmV1Service.sendToTopic(
       topic: 'street_${streetId}_proximity',
-      title: '🚨 Driver is right outside!',
-      body:
-          '$driverName is now within 100 yards of $streetName. Come outside now!',
-      data: {
-        'type': 'proximity_notification',
-        'routeId': routeId,
-        'streetId': streetId,
-        'driverName': driverName,
-        'streetName': streetName,
-        'vanItems': vanItemNames.join(','),
-      },
+      title: title,
+      body: body,
+      data: data,
     );
+
+    // Also push directly to interested customers on this street (token fallback)
+    try {
+      final responses = await _db
+          .collection('route_responses')
+          .where('routeId', isEqualTo: routeId)
+          .where('streetId', isEqualTo: streetId)
+          .where('status', whereIn: ['interested', 'confirmed'])
+          .get();
+
+      for (final doc in responses.docs) {
+        final customerId = (doc.data()['customerId'] ?? '').toString();
+        if (customerId.isEmpty) continue;
+
+        final customer = await _db.collection('customers').doc(customerId).get();
+        final token = customer.data()?['fcmToken']?.toString();
+        if (token != null && token.isNotEmpty) {
+          await FcmV1Service.sendToToken(
+            fcmToken: token,
+            title: title,
+            body: body,
+            data: data,
+          );
+        }
+
+        await _db.collection('notifications').add({
+          'userId': customerId,
+          'customerId': customerId,
+          'routeId': routeId,
+          'streetId': streetId,
+          'streetName': streetName,
+          'driverName': driverName,
+          'type': 'proximity_notification',
+          'title': title,
+          'body': body,
+          'message': body,
+          'audience': 'customer',
+          'forCustomer': true,
+          'read': false,
+          'createdAt': FieldValue.serverTimestamp(),
+          'sentAt': FieldValue.serverTimestamp(),
+        });
+      }
+    } catch (e) {
+      debugPrint('Proximity token/inbox fan-out error: $e');
+    }
 
     await _db.collection('fcm_dispatch').add({
       'topic': 'street_${streetId}_proximity',
       'routeId': routeId,
       'streetId': streetId,
       'type': 'proximity_alert',
-      'status': 'sent',
+      'status': ok ? 'sent' : 'failed',
       'createdAt': FieldValue.serverTimestamp(),
     });
   }
@@ -4829,7 +4952,7 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
                 Expanded(
                   child: Text(
                     '$_totalSelectedCustomers customers will be notified via FCM V1. '
-                    '100-yard proximity alert will auto-trigger when driver enters. '
+                    '100-meter proximity alert will auto-trigger when driver enters. '
                     'Street completes when driver exits the zone.',
                     style: GoogleFonts.poppins(
                       fontSize: 11,
@@ -5118,7 +5241,7 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
                           circles: [
                             CircleMarker(
                               point: _driverPosition!,
-                              radius: 91.44,
+                              radius: 100,
                               useRadiusInMeter: true,
                               color: AppColors.accent.withOpacity(0.12),
                               borderColor: AppColors.accent.withOpacity(0.4),
