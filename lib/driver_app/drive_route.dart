@@ -3135,15 +3135,24 @@ class DriverLocationService {
   }
 
   static Future<bool> requestPermissions() async {
-    bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
-    if (!serviceEnabled) return false;
-    LocationPermission permission = await Geolocator.checkPermission();
-    if (permission == LocationPermission.denied) {
-      permission = await Geolocator.requestPermission();
-      if (permission == LocationPermission.denied) return false;
+    try {
+      bool serviceEnabled = await Geolocator.isLocationServiceEnabled()
+          .timeout(const Duration(seconds: 5), onTimeout: () => false);
+      if (!serviceEnabled) return false;
+      LocationPermission permission = await Geolocator.checkPermission()
+          .timeout(const Duration(seconds: 5),
+              onTimeout: () => LocationPermission.denied);
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission()
+            .timeout(const Duration(seconds: 30),
+                onTimeout: () => LocationPermission.denied);
+        if (permission == LocationPermission.denied) return false;
+      }
+      if (permission == LocationPermission.deniedForever) return false;
+      return true;
+    } catch (_) {
+      return false;
     }
-    if (permission == LocationPermission.deniedForever) return false;
-    return true;
   }
 
   static Stream<Position> positionStream() {
@@ -3165,10 +3174,13 @@ class RouteFirebaseService {
       final snap = await _db
           .collection('streets')
           .where('status', isEqualTo: 'active')
-          .get();
+          .get()
+          .timeout(const Duration(seconds: 15));
       final list = snap.docs.map(StreetModel.fromFirestore).toList();
       list.sort((a, b) => a.name.compareTo(b.name));
       return list;
+    } on TimeoutException {
+      throw Exception('Loading streets timed out. Check your connection.');
     } catch (e) {
       throw Exception('Firestore error: $e');
     }
@@ -3505,6 +3517,7 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
   bool _isStartingRoute = false;
   bool _isEndingRoute = false;
   bool _locationPermissionGranted = false;
+  String? _streetsError;
 
   List<StreetModel> _streets = [];
   final Set<String> _selectedStreetIds = {};
@@ -3555,8 +3568,11 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
     super.dispose();
   }
 
+  /// Streets must load even if location permission is denied / dialog is pending.
+  /// Apple rejected 1.0.7 because Route spun forever while waiting on location.
   Future<void> _initData() async {
-    await _requestLocationPermission();
+    // Do not await location first — it can block indefinitely on iOS review devices.
+    unawaited(_requestLocationPermission());
     await _loadStreets();
     _listenToActiveRoute();
   }
@@ -3674,22 +3690,34 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
   }
 
   Future<void> _loadStreets() async {
+    if (mounted) {
+      setState(() {
+        _isLoadingStreets = true;
+        _streetsError = null;
+      });
+    }
     try {
       final streets = await RouteFirebaseService.fetchActiveStreets();
       if (mounted) {
         setState(() {
           _streets = streets;
           _isLoadingStreets = false;
+          _streetsError = null;
         });
         if (streets.isNotEmpty) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
-            _mapController.move(streets.first.coordinates, 13.0);
+            try {
+              _mapController.move(streets.first.coordinates, 13.0);
+            } catch (_) {}
           });
         }
       }
     } catch (e) {
       if (mounted) {
-        setState(() => _isLoadingStreets = false);
+        setState(() {
+          _isLoadingStreets = false;
+          _streetsError = e.toString().replaceFirst('Exception: ', '');
+        });
         _showSnack('Failed to load streets: $e', isError: true);
       }
     }
@@ -3726,32 +3754,38 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
   }
 
   void _listenToActiveRoute() {
-    _routeSub = RouteFirebaseService.currentDriverRouteStream().listen((route) {
-      if (!mounted) return;
-      setState(() {
-        _activeRoute = route;
-        if (route != null) {
-          _completedStreetIds = Set<String>.from(route.completedStreetIds);
-          _selectedStreetIds.clear();
-          _selectedStreetIds.addAll(route.selectedStreetIds);
-        }
-      });
-      if (route != null) {
-        _listenToCustomers(route.id);
-        _fetchMenuItemsForSelectedStreets();
-      } else {
-        _customersSub?.cancel();
-        _clusterSub?.cancel();
+    _routeSub?.cancel();
+    _routeSub = RouteFirebaseService.currentDriverRouteStream().listen(
+      (route) {
+        if (!mounted) return;
         setState(() {
-          _interestedCustomers = [];
-          _areaClusters = {};
-          _completedStreetIds = {};
-          _vanMenuItems = [];
-          _proximityNotifiedStreets.clear();
-          _visitedStreets.clear();
+          _activeRoute = route;
+          if (route != null) {
+            _completedStreetIds = Set<String>.from(route.completedStreetIds);
+            _selectedStreetIds.clear();
+            _selectedStreetIds.addAll(route.selectedStreetIds);
+          }
         });
-      }
-    });
+        if (route != null) {
+          _listenToCustomers(route.id);
+          _fetchMenuItemsForSelectedStreets();
+        } else {
+          _customersSub?.cancel();
+          _clusterSub?.cancel();
+          setState(() {
+            _interestedCustomers = [];
+            _areaClusters = {};
+            _completedStreetIds = {};
+            _vanMenuItems = [];
+            _proximityNotifiedStreets.clear();
+            _visitedStreets.clear();
+          });
+        }
+      },
+      onError: (e) {
+        debugPrint('active route stream error: $e');
+      },
+    );
   }
 
   void _listenToCustomers(String routeId) {
@@ -3910,12 +3944,16 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
                   child: Column(
                     children: [
                       _buildHeader(),
+                      if (!_locationPermissionGranted)
+                        _buildLocationHint(),
                       if (_activeRoute != null) _buildActiveBanner(),
                       _buildTabBar(),
                       const SizedBox(height: 4),
                       Expanded(
                         child: _isLoadingStreets
                             ? _buildLoader()
+                            : _streetsError != null
+                            ? _buildStreetsError()
                             : _selectedTab == 0
                             ? _buildPlanningTab()
                             : _buildLiveMapTab(),
@@ -3977,6 +4015,39 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
           const SizedBox(width: 8),
           _circleBtn(Icons.refresh_rounded, _loadStreets),
         ],
+      ),
+    );
+  }
+
+  Widget _buildLocationHint() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Material(
+        color: Colors.orange.withOpacity(0.12),
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          onTap: _requestLocationPermission,
+          borderRadius: BorderRadius.circular(12),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(
+              children: [
+                const Icon(Icons.location_off_rounded,
+                    color: Colors.orange, size: 18),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Location is off — tap to enable for live map & proximity alerts. You can still plan routes.',
+                    style: GoogleFonts.poppins(
+                      fontSize: 11,
+                      color: Colors.orange.shade200,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -4695,12 +4766,25 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
             Center(
               child: Padding(
                 padding: const EdgeInsets.all(20),
-                child: Text(
-                  'No active streets found',
-                  style: GoogleFonts.poppins(
-                    fontSize: 13,
-                    color: AppColors.textMuted,
-                  ),
+                child: Column(
+                  children: [
+                    Text(
+                      'No active streets found',
+                      style: GoogleFonts.poppins(
+                        fontSize: 13,
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextButton.icon(
+                      onPressed: _loadStreets,
+                      icon: const Icon(Icons.refresh_rounded, size: 16),
+                      label: Text(
+                        'Refresh',
+                        style: GoogleFonts.poppins(fontSize: 12),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             )
@@ -5915,6 +5999,57 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildStreetsError() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.cloud_off_rounded,
+                size: 48, color: AppColors.textMuted.withOpacity(0.6)),
+            const SizedBox(height: 14),
+            Text(
+              'Couldn’t load routes',
+              style: GoogleFonts.poppins(
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              _streetsError ?? 'Please check your connection and try again.',
+              textAlign: TextAlign.center,
+              style: GoogleFonts.poppins(
+                fontSize: 13,
+                color: AppColors.textMuted,
+              ),
+            ),
+            const SizedBox(height: 20),
+            ElevatedButton.icon(
+              onPressed: _loadStreets,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.accent,
+                foregroundColor: Colors.white,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              icon: const Icon(Icons.refresh_rounded, size: 18),
+              label: Text(
+                'Retry',
+                style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:whippy_bois/auth/role_login.dart';
 import 'package:whippy_bois/auth/notifications.dart';
 import 'package:whippy_bois/customer_app/account_pages.dart';
+import 'package:whippy_bois/utlis/account_deletion.dart';
 import 'package:whippy_bois/utlis/app_theme.dart';
 import 'package:image_picker/image_picker.dart';
 import 'dart:io';
@@ -581,6 +582,11 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
                                     _buildAccountSettings(),
 
                                     const SizedBox(height: 24),
+
+                                    // Delete Account
+                                    _buildDeleteAccountButton(),
+
+                                    const SizedBox(height: 12),
 
                                     // Logout Button
                                     _buildLogoutButton(),
@@ -1192,6 +1198,44 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
         ),
         if (showDivider) const Divider(color: AppColors.border, height: 1),
       ],
+    );
+  }
+
+  // ==================== DELETE ACCOUNT BUTTON ====================
+  Widget _buildDeleteAccountButton() {
+    return SizedBox(
+      width: double.infinity,
+      height: 54,
+      child: OutlinedButton(
+        onPressed: _isLoading || _isSaving
+            ? null
+            : () => AccountDeletionService.showDeleteAccountFlow(context),
+        style: OutlinedButton.styleFrom(
+          side: const BorderSide(color: Colors.redAccent, width: 1.5),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(
+              Icons.delete_forever_rounded,
+              color: Colors.redAccent,
+              size: 20,
+            ),
+            const SizedBox(width: 8),
+            Text(
+              'Delete Account',
+              style: GoogleFonts.poppins(
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                color: Colors.redAccent,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:whippy_bois/utlis/account_deletion.dart';
 import 'package:whippy_bois/utlis/app_theme.dart';
 
 class PrivacySettingsScreen extends StatelessWidget {
@@ -39,7 +40,43 @@ class PrivacySettingsScreen extends StatelessWidget {
                     Icons.lock_rounded,
                     'Account data',
                     'Email and phone are only used for login, quotes, and support.',
-                    showDivider: false,
+                  ),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    onTap: () =>
+                        AccountDeletionService.showDeleteAccountFlow(context),
+                    leading: Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: Colors.red.withOpacity(0.15),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Icon(
+                        Icons.delete_forever_rounded,
+                        color: Colors.redAccent,
+                        size: 20,
+                      ),
+                    ),
+                    title: Text(
+                      'Delete account',
+                      style: GoogleFonts.poppins(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.redAccent,
+                      ),
+                    ),
+                    subtitle: Text(
+                      'Permanently remove your account and associated data.',
+                      style: GoogleFonts.poppins(
+                        fontSize: 12,
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                    trailing: const Icon(
+                      Icons.arrow_forward_ios_rounded,
+                      color: Colors.redAccent,
+                      size: 14,
+                    ),
                   ),
                 ],
               ),
