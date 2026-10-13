@@ -6,6 +6,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:whippy_bois/auth/role_login.dart';
 import 'package:whippy_bois/driver_app/main_screen.dart';
 import 'package:whippy_bois/utlis/app_theme.dart';
+import 'package:whippy_bois/utlis/delete_account_flow.dart';
 
 class DriverProfileScreen extends StatefulWidget {
   const DriverProfileScreen({super.key});
@@ -294,6 +295,8 @@ class _DriverProfileScreenState extends State<DriverProfileScreen>
                                     const SizedBox(height: 24),
                                     _buildPerformanceStats(),
                                     const SizedBox(height: 24),
+                                    _buildDeleteAccountButton(),
+                                    const SizedBox(height: 12),
                                     _buildLogoutButton(),
                                     const SizedBox(height: 20),
                                     Text(
@@ -849,6 +852,38 @@ class _DriverProfileScreenState extends State<DriverProfileScreen>
           style: GoogleFonts.poppins(fontSize: 10, color: AppColors.textMuted),
         ),
       ],
+    );
+  }
+
+  // ==================== DELETE ACCOUNT ====================
+  Widget _buildDeleteAccountButton() {
+    return SizedBox(
+      width: double.infinity,
+      height: 48,
+      child: OutlinedButton.icon(
+        onPressed: _isLoading
+            ? null
+            : () => showDeleteAccountFlow(
+                  context,
+                  role: 'driver',
+                  loginRole: LoginRole.driver,
+                ),
+        style: OutlinedButton.styleFrom(
+          side: BorderSide(color: Colors.red.withOpacity(0.6)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+        ),
+        icon: const Icon(Icons.delete_forever_rounded, color: Colors.red),
+        label: Text(
+          'Delete Account',
+          style: GoogleFonts.poppins(
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
+            color: Colors.red,
+          ),
+        ),
+      ),
     );
   }
 

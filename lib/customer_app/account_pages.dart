@@ -40,33 +40,37 @@ class PrivacySettingsScreen extends StatelessWidget {
                     Icons.lock_rounded,
                     'Account data',
                     'Email and phone are only used for login, quotes, and support.',
+                    showDivider: false,
                   ),
+                ],
+              ),
+              const SizedBox(height: 20),
+              _card(
+                children: [
                   ListTile(
                     contentPadding: EdgeInsets.zero,
-                    onTap: () =>
-                        AccountDeletionService.showDeleteAccountFlow(context),
                     leading: Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: Colors.red.withOpacity(0.15),
+                        color: Colors.red.withOpacity(0.12),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: const Icon(
                         Icons.delete_forever_rounded,
-                        color: Colors.redAccent,
+                        color: Colors.red,
                         size: 20,
                       ),
                     ),
                     title: Text(
-                      'Delete account',
+                      'Delete Account',
                       style: GoogleFonts.poppins(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
-                        color: Colors.redAccent,
+                        color: Colors.red,
                       ),
                     ),
                     subtitle: Text(
-                      'Permanently remove your account and associated data.',
+                      'Permanently delete your account and all associated data. This cannot be undone.',
                       style: GoogleFonts.poppins(
                         fontSize: 12,
                         color: AppColors.textMuted,
@@ -74,9 +78,11 @@ class PrivacySettingsScreen extends StatelessWidget {
                     ),
                     trailing: const Icon(
                       Icons.arrow_forward_ios_rounded,
-                      color: Colors.redAccent,
+                      color: Colors.red,
                       size: 14,
                     ),
+                    onTap: () =>
+                        AccountDeletionService.showDeleteAccountFlow(context),
                   ),
                 ],
               ),
@@ -199,7 +205,7 @@ Widget _infoTile(
           title,
           style: GoogleFonts.poppins(
             fontSize: 14,
-            fontWeight: FontWeight.w600,
+            fontWeight: FontWeight.w500,
             color: AppColors.textPrimary,
           ),
         ),
@@ -211,8 +217,7 @@ Widget _infoTile(
           ),
         ),
       ),
-      if (showDivider)
-        Divider(color: AppColors.border.withOpacity(0.6), height: 8),
+      if (showDivider) const Divider(color: AppColors.border, height: 1),
     ],
   );
 }

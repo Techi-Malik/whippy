@@ -1148,6 +1148,14 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
               context,
               MaterialPageRoute(builder: (_) => const HelpSupportScreen()),
             ),
+          ),
+
+          _buildSettingTile(
+            icon: Icons.delete_forever_rounded,
+            title: 'Delete Account',
+            subtitle: 'Permanently delete your account and data',
+            onTap: () =>
+                AccountDeletionService.showDeleteAccountFlow(context),
             showDivider: false,
           ),
         ],

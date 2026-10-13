@@ -3,13 +3,14 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:firebase_storage/firebase_storage.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:whippy_bois/auth/role_login.dart';
 import 'package:whippy_bois/utlis/app_theme.dart';
 import 'package:whippy_bois/utlis/fcm_bootstrap.dart';
 
-/// Permanent customer account deletion for App Store Guideline 5.1.1(v).
+/// Permanent account deletion for App Store Guideline 5.1.1(v).
 class AccountDeletionService {
   AccountDeletionService._();
 
@@ -17,8 +18,7 @@ class AccountDeletionService {
   static final _db = FirebaseFirestore.instance;
   static final _storage = FirebaseStorage.instance;
 
-  /// Shows confirm → password reauth → deletes account data + Auth user.
-  /// Returns `true` if deletion completed and navigation was performed.
+  /// Customer: confirm → password reauth → delete data + Auth user.
   static Future<bool> showDeleteAccountFlow(BuildContext context) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -166,6 +166,69 @@ class AccountDeletionService {
     } catch (_) {
       // Best-effort data cleanup; Auth deletion below is required for App Review.
     }
+
+    await user.delete();
+  }
+
+  /// Driver account deletion (Auth + drivers doc + shared data).
+  static Future<void> deleteCurrentAccount({
+    required String role,
+    String? passwordForReauth,
+  }) async {
+    final user = _auth.currentUser;
+    if (user == null) {
+      throw StateError('No signed-in user');
+    }
+    final uid = user.uid;
+
+    if (passwordForReauth != null &&
+        passwordForReauth.isNotEmpty &&
+        user.email != null) {
+      final cred = EmailAuthProvider.credential(
+        email: user.email!,
+        password: passwordForReauth,
+      );
+      await user.reauthenticateWithCredential(cred);
+    }
+
+    if (role == 'customer') {
+      if (passwordForReauth == null || passwordForReauth.isEmpty) {
+        throw FirebaseAuthException(code: 'requires-recent-login');
+      }
+      await deleteCustomerAccount(password: passwordForReauth);
+      return;
+    }
+
+    // Driver path
+    try {
+      final doc = await _db.collection('drivers').doc(uid).get();
+      if (doc.exists) {
+        final data = doc.data() ?? {};
+        final imageUrl =
+            (data['profileImageUrl'] ?? data['imageUrl'] ?? '').toString();
+        if (imageUrl.isNotEmpty) {
+          try {
+            await _storage.refFromURL(imageUrl).delete();
+          } catch (e) {
+            debugPrint('Storage delete skipped: $e');
+          }
+        }
+        await doc.reference.delete();
+      }
+    } catch (e) {
+      debugPrint('Driver doc delete error: $e');
+    }
+
+    await _deleteQueryDocs(
+      _db.collection('notifications').where('driverId', isEqualTo: uid),
+    );
+    await _deleteQueryDocs(
+      _db.collection('notifications').where('userId', isEqualTo: uid),
+    );
+
+    try {
+      await FirebaseMessaging.instance.deleteToken();
+    } catch (_) {}
 
     await user.delete();
   }
