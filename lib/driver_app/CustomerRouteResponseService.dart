@@ -90,7 +90,8 @@ class CustomerRouteResponseService {
     final customerName =
         userData['name'] ?? user.displayName ?? 'Customer';
     final address = userData['address'] ?? '';
-    final location = userData['location'] as GeoPoint?;
+    final location = (userData['currentLocation'] as GeoPoint?) ??
+        (userData['location'] as GeoPoint?);
 
     // 2. Check if already responded
     final existing = await _db

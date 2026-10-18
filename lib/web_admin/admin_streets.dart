@@ -3173,6 +3173,7 @@ import 'package:http/http.dart' as http;
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:whippy_bois/utlis/app_theme.dart';
+import 'package:whippy_bois/utlis/fcm_sender.dart';
 import 'package:whippy_bois/web_admin/widgets/admin_shell.dart';
 
 // ══════════════════════════════════════════════════════
@@ -3864,20 +3865,45 @@ class _AdminStreetsAndRoutesScreenState
       String streetId, String message) async {
     try {
       var street = _streets.firstWhere((s) => s['id'] == streetId);
+      final streetName = street['name']?.toString() ?? 'your street';
+
+      final ok = await FcmSender.sendToTopic(
+        topic: 'street_$streetId',
+        title: 'Notification for $streetName',
+        body: message,
+        data: {
+          'type': 'admin_notification',
+          'targetType': 'street',
+          'targetId': streetId,
+          'targetName': streetName,
+          'audience': 'customer',
+        },
+        channelId: FcmSender.customerChannel,
+      );
+
       Map<String, dynamic> notificationData = {
         'streetId': streetId,
-        'streetName': street['name'],
+        'streetName': streetName,
+        'title': 'Notification for $streetName',
+        'body': message,
         'message': message,
         'recipientCount': street['customers'],
+        'audience': 'customer',
+        'forCustomer': true,
+        'type': 'admin_notification',
+        'read': false,
         'sentAt': FieldValue.serverTimestamp(),
+        'createdAt': FieldValue.serverTimestamp(),
         'sentBy': _auth.currentUser?.email ?? 'admin',
-        'status': 'sent',
+        'status': ok ? 'sent' : 'failed',
       };
       await _firestore.collection('notifications').add(notificationData);
       String timeString =
           DateTime.now().toString().substring(0, 16).replaceAll('T', ' ');
       await _updateStreetInFirebase(streetId, {'lastNotification': timeString});
-      _showSnackBar('Notification sent to ${street['customers']} customers!');
+      _showSnackBar(ok
+          ? 'Notification sent to ${street['customers']} customers!'
+          : 'Saved for customers, but push delivery failed');
     } catch (e) {
       _showSnackBar('Error sending notification: $e', isError: true);
     }

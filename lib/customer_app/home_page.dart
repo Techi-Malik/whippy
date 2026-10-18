@@ -6464,6 +6464,7 @@ class CustomerProximityService {
     required String driverName,
     required bool interested,
     String? preferredTime,
+    LatLng? location,
   }) async {
     final uid = _auth.currentUser?.uid;
     if (uid == null) return;
@@ -6473,6 +6474,16 @@ class CustomerProximityService {
         ? (userDoc.data()?['name'] ?? 'Customer')
         : 'Customer';
     final area = userDoc.exists ? (userDoc.data()?['area'] ?? '') : '';
+
+    // Live GPS nahi mila to register ki hui home location fallback
+    GeoPoint? locPoint;
+    if (location != null) {
+      locPoint = GeoPoint(location.latitude, location.longitude);
+    } else if (userDoc.exists && userDoc.data()?['currentLocation'] is GeoPoint) {
+      locPoint = userDoc.data()?['currentLocation'] as GeoPoint;
+    } else if (userDoc.exists && userDoc.data()?['location'] is GeoPoint) {
+      locPoint = userDoc.data()?['location'] as GeoPoint;
+    }
 
     final existing = await _db
         .collection('route_responses')
@@ -6490,6 +6501,7 @@ class CustomerProximityService {
       'streetName': streetName,
       'status': interested ? 'interested' : 'not_interested',
       'preferredTime': preferredTime,
+      if (locPoint != null) 'location': locPoint,
       'respondedAt': FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),
     };
@@ -6607,6 +6619,7 @@ class _HomeScreenState extends State<HomeScreen>
   List<NearbyDriver> _nearbyDrivers = [];
   bool _locationGranted = false;
   bool _isLoadingLocation = true;
+  bool _homeLocHealed = false;
   bool _showMap = false;
 
   bool _showNotificationBanner = false;
@@ -6617,6 +6630,7 @@ class _HomeScreenState extends State<HomeScreen>
 
   StreamSubscription<Position>? _locationSub;
   Timer? _proximityCheckTimer;
+  StreamSubscription<RemoteMessage>? _fcmMessageSub;
 
   // Today's Orders — FutureBuilder state (no constant reloading)
   List<Map<String, dynamic>> _todayOrders = [];
@@ -6658,11 +6672,15 @@ class _HomeScreenState extends State<HomeScreen>
     _locationSub?.cancel();
     _proximityCheckTimer?.cancel();
     _ordersRefreshTimer?.cancel();
+    _fcmMessageSub?.cancel();
     super.dispose();
   }
 
   Future<void> _initCustomer() async {
     await FcmBootstrap.ensureInitialized();
+    // Persist this device's FCM token to the signed-in customer's document
+    // so direct-token pushes (proximity, booking updates) can reach them.
+    await FcmBootstrap.syncToken();
     await _loadCustomerName();
     await _requestLocation();
     await CustomerProximityService.subscribeToCustomerStreets();
@@ -6781,7 +6799,9 @@ class _HomeScreenState extends State<HomeScreen>
         _isLoadingLocation = false;
       });
       _checkNearbyDrivers();
+      _selfHealHomeLocation(pos);
     }
+    _pushLiveLocation(pos.latitude, pos.longitude);
 
     _locationSub =
         Geolocator.getPositionStream(
@@ -6792,12 +6812,64 @@ class _HomeScreenState extends State<HomeScreen>
         ).listen((p) {
           if (!mounted) return;
           setState(() => _customerPosition = LatLng(p.latitude, p.longitude));
+          _pushLiveLocation(p.latitude, p.longitude);
         });
 
     _proximityCheckTimer = Timer.periodic(
       const Duration(seconds: 15),
       (_) => _checkNearbyDrivers(),
     );
+  }
+
+  /// App open hone par aur har GPS update par customer ki exact location
+  /// Firestore me turant push hoti hai (driver tracking + proximity ke liye).
+  DateTime? _lastLocPush;
+  Future<void> _pushLiveLocation(double lat, double lng) async {
+    final now = DateTime.now();
+    if (_lastLocPush != null &&
+        now.difference(_lastLocPush!) < const Duration(seconds: 10)) {
+      return;
+    }
+    _lastLocPush = now;
+    try {
+      final uid = FirebaseAuth.instance.currentUser?.uid;
+      if (uid == null) return;
+      await FirebaseFirestore.instance
+          .collection('customers')
+          .doc(uid)
+          .set({
+            'currentLocation': GeoPoint(lat, lng),
+            'lastSeen': FieldValue.serverTimestamp(),
+          }, SetOptions(merge: true));
+      debugPrint('Customer live location pushed: $lat, $lng');
+    } catch (e) {
+      debugPrint('pushLiveLocation error: $e');
+    }
+  }
+
+  /// Purane accounts me 'location' field text (junk) hoti hai — pehli dafa GPS
+  /// milne par usse GeoPoint me theek kar dete hain taake driver ka 100m check
+  /// chal sake.
+  Future<void> _selfHealHomeLocation(Position pos) async {
+    if (_homeLocHealed) return;
+    _homeLocHealed = true;
+    try {
+      final uid = FirebaseAuth.instance.currentUser?.uid;
+      if (uid == null) return;
+      final ref = FirebaseFirestore.instance
+          .collection('customers')
+          .doc(uid);
+      final doc = await ref.get();
+      if (!doc.exists) return;
+      if (doc.data()?['currentLocation'] is GeoPoint) return;
+      await ref.set({
+        'currentLocation': GeoPoint(pos.latitude, pos.longitude),
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+      debugPrint('Home location healed → currentLocation stored');
+    } catch (e) {
+      debugPrint('home location heal error: $e');
+    }
   }
 
   Future<void> _checkNearbyDrivers() async {
@@ -6827,7 +6899,8 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   void _setupFCM() {
-    FirebaseMessaging.onMessage.listen((message) {
+    _fcmMessageSub?.cancel();
+    _fcmMessageSub = FirebaseMessaging.onMessage.listen((message) {
       final data = message.data;
       final title = message.notification?.title ?? data['title'] ?? 'Notification';
       final body = message.notification?.body ?? data['body'] ?? '';
@@ -6895,6 +6968,7 @@ class _HomeScreenState extends State<HomeScreen>
         driverName: driver.driverName,
         interested: interested,
         preferredTime: time,
+        location: _customerPosition,
       );
       if (mounted) {
         setState(() {

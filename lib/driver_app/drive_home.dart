@@ -920,7 +920,9 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:intl/intl.dart';
 import 'package:whippy_bois/driver_app/drive_route.dart';
+import 'package:whippy_bois/driver_app/driver_tracking_service.dart';
 import 'package:whippy_bois/driver_app/main_screen.dart';
+import 'package:whippy_bois/driver_app/proximity_engine.dart';
 import 'package:whippy_bois/utlis/app_theme.dart';
 
 // ============================================================
@@ -1110,6 +1112,7 @@ class DashboardService {
     if (id == null) return;
     await _db.collection('drivers').doc(id).update({
       'location': GeoPoint(lat, lng),
+      'currentLocation': GeoPoint(lat, lng),
       'lastSeen': FieldValue.serverTimestamp(),
     });
   }
@@ -1145,17 +1148,7 @@ class DashboardService {
       'customerId': c.customerId,
     };
 
-    // Push via street proximity topic
-    if (c.streetId.isNotEmpty) {
-      await FcmV1Service.sendToTopic(
-        topic: 'street_${c.streetId}_proximity',
-        title: title,
-        body: body,
-        data: data,
-      );
-    }
-
-    // Direct device token (most reliable for that customer)
+    // Only this specific customer gets the proximity push (their device token).
     try {
       final customerDoc =
           await _db.collection('customers').doc(c.customerId).get();
@@ -1195,6 +1188,19 @@ class DashboardService {
     });
   }
 
+  /// Mark a customer as arrived without sending any push/inbox entry.
+  /// Used when the street-level proximity alert already notified them.
+  static Future<void> markArrived(String responseId) async {
+    try {
+      await _db.collection('route_responses').doc(responseId).update({
+        'notifiedArrival': true,
+        'arrivedAt': FieldValue.serverTimestamp(),
+      });
+    } catch (e) {
+      debugPrint('markArrived error: $e');
+    }
+  }
+
   /// Load street lat/lng for 100-meter checks when customer has no GeoPoint.
   static Future<GeoPoint?> streetCoordinates(String streetId) async {
     if (streetId.isEmpty) return null;
@@ -1216,6 +1222,32 @@ class DashboardService {
       debugPrint('streetCoordinates error: $e');
     }
     return null;
+  }
+
+  /// Cached home GPS (register-time location) used when route_responses has
+  /// no GeoPoint — keeps the 100m proximity check accurate per customer.
+  static final Map<String, GeoPoint?> _homeCoordsCache = {};
+
+  static Future<GeoPoint?> homeCoordinates(String customerId) async {
+    if (customerId.isEmpty) return null;
+    if (_homeCoordsCache.containsKey(customerId)) {
+      return _homeCoordsCache[customerId];
+    }
+    GeoPoint? gp;
+    try {
+      final doc = await _db.collection('customers').doc(customerId).get();
+      final live = doc.data()?['currentLocation'];
+      if (live is GeoPoint) {
+        gp = live;
+      } else {
+        final loc = doc.data()?['location'];
+        if (loc is GeoPoint) gp = loc;
+      }
+    } catch (e) {
+      debugPrint('homeCoordinates error: $e');
+    }
+    _homeCoordsCache[customerId] = gp;
+    return gp;
   }
 }
 
@@ -1243,16 +1275,14 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen>
   bool _isOnline = false;
   bool _isLoading = true;
   Position? _myPos;
-
-  final Set<String> _notifiedIds = {};
-  final Set<String> _proximityNotifiedStreets = {};
-  final Map<String, GeoPoint> _streetCoordsCache = {};
+  bool _trackingSynced = false; // guard: start foreground service once
 
   StreamSubscription? _driverSub;
   StreamSubscription<ActiveRouteInfo?>? _routeSub;
   StreamSubscription<List<DashboardCustomer>>? _customersSub;
   StreamSubscription<int>? _unreadSub;
   StreamSubscription<Position>? _locationSub;
+  Timer? _proximityTimer;
 
   @override
   void initState() {
@@ -1281,6 +1311,7 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen>
     _customersSub?.cancel();
     _unreadSub?.cancel();
     _locationSub?.cancel();
+    _proximityTimer?.cancel();
     super.dispose();
   }
 
@@ -1294,6 +1325,18 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen>
         _isOnline = d['isOnline'] ?? false;
         _isLoading = false;
       });
+      // Keep the foreground tracking service in sync with the saved state
+      // (e.g. after app restart or a fresh login where isOnline is already true).
+      if (!_trackingSynced) {
+        _trackingSynced = true;
+        final uid = FirebaseAuth.instance.currentUser?.uid;
+        if (d['isOnline'] == true && uid != null) {
+          DriverTrackingService.start(
+            driverId: uid,
+            driverName: d['name'] ?? 'Driver',
+          );
+        }
+      }
     });
 
     // Active route → derive streets + listen to customers by routeId
@@ -1334,101 +1377,45 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen>
     }
     if (perm == LocationPermission.deniedForever) return;
 
+    // App open hote hi fori current position lo aur Firestore me push karo.
+    try {
+      final first = await Geolocator.getCurrentPosition(
+        desiredAccuracy: LocationAccuracy.high,
+      );
+      if (mounted) setState(() => _myPos = first);
+      await DashboardService.updateLocation(first.latitude, first.longitude);
+      _checkProximity(first);
+    } catch (_) {}
+
     _locationSub =
         Geolocator.getPositionStream(
           locationSettings: const LocationSettings(
             accuracy: LocationAccuracy.high,
-            distanceFilter: 15,
+            distanceFilter: 5,
           ),
         ).listen((pos) async {
           if (!mounted) return;
           setState(() => _myPos = pos);
-          if (_isOnline) {
-            await DashboardService.updateLocation(pos.latitude, pos.longitude);
-          }
+          await DashboardService.updateLocation(pos.latitude, pos.longitude);
           _checkProximity(pos);
         });
+
+    // Sirf online ho to hi har 30 sec me proximity check hota rahega
+    _proximityTimer?.cancel();
+    _proximityTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted && _isOnline && _myPos != null) _checkProximity(_myPos!);
+    });
   }
 
   void _checkProximity(Position pos) {
-    // 1) Street-level: auto-notify all customers subscribed to route streets
-    final route = _activeRoute;
-    if (route != null) {
-      for (final streetId in route.selectedStreetIds) {
-        if (_proximityNotifiedStreets.contains(streetId)) continue;
-        if (route.completedStreetIds.contains(streetId)) continue;
-
-        _streetCoords(streetId).then((coords) {
-          if (coords == null) return;
-          if (_proximityNotifiedStreets.contains(streetId)) return;
-          final dist = Geolocator.distanceBetween(
-            pos.latitude,
-            pos.longitude,
-            coords.latitude,
-            coords.longitude,
-          );
-          if (dist > 100) return;
-
-          _proximityNotifiedStreets.add(streetId);
-          final streetName = route.streets
-              .firstWhere(
-                (s) => s.id == streetId,
-                orElse: () => DashboardStreet(
-                  id: streetId,
-                  name: 'your street',
-                  isDone: false,
-                ),
-              )
-              .name;
-
-          RouteFirebaseService.sendProximityNotification(
-            routeId: route.id,
-            streetId: streetId,
-            driverName: _driverData['name'] ?? 'Driver',
-            streetName: streetName,
-          ).then((_) {
-            if (mounted) {
-              _showSnack('📍 Proximity alert sent for $streetName!');
-            }
-          });
-        });
-      }
-    }
-
-    // 2) Interested customers (token + topic via notifyArrival)
-    for (final c in _customers) {
-      if (_notifiedIds.contains(c.id) || c.served) continue;
-      _distanceToCustomer(c, pos).then((dist) {
-        if (dist == null || dist > 100) return;
-        if (_notifiedIds.contains(c.id)) return;
-        _notifiedIds.add(c.id);
-        DashboardService.notifyArrival(c, _driverData['name'] ?? 'Driver');
-      });
-    }
-  }
-
-  Future<GeoPoint?> _streetCoords(String streetId) async {
-    final cached = _streetCoordsCache[streetId];
-    if (cached != null) return cached;
-    final coords = await DashboardService.streetCoordinates(streetId);
-    if (coords != null) _streetCoordsCache[streetId] = coords;
-    return coords;
-  }
-
-  Future<double?> _distanceToCustomer(
-    DashboardCustomer c,
-    Position pos,
-  ) async {
-    final direct = c.distanceTo(pos.latitude, pos.longitude);
-    if (direct != null) return direct;
-    if (c.streetId.isEmpty) return null;
-    final coords = await _streetCoords(c.streetId);
-    if (coords == null) return null;
-    return Geolocator.distanceBetween(
-      pos.latitude,
-      pos.longitude,
-      coords.latitude,
-      coords.longitude,
+    if (!_isOnline) return;
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return;
+    DriverProximityEngine.checkAndNotify(
+      driverId: uid,
+      driverName: _driverData['name'] ?? 'Driver',
+      lat: pos.latitude,
+      lng: pos.longitude,
     );
   }
 
@@ -1436,6 +1423,33 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen>
     final v = !_isOnline;
     setState(() => _isOnline = v);
     await DashboardService.setOnline(v);
+
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (v && uid != null) {
+      // Online hote hi fori ek baar check chalao (bina GPS stream ka wait)
+      try {
+        final pos = await Geolocator.getCurrentPosition(
+          desiredAccuracy: LocationAccuracy.high,
+        );
+        if (mounted) setState(() => _myPos = pos);
+        await DashboardService.updateLocation(pos.latitude, pos.longitude);
+        _checkProximity(pos);
+        debugPrint('🟢 Online → immediate proximity check done');
+      } catch (e) {
+        debugPrint('online immediate check err: $e');
+      }
+
+      await DriverTrackingService.start(
+        driverId: uid,
+        driverName: _driverData['name'] ?? 'Driver',
+      );
+    } else {
+      // Offline hote hi sab band
+      _proximityTimer?.cancel();
+      _proximityTimer = null;
+      await DriverTrackingService.stop();
+      debugPrint('🔴 Offline → proximity checks stopped');
+    }
     _showSnack(v ? 'You are now Online 🟢' : 'You are now Offline');
   }
 

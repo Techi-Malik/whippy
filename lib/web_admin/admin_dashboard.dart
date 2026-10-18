@@ -262,7 +262,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         .listen((snap) {
       if (!mounted) return;
       setState(() {
-        _notificationsSentToday = snap.docs.length;
+        // Count only admin-sent notifications, not customer/driver alerts
+        _notificationsSentToday = snap.docs.where((doc) {
+          final d = doc.data();
+          return d['source'] == 'admin_notification_control';
+        }).length;
         _checkLoading();
       });
     }, onError: (_) {
@@ -276,15 +280,23 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     _activitySub = _firestore
         .collection('notifications')
         .orderBy('sentAt', descending: true)
-        .limit(3)
+        .limit(10)
         .snapshots()
         .listen((notifSnap) async {
       if (!mounted) return;
 
+      // Only admin-relevant notifications in admin's activity feed
+      final adminDocs = notifSnap.docs.where((doc) {
+        final d = doc.data();
+        final isSentByAdmin = d['source'] == 'admin_notification_control';
+        final isForAdmin = d['forAdmin'] == true || d['type'] == 'new_booking';
+        return isSentByAdmin || isForAdmin;
+      }).take(3).toList();
+
       List<_ActivityItem> activities = [];
 
       // From notifications
-      for (final doc in notifSnap.docs) {
+      for (final doc in adminDocs) {
         final d = doc.data() as Map<String, dynamic>;
         activities.add(_ActivityItem(
           title: 'Notification sent',

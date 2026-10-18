@@ -2749,8 +2749,6 @@
 //   }
 // }
 import 'dart:async';
-import 'dart:convert';
-import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -2759,134 +2757,25 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:http/http.dart' as http;
-import 'package:dart_jsonwebtoken/dart_jsonwebtoken.dart';
 import 'package:whippy_bois/driver_app/main_screen.dart';
 import 'package:whippy_bois/utlis/app_theme.dart';
+import 'package:whippy_bois/utlis/fcm_sender.dart';
 
 class FcmV1Service {
-  static const _serviceAccount = {
-    "type": "service_account",
-    "project_id": "whippy-bois",
-    "private_key_id": "a7c0c96522b6a15a2af979a61d9b5c182ff78723",
-    "private_key":
-        "-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQDOyrrz0Mf8Ckdr\nxSNT10VKd8e9vv9RTyEvAt+ipYCGFW0t3j9p9FkZ2CAw/CI08hudGrJhp2UnyKTG\nXkwEjlD5QqPd9wJ4DVmTmnuXTzSu697FIBX/yo10wLFPOgFM0em1mBlcIZTZoLgb\nmuX8o884tg4YXXpxo4z9G/h5D77y9GB7tzXdFnBMhUhOnvSr1x6ZLZt1m8DU6kYJ\nL2xSLJO6gtoVtIYt9Tv16Ytl5906fSbs+Dy/sQcI2WiGA2WDqhsh/Dax5NaYW5Lv\nHLVRA5xciayFE6YBox/iGNrnG/bBNvUpjdeU48OGJkvJSssy9TQwTXlbX0Kh3gfi\nYWtvKBeVAgMBAAECggEABUvW7vCtdoyS2LVDWt3cFfSsZnUyV9RFfs09ig5gFM8O\nrUqQaDfMYmeRJ4AFpkJ/J45r/ClL43F1mukGXGWCuGeXB9PQOd/pp+igercaG9LJ\nsVXJinQXHGLlB6juKJgFutNq7tujUtGVdYuJkWdmosay5LfcL3XnYgIp4nvfQZyp\n46T4jhv0eqKWJR4oFiI1snu5xy3yRCYGNTiqhOW3V8wtt5yBOIGK4XhUAZo+ZHHt\n2rL9BqaUVmWDzkzInlnf3G2DkHAdOsjtjbFnMx1Jun5EnL7cLCZ5z9QoodXn7L1C\nGrLOuEEDsQgc7rCa4XKDpweQudIsxtHG22RxtIyiIQKBgQDsfsAIyj7OSsmdqLj4\nJSn1c4+X7T1SviY3igSOZrnRlErImD+5lFi58l+XOPre50BAiXEMENBNJXA87Lcm\nAIAJGEce/PGADh4lzP/MRv6EjK4tyd2FRvr+B8Rcg15/hla+GWfayKZUBZNL3kAs\njwIYTfD7ks/U4cRyi0VfVolgUQKBgQDf2Ncd9lHwKHZhj6lA4sBnWDA85MKQ2S5O\nhDhAb6UNahX6ffTJZUIBl61q66/CNGFh1PLVOlazLmVAEHnwfOmF+yk8UXtvHFPL\nclfzaFqGzTBaz7qtgDhXzCaECJr1CNKDLPzSAePqk5eoLLHEiG+zQDPOe3pd0C6u\nGTfKXL5WBQKBgF+BKEfkdMyWQylaE6iSSYmH63stIVCi3YgcQo7HSU8rla/AXCuz\njsk46gWFyzntJXNqja6Ts6sT7WmNJsE//nStyzrmZxiRmvck/EAgg3Q/4682EDFc\nYsvnkxLRMn5JYApQ9DHUSecwgTVoQX49Gll6UFEoDqonqk+fkppXtg6hAoGAM2Tu\n5xMx9ujjXT0FyD8Hm/K0iJahUW574k0bOTgo9i6AQ1X+COt1vzXa/CyG2xj5ruOc\nqXZOh69EUfQ2ew/C8h8bdZzjsTwYxSJIrTstZbvguUjufH1u8kGOKkxrf4z6AGIo\n3fLPKIGglV1Fp3EH7Gj2PBc/niB5R0HE/HJUxR0CgYEAoLR6cnMreMWDFzIO61yp\ngO2Dp3Oa0+T1InvKkrMispgOxs2gbZQa2nBB4UcGMAB/oVeO+SwPIenzVxAsm5xR\nWApShm1HQG9DGSz73j+cHhd5s/xWK1qcSYhvEYbi38FFdI5b/EGWQKi0VqYBvzfL\nGuAaqIpMbduMQeC5eQmBR74=\n-----END PRIVATE KEY-----\n",
-    "client_email":
-        "firebase-adminsdk-fbsvc@whippy-bois.iam.gserviceaccount.com",
-    "token_uri": "https://oauth2.googleapis.com/token",
-    "project_id_fcm": "whippy-bois",
-  };
-
-  static const _fcmScope = 'https://www.googleapis.com/auth/firebase.messaging';
-
-  static String? _cachedToken;
-  static DateTime? _tokenExpiry;
-
-  static Future<String?> getAccessToken() async {
-    if (_cachedToken != null &&
-        _tokenExpiry != null &&
-        DateTime.now().isBefore(_tokenExpiry!)) {
-      return _cachedToken;
-    }
-
-    try {
-      final now = DateTime.now();
-      final expiry = now.add(const Duration(hours: 1));
-
-      final jwt = JWT({
-        'iss': _serviceAccount['client_email'],
-        'sub': _serviceAccount['client_email'],
-        'aud': _serviceAccount['token_uri'],
-        'iat': now.millisecondsSinceEpoch ~/ 1000,
-        'exp': expiry.millisecondsSinceEpoch ~/ 1000,
-        'scope': _fcmScope,
-      });
-
-      final privateKey = RSAPrivateKey(_serviceAccount['private_key']!);
-      final token = jwt.sign(privateKey, algorithm: JWTAlgorithm.RS256);
-      final response = await http.post(
-        Uri.parse(_serviceAccount['token_uri']!),
-        headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-        body: {
-          'grant_type': 'urn:ietf:params:oauth:grant-type:jwt-bearer',
-          'assertion': token,
-        },
-      );
-
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        _cachedToken = data['access_token'] as String;
-        _tokenExpiry = now.add(
-          Duration(seconds: (data['expires_in'] as int) - 60),
-        );
-        return _cachedToken;
-      } else {
-        debugPrint('Token error: ${response.body}');
-        return null;
-      }
-    } catch (e) {
-      debugPrint('getAccessToken error: $e');
-      return null;
-    }
-  }
-
   static Future<bool> sendToTopic({
     required String topic,
     required String title,
     required String body,
     required Map<String, String> data,
+    String channelId = FcmSender.highImportanceChannel,
   }) async {
-    try {
-      final accessToken = await getAccessToken();
-      if (accessToken == null) {
-        debugPrint('Access token is null — notification not sent');
-        return false;
-      }
-
-      final projectId = _serviceAccount['project_id']!;
-      final url =
-          'https://fcm.googleapis.com/v1/projects/$projectId/messages:send';
-
-      final payload = {
-        'message': {
-          'topic': topic,
-          'notification': {'title': title, 'body': body},
-          'data': data,
-          'android': {
-            'priority': 'high',
-            'notification': {
-              'sound': 'default',
-              'channel_id': 'high_importance_channel',
-            },
-          },
-          'apns': {
-            'payload': {
-              'aps': {'sound': 'default', 'badge': 1},
-            },
-          },
-        },
-      };
-
-      final response = await http.post(
-        Uri.parse(url),
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer $accessToken',
-        },
-        body: jsonEncode(payload),
-      );
-
-      if (response.statusCode == 200) {
-        debugPrint('✅ Notification sent: $topic');
-        return true;
-      } else {
-        debugPrint('❌ FCM Error ${response.statusCode}: ${response.body}');
-        return false;
-      }
-    } catch (e) {
-      debugPrint('sendToTopic error: $e');
-      return false;
-    }
+    return FcmSender.sendToTopic(
+      topic: topic,
+      title: title,
+      body: body,
+      data: data,
+      channelId: channelId,
+    );
   }
 
   /// Send push to a single device FCM token.
@@ -2895,55 +2784,15 @@ class FcmV1Service {
     required String title,
     required String body,
     required Map<String, String> data,
+    String channelId = FcmSender.customerChannel,
   }) async {
-    if (fcmToken.trim().isEmpty) return false;
-    try {
-      final accessToken = await getAccessToken();
-      if (accessToken == null) return false;
-
-      final projectId = _serviceAccount['project_id']!;
-      final url =
-          'https://fcm.googleapis.com/v1/projects/$projectId/messages:send';
-
-      final payload = {
-        'message': {
-          'token': fcmToken,
-          'notification': {'title': title, 'body': body},
-          'data': data,
-          'android': {
-            'priority': 'high',
-            'notification': {
-              'sound': 'default',
-              'channel_id': 'high_importance_channel',
-            },
-          },
-          'apns': {
-            'payload': {
-              'aps': {'sound': 'default', 'badge': 1},
-            },
-          },
-        },
-      };
-
-      final response = await http.post(
-        Uri.parse(url),
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer $accessToken',
-        },
-        body: jsonEncode(payload),
-      );
-
-      if (response.statusCode == 200) {
-        debugPrint('✅ FCM token notification sent');
-        return true;
-      }
-      debugPrint('❌ FCM token Error ${response.statusCode}: ${response.body}');
-      return false;
-    } catch (e) {
-      debugPrint('sendToToken error: $e');
-      return false;
-    }
+    return FcmSender.sendToToken(
+      fcmToken: fcmToken,
+      title: title,
+      body: body,
+      data: data,
+      channelId: channelId,
+    );
   }
 }
 
@@ -3299,6 +3148,22 @@ class RouteFirebaseService {
 
       if (success) notifCount += street.customerCount;
 
+      // Direct token fan-out — topic subscription is unreliable (customers
+      // often aren't subscribed to street_* topics). Send straight to the
+      // tokens of customers living on this street so the notification always
+      // arrives.
+      final fanOut = await _sendRouteStartToCustomerTokens(
+        streetId: street.id,
+        streetName: street.name,
+        streetArea: street.area,
+        routeId: routeRef.id,
+        driverName: driverName,
+        title: '🚚 Driver is heading to ${street.area}!',
+        body:
+            '$driverName is coming to ${street.name} today.\n🛒 In the van: $itemsText',
+      );
+      notifCount += fanOut;
+
       await _db.collection('notifications').add({
         'routeId': routeRef.id,
         'streetId': street.id,
@@ -3334,6 +3199,66 @@ class RouteFirebaseService {
     return ActiveRoute.fromFirestore(snap);
   }
 
+  /// Send the "driver heading to <street>" push directly to the device tokens
+  /// of customers living on this street. Matches customers by area (city) or
+  /// exact street name so the notification always arrives even if the customer
+  /// never subscribed to the street_* FCM topic.
+  static Future<int> _sendRouteStartToCustomerTokens({
+    required String streetId,
+    required String streetName,
+    required String streetArea,
+    required String routeId,
+    required String driverName,
+    required String title,
+    required String body,
+  }) async {
+    try {
+      final customersSnap =
+          await _db.collection('customers').where('isActive', isEqualTo: true).get();
+
+      final data = <String, String>{
+        'type': 'driver_notification',
+        'routeId': routeId,
+        'streetId': streetId,
+        'streetName': streetName,
+        'driverName': driverName,
+        'action': 'show_response_screen',
+      };
+
+      int sent = 0;
+      final areaLower = streetArea.toLowerCase().trim();
+      final nameLower = streetName.toLowerCase().trim();
+
+      for (final doc in customersSnap.docs) {
+        final d = doc.data();
+        final custArea =
+            (d['area'] ?? d['city'] ?? '').toString().toLowerCase().trim();
+        final custStreet =
+            (d['street'] ?? d['streetName'] ?? '').toString().toLowerCase().trim();
+
+        final onThisStreet = (areaLower.isNotEmpty && custArea == areaLower) ||
+            (nameLower.isNotEmpty && custStreet == nameLower);
+        if (!onThisStreet) continue;
+
+        final token = (d['fcmToken'] ?? '').toString();
+        if (token.isEmpty) continue;
+
+        final ok = await FcmV1Service.sendToToken(
+          fcmToken: token,
+          title: title,
+          body: body,
+          data: data,
+        );
+        if (ok) sent++;
+      }
+      debugPrint('Route-start token fan-out to $sent customers on $streetName');
+      return sent;
+    } catch (e) {
+      debugPrint('Route-start token fan-out error: $e');
+      return 0;
+    }
+  }
+
   static Future<void> updateDriverLocation(
     String routeId,
     LatLng position,
@@ -3360,101 +3285,6 @@ class RouteFirebaseService {
     await _db.collection('active_routes').doc(routeId).update({
       'completedStreetIds': FieldValue.arrayUnion([streetId]),
       'updatedAt': FieldValue.serverTimestamp(),
-    });
-  }
-
-  static Future<void> sendProximityNotification({
-    required String routeId,
-    required String streetId,
-    required String driverName,
-    required String streetName,
-    List<String> vanItemNames = const [],
-  }) async {
-    // Deduplicate across dashboard + route screens
-    final already = await _db
-        .collection('fcm_dispatch')
-        .where('routeId', isEqualTo: routeId)
-        .where('streetId', isEqualTo: streetId)
-        .where('type', isEqualTo: 'proximity_alert')
-        .limit(1)
-        .get();
-    if (already.docs.isNotEmpty) {
-      debugPrint('Proximity already sent for $streetName — skipping');
-      return;
-    }
-
-    const title = '🚨 Driver is right outside!';
-    final body =
-        '$driverName is now within 100 meters of $streetName. Come outside now!';
-    final data = <String, String>{
-      'type': 'proximity_notification',
-      'routeId': routeId,
-      'streetId': streetId,
-      'driverName': driverName,
-      'streetName': streetName,
-      'vanItems': vanItemNames.join(','),
-    };
-
-    final ok = await FcmV1Service.sendToTopic(
-      topic: 'street_${streetId}_proximity',
-      title: title,
-      body: body,
-      data: data,
-    );
-
-    // Also push directly to interested customers on this street (token fallback)
-    try {
-      final responses = await _db
-          .collection('route_responses')
-          .where('routeId', isEqualTo: routeId)
-          .where('streetId', isEqualTo: streetId)
-          .where('status', whereIn: ['interested', 'confirmed'])
-          .get();
-
-      for (final doc in responses.docs) {
-        final customerId = (doc.data()['customerId'] ?? '').toString();
-        if (customerId.isEmpty) continue;
-
-        final customer = await _db.collection('customers').doc(customerId).get();
-        final token = customer.data()?['fcmToken']?.toString();
-        if (token != null && token.isNotEmpty) {
-          await FcmV1Service.sendToToken(
-            fcmToken: token,
-            title: title,
-            body: body,
-            data: data,
-          );
-        }
-
-        await _db.collection('notifications').add({
-          'userId': customerId,
-          'customerId': customerId,
-          'routeId': routeId,
-          'streetId': streetId,
-          'streetName': streetName,
-          'driverName': driverName,
-          'type': 'proximity_notification',
-          'title': title,
-          'body': body,
-          'message': body,
-          'audience': 'customer',
-          'forCustomer': true,
-          'read': false,
-          'createdAt': FieldValue.serverTimestamp(),
-          'sentAt': FieldValue.serverTimestamp(),
-        });
-      }
-    } catch (e) {
-      debugPrint('Proximity token/inbox fan-out error: $e');
-    }
-
-    await _db.collection('fcm_dispatch').add({
-      'topic': 'street_${streetId}_proximity',
-      'routeId': routeId,
-      'streetId': streetId,
-      'type': 'proximity_alert',
-      'status': ok ? 'sent' : 'failed',
-      'createdAt': FieldValue.serverTimestamp(),
     });
   }
 
@@ -3532,7 +3362,6 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
   List<VanMenuItem> _vanMenuItems = [];
   bool _isLoadingMenuItems = false;
 
-  final Set<String> _proximityNotifiedStreets = {};
   final Set<String> _visitedStreets = {};
 
   StreamSubscription<ActiveRoute?>? _routeSub;
@@ -3595,7 +3424,6 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
 
       if (_activeRoute != null) {
         _throttledLocationUpdate(newPos);
-        _checkProximityAlert(newPos);
         _checkStreetVisitAndComplete(newPos);
       }
     });
@@ -3612,43 +3440,6 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
         '📍 Throttled location update: ${pos.latitude}, ${pos.longitude}',
       );
       RouteFirebaseService.updateDriverLocation(_activeRoute!.id, pos);
-    }
-  }
-
-  void _checkProximityAlert(LatLng driverPos) {
-    if (_activeRoute == null) return;
-
-    final pendingStreets = _streets
-        .where(
-          (s) =>
-              _selectedStreetIds.contains(s.id) &&
-              !_completedStreetIds.contains(s.id) &&
-              !_proximityNotifiedStreets.contains(s.id),
-        )
-        .toList();
-
-    for (final street in pendingStreets) {
-      final dist = DriverLocationService.distanceMeters(
-        driverPos,
-        street.coordinates,
-      );
-
-      if (dist <= DriverLocationService.proximityRadiusMeters) {
-        _proximityNotifiedStreets.add(street.id);
-        final vanItemNames = _vanMenuItems
-            .where((item) => item.isAvailable)
-            .map((item) => item.name)
-            .toList();
-
-        RouteFirebaseService.sendProximityNotification(
-          routeId: _activeRoute!.id,
-          streetId: street.id,
-          driverName: _activeRoute!.driverName,
-          streetName: street.name,
-          vanItemNames: vanItemNames,
-        );
-        _showSnack('📍 Proximity alert sent for ${street.name}!');
-      }
     }
   }
 
@@ -3777,7 +3568,6 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
             _areaClusters = {};
             _completedStreetIds = {};
             _vanMenuItems = [];
-            _proximityNotifiedStreets.clear();
             _visitedStreets.clear();
           });
         }
@@ -3866,7 +3656,6 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
           _selectedTab = 0;
           _completedStreetIds = {};
           _vanMenuItems = [];
-          _proximityNotifiedStreets.clear();
           _visitedStreets.clear();
         });
         _showSnack('Route completed successfully!');

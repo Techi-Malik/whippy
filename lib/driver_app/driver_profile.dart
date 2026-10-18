@@ -4,9 +4,11 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:whippy_bois/auth/role_login.dart';
+import 'package:whippy_bois/driver_app/driver_tracking_service.dart';
 import 'package:whippy_bois/driver_app/main_screen.dart';
 import 'package:whippy_bois/utlis/app_theme.dart';
 import 'package:whippy_bois/utlis/delete_account_flow.dart';
+import 'package:whippy_bois/utlis/fcm_bootstrap.dart';
 
 class DriverProfileScreen extends StatefulWidget {
   const DriverProfileScreen({super.key});
@@ -210,6 +212,8 @@ class _DriverProfileScreenState extends State<DriverProfileScreen>
 
     if (confirm == true) {
       setState(() => _isLoading = true);
+      await DriverTrackingService.stop();
+      await FcmBootstrap.clearToken();
       await FirebaseAuth.instance.signOut();
       if (!mounted) return;
       Navigator.pushAndRemoveUntil(

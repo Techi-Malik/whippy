@@ -1252,17 +1252,24 @@ class NotificationsService {
     }
     // Admin Notification Control history — not a personal customer alert
     if (data['source'] == 'admin_notification_control') return false;
-    if (data['type'] == 'admin_notification' &&
-        data['userId'] == null &&
-        data['customerId'] == null &&
-        data['bookingId'] == null &&
-        data['streetId'] == null) {
-      return false;
+
+    // Role separation: admin notifications only show if personally targeted
+    // (via userId/customerId). Street/area broadcasts go via FCM push, not
+    // the customer's personal inbox.
+    if (data['type'] == 'admin_notification' ||
+        data['audience'] == 'admin') {
+      final targetUser = data['userId']?.toString();
+      final targetCustomer = data['customerId']?.toString();
+      if (targetUser != uid && targetCustomer != uid) return false;
     }
 
     final userId = data['userId']?.toString();
     final customerId = data['customerId']?.toString();
     if (userId == uid || customerId == uid) return true;
+
+    // Also exclude notifications targeted at OTHER users even if other
+    // fields (bookingId/streetId) happen to overlap.
+    if (userId != null || customerId != null) return false;
 
     final bookingId = data['bookingId']?.toString();
     if (bookingId != null &&

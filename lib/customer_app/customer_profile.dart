@@ -5,6 +5,7 @@ import 'package:whippy_bois/auth/notifications.dart';
 import 'package:whippy_bois/customer_app/account_pages.dart';
 import 'package:whippy_bois/utlis/account_deletion.dart';
 import 'package:whippy_bois/utlis/app_theme.dart';
+import 'package:whippy_bois/utlis/fcm_bootstrap.dart';
 import 'package:image_picker/image_picker.dart';
 import 'dart:io';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -473,6 +474,10 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
       setState(() => _isLoading = true);
 
       try {
+        // 🔥 Clear this device's token + topics so notifications for this
+        // account stop here before signing out.
+        await FcmBootstrap.clearToken();
+
         // 🔥 Sign out from Firebase
         await _auth.signOut();
 

@@ -1827,6 +1827,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:whippy_bois/utlis/app_theme.dart';
+import 'package:whippy_bois/utlis/fcm_sender.dart';
 import 'package:whippy_bois/web_admin/widgets/admin_shell.dart';
 import 'package:intl/intl.dart';
 
@@ -1932,14 +1933,61 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
           return;
       }
 
+      // Resolve the customer so we can push to their device as well.
+      String? customerToken;
+      String? userId;
+      try {
+        final booking =
+            await _firestore.collection('eventBookings').doc(bookingId).get();
+        userId = booking.data()?['userId']?.toString();
+        if (userId != null && userId.isNotEmpty) {
+          final customer =
+              await _firestore.collection('customers').doc(userId).get();
+          customerToken = customer.data()?['fcmToken']?.toString();
+        }
+      } catch (e) {
+        debugPrint('Booking customer token lookup error: $e');
+      }
+
+      final data = <String, String>{
+        'type': 'booking_update',
+        'bookingId': bookingId,
+        'status': status,
+        'targetType': 'booking',
+      };
+
+      if (customerToken != null && customerToken.isNotEmpty) {
+        await FcmSender.sendToToken(
+          fcmToken: customerToken,
+          title: title,
+          body: body,
+          data: data,
+          channelId: FcmSender.customerChannel,
+        );
+      }
+      if (userId != null && userId.isNotEmpty) {
+        await FcmSender.sendToTopic(
+          topic: 'customer_$userId',
+          title: title,
+          body: body,
+          data: data,
+          channelId: FcmSender.customerChannel,
+        );
+      }
+
       await _firestore.collection('notifications').add({
+        'userId': userId,
+        'customerId': userId,
         'bookingId': bookingId,
         'title': title,
         'body': body,
+        'message': body,
         'type': 'booking_update',
+        'audience': 'customer',
+        'forCustomer': true,
         'read': false,
         'createdAt': FieldValue.serverTimestamp(),
-        'forCustomer': true,
+        'sentAt': FieldValue.serverTimestamp(),
       });
     } catch (e) {
       print('Error sending notification: $e');

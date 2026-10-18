@@ -1,155 +1,14 @@
 import 'dart:async';
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:http/http.dart' as http;
-import 'package:dart_jsonwebtoken/dart_jsonwebtoken.dart';
+
 import 'package:whippy_bois/utlis/app_theme.dart';
+import 'package:whippy_bois/utlis/fcm_sender.dart';
 import 'package:whippy_bois/web_admin/widgets/admin_shell.dart';
 
-class _FcmService {
-  static const _serviceAccount = {
-    "project_id": "whippy-bois",
-    "private_key":
-        "-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQDOyrrz0Mf8Ckdr\nxSNT10VKd8e9vv9RTyEvAt+ipYCGFW0t3j9p9FkZ2CAw/CI08hudGrJhp2UnyKTG\nXkwEjlD5QqPd9wJ4DVmTmnuXTzSu697FIBX/yo10wLFPOgFM0em1mBlcIZTZoLgb\nmuX8o884tg4YXXpxo4z9G/h5D77y9GB7tzXdFnBMhUhOnvSr1x6ZLZt1m8DU6kYJ\nL2xSLJO6gtoVtIYt9Tv16Ytl5906fSbs+Dy/sQcI2WiGA2WDqhsh/Dax5NaYW5Lv\nHLVRA5xciayFE6YBox/iGNrnG/bBNvUpjdeU48OGJkvJSssy9TQwTXlbX0Kh3gfi\nYWtvKBeVAgMBAAECggEABUvW7vCtdoyS2LVDWt3cFfSsZnUyV9RFfs09ig5gFM8O\nrUqQaDfMYmeRJ4AFpkJ/J45r/ClL43F1mukGXGWCuGeXB9PQOd/pp+igercaG9LJ\nsVXJinQXHGLlB6juKJgFutNq7tujUtGVdYuJkWdmosay5LfcL3XnYgIp4nvfQZyp\n46T4jhv0eqKWJR4oFiI1snu5xy3yRCYGNTiqhOW3V8wtt5yBOIGK4XhUAZo+ZHHt\n2rL9BqaUVmWDzkzInlnf3G2DkHAdOsjtjbFnMx1Jun5EnL7cLCZ5z9QoodXn7L1C\nGrLOuEEDsQgc7rCa4XKDpweQudIsxtHG22RxtIyiIQKBgQDsfsAIyj7OSsmdqLj4\nJSn1c4+X7T1SviY3igSOZrnRlErImD+5lFi58l+XOPre50BAiXEMENBNJXA87Lcm\nAIAJGEce/PGADh4lzP/MRv6EjK4tyd2FRvr+B8Rcg15/hla+GWfayKZUBZNL3kAs\njwIYTfD7ks/U4cRyi0VfVolgUQKBgQDf2Ncd9lHwKHZhj6lA4sBnWDA85MKQ2S5O\nhDhAb6UNahX6ffTJZUIBl61q66/CNGFh1PLVOlazLmVAEHnwfOmF+yk8UXtvHFPL\nclfzaFqGzTBaz7qtgDhXzCaECJr1CNKDLPzSAePqk5eoLLHEiG+zQDPOe3pd0C6u\nGTfKXL5WBQKBgF+BKEfkdMyWQylaE6iSSYmH63stIVCi3YgcQo7HSU8rla/AXCuz\njsk46gWFyzntJXNqja6Ts6sT7WmNJsE//nStyzrmZxiRmvck/EAgg3Q/4682EDFc\nYsvnkxLRMn5JYApQ9DHUSecwgTVoQX49Gll6UFEoDqonqk+fkppXtg6hAoGAM2Tu\n5xMx9ujjXT0FyD8Hm/K0iJahUW574k0bOTgo9i6AQ1X+COt1vzXa/CyG2xj5ruOc\nqXZOh69EUfQ2ew/C8h8bdZzjsTwYxSJIrTstZbvguUjufH1u8kGOKkxrf4z6AGIo\n3fLPKIGglV1Fp3EH7Gj2PBc/niB5R0HE/HJUxR0CgYEAoLR6cnMreMWDFzIO61yp\ngO2Dp3Oa0+T1InvKkrMispgOxs2gbZQa2nBB4UcGMAB/oVeO+SwPIenzVxAsm5xR\nWApShm1HQG9DGSz73j+cHhd5s/xWK1qcSYhvEYbi38FFdI5b/EGWQKi0VqYBvzfL\nGuAaqIpMbduMQeC5eQmBR74=\n-----END PRIVATE KEY-----\n",
-    "client_email":
-        "firebase-adminsdk-fbsvc@whippy-bois.iam.gserviceaccount.com",
-    "token_uri": "https://oauth2.googleapis.com/token",
-  };
 
-  static String? _cachedToken;
-  static DateTime? _tokenExpiry;
-
-  static Future<String?> _getToken() async {
-    if (_cachedToken != null &&
-        _tokenExpiry != null &&
-        DateTime.now().isBefore(_tokenExpiry!)) {
-      return _cachedToken;
-    }
-    try {
-      final now = DateTime.now();
-      final exp = now.add(const Duration(hours: 1));
-      final jwt = JWT({
-        'iss': _serviceAccount['client_email'],
-        'sub': _serviceAccount['client_email'],
-        'aud': _serviceAccount['token_uri'],
-        'iat': now.millisecondsSinceEpoch ~/ 1000,
-        'exp': exp.millisecondsSinceEpoch ~/ 1000,
-        'scope': 'https://www.googleapis.com/auth/firebase.messaging',
-      });
-      final signed = jwt.sign(
-          RSAPrivateKey(_serviceAccount['private_key']!),
-          algorithm: JWTAlgorithm.RS256);
-      final res = await http.post(
-        Uri.parse(_serviceAccount['token_uri']!),
-        headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-        body: {
-          'grant_type':
-              'urn:ietf:params:oauth:grant-type:jwt-bearer',
-          'assertion': signed,
-        },
-      );
-      if (res.statusCode == 200) {
-        final data = jsonDecode(res.body);
-        _cachedToken = data['access_token'] as String;
-        _tokenExpiry = now.add(
-            Duration(seconds: (data['expires_in'] as int) - 60));
-        return _cachedToken;
-      }
-    } catch (e) {
-      debugPrint('FCM token error: $e');
-    }
-    return null;
-  }
-
-  /// Send notification to a topic (area-based)
-  static Future<bool> sendToTopic({
-    required String topic,
-    required String title,
-    required String body,
-    Map<String, String> data = const {},
-    String channelId = 'customer_alerts',
-  }) async {
-    try {
-      final token = await _getToken();
-      if (token == null) return false;
-
-      final url =
-          'https://fcm.googleapis.com/v1/projects/${_serviceAccount["project_id"]!}/messages:send';
-
-      final res = await http.post(
-        Uri.parse(url),
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer $token',
-        },
-        body: jsonEncode({
-          'message': {
-            'topic': topic,
-            'notification': {'title': title, 'body': body},
-            'data': data,
-            'android': {
-              'priority': 'high',
-              'notification': {
-                'sound': 'default',
-              },
-            },
-            'apns': {
-              'payload': {
-                'aps': {'sound': 'default', 'badge': 1},
-              },
-            },
-          },
-        }),
-      );
-      return res.statusCode == 200;
-    } catch (e) {
-      debugPrint('sendToTopic error: $e');
-      return false;
-    }
-  }
-
-  /// Send to specific device token
-  static Future<bool> sendToToken({
-    required String fcmToken,
-    required String title,
-    required String body,
-    Map<String, String> data = const {},
-  }) async {
-    try {
-      final token = await _getToken();
-      if (token == null) return false;
-
-      final url =
-          'https://fcm.googleapis.com/v1/projects/${_serviceAccount["project_id"]!}/messages:send';
-
-      final res = await http.post(
-        Uri.parse(url),
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer $token',
-        },
-        body: jsonEncode({
-          'message': {
-            'token': fcmToken,
-            'notification': {'title': title, 'body': body},
-            'data': data,
-            'android': {
-              'priority': 'high',
-              'notification': {'sound': 'default'},
-            },
-          },
-        }),
-      );
-      return res.statusCode == 200;
-    } catch (e) {
-      debugPrint('sendToToken error: $e');
-      return false;
-    }
-  }
-}
 
 // ══════════════════════════════════════════════════════
 //  MODELS
@@ -371,8 +230,18 @@ class _AdminNotificationControlScreenState
         .listen((snap) {
       if (!mounted) return;
       setState(() {
-        _notifHistory =
-            snap.docs.map(NotificationRecord.fromFirestore).toList();
+        // Admin sees ONLY admin-relevant notifications:
+        // - Sent by admin (history: source == admin_notification_control)
+        // - Meant for admin (forAdmin flag / new_booking)
+        // NOT customer-specific alerts (booking updates, proximity, etc.)
+        _notifHistory = snap.docs.where((doc) {
+          final d = doc.data() as Map<String, dynamic>;
+          final isSentByAdmin =
+              d['source'] == 'admin_notification_control';
+          final isForAdmin = d['forAdmin'] == true ||
+              d['type'] == 'new_booking';
+          return isSentByAdmin || isForAdmin;
+        }).map(NotificationRecord.fromFirestore).toList();
       });
     });
   }
@@ -413,6 +282,7 @@ class _AdminNotificationControlScreenState
     try {
       if (_audience == 'driver') {
         await _sendToDrivers(title, body);
+        setState(() => _isSending = false);
         return;
       }
 
@@ -425,7 +295,7 @@ class _AdminNotificationControlScreenState
         for (final area in _areas) {
           final topic =
               'area_${area.id.toLowerCase().replaceAll(' ', '_')}';
-          final success = await _FcmService.sendToTopic(
+          final success = await FcmSender.sendToTopic(
             topic: topic,
             title: title,
             body: body,
@@ -467,7 +337,7 @@ class _AdminNotificationControlScreenState
                   isActive: true));
           final topic =
               'area_${areaId.toLowerCase().replaceAll(' ', '_')}';
-          final success = await _FcmService.sendToTopic(
+          final success = await FcmSender.sendToTopic(
             topic: topic,
             title: title,
             body: body,
@@ -501,7 +371,7 @@ class _AdminNotificationControlScreenState
         final streetName = street['name'] as String;
         final topic = 'street_$streetId';
 
-        final success = await _FcmService.sendToTopic(
+        final success = await FcmSender.sendToTopic(
           topic: topic,
           title: title,
           body: body,
@@ -528,7 +398,7 @@ class _AdminNotificationControlScreenState
         if (success) totalSent++;
       } else if (_targetType == 'custom') {
         final topic = _customTopicCtrl.text.trim();
-        final success = await _FcmService.sendToTopic(
+        final success = await FcmSender.sendToTopic(
           topic: topic,
           title: title,
           body: body,
@@ -557,9 +427,9 @@ class _AdminNotificationControlScreenState
 
       if (totalSent > 0) {
         _showSnack(
-            '✅ Notification sent to $totalSent area(s) — ~$totalRecipients customers');
+            'Notification sent to $totalSent area(s) — ~$totalRecipients customers');
       } else {
-        _showSnack('❌ Failed to send notifications', isError: true);
+        _showSnack('Failed to send notifications', isError: true);
       }
     } catch (e) {
       _showSnack('Error: $e', isError: true);
@@ -569,7 +439,7 @@ class _AdminNotificationControlScreenState
   }
 
   Future<void> _sendToDrivers(String title, String body) async {
-    final success = await _FcmService.sendToTopic(
+    final success = await FcmSender.sendToTopic(
       topic: 'all_drivers',
       title: title,
       body: body,

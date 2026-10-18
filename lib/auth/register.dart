@@ -555,6 +555,7 @@ import 'package:whippy_bois/customer_app/home.dart';
 import 'package:whippy_bois/utlis/app_theme.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:geolocator/geolocator.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -578,6 +579,8 @@ class _RegisterScreenState extends State<RegisterScreen>
   final _cityController = TextEditingController();
   final _postalCodeController = TextEditingController();
   final _locationController = TextEditingController();
+  double? _capturedLat;
+  double? _capturedLng;
 
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
@@ -596,6 +599,9 @@ class _RegisterScreenState extends State<RegisterScreen>
       CurvedAnimation(parent: _animController, curve: Curves.easeOut),
     );
     _animController.forward();
+    // Auto-capture GPS once the screen is up so Firestore location is a real
+    // GeoPoint (used by driver's 100m proximity check).
+    WidgetsBinding.instance.addPostFrameCallback((_) => _getCurrentLocation());
   }
 
   @override
@@ -656,7 +662,11 @@ class _RegisterScreenState extends State<RegisterScreen>
               ? _cityController.text.trim()
               : _streetController.text.trim(),
           'postalCode': _postalCodeController.text,
-          'location': _locationController.text,
+          // Real GPS point — driver's 100m proximity check reads this
+          'location':
+              _capturedLat != null && _capturedLng != null
+                  ? GeoPoint(_capturedLat!, _capturedLng!)
+                  : null,
           'createdAt': FieldValue.serverTimestamp(),
           'updatedAt': FieldValue.serverTimestamp(),
           'isActive': true,
@@ -714,14 +724,54 @@ class _RegisterScreenState extends State<RegisterScreen>
   }
 
   Future<void> _getCurrentLocation() async {
-    // TODO: Implement geolocator
-    setState(() {
+    try {
       _locationController.text = 'Getting location...';
-    });
-    await Future.delayed(const Duration(seconds: 1));
-    setState(() {
-      _locationController.text = 'Location captured ✓';
-    });
+
+      final serviceOn = await Geolocator.isLocationServiceEnabled();
+      if (!serviceOn) {
+        _locationController.text = '';
+        _snack('Please turn on GPS to capture your location');
+        return;
+      }
+
+      LocationPermission perm = await Geolocator.checkPermission();
+      if (perm == LocationPermission.denied) {
+        perm = await Geolocator.requestPermission();
+      }
+      if (perm == LocationPermission.denied ||
+          perm == LocationPermission.deniedForever) {
+        _locationController.text = '';
+        _snack('Location permission denied — 100m alerts won\'t work');
+        return;
+      }
+
+      final pos = await Geolocator.getCurrentPosition(
+        desiredAccuracy: LocationAccuracy.high,
+      ).timeout(const Duration(seconds: 20));
+
+      if (!mounted) return;
+      setState(() {
+        _capturedLat = pos.latitude;
+        _capturedLng = pos.longitude;
+        _locationController.text =
+            '${pos.latitude.toStringAsFixed(6)}, ${pos.longitude.toStringAsFixed(6)}';
+      });
+    } catch (_) {
+      if (mounted) _locationController.text = '';
+      _snack('Could not get your location — tap the field to retry');
+    }
+  }
+
+  void _snack(String msg) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(msg, style: GoogleFonts.poppins(fontSize: 13)),
+        backgroundColor: Colors.red.shade700,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+    );
   }
 
   @override

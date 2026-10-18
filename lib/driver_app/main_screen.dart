@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:whippy_bois/driver_app/drive_home.dart';
@@ -47,12 +48,43 @@ class _DriverMainScreenState extends State<DriverMainScreen> {
 
   Future<void> _initPush() async {
     await FcmBootstrap.ensureInitialized();
+    await FcmBootstrap.syncToken();
     await FcmBootstrap.subscribeDriverTopics();
+    _listenForeground();
+  }
+
+  StreamSubscription<RemoteMessage>? _fcmSub;
+  StreamSubscription<RemoteMessage>? _fcmOpenSub;
+
+  void _listenForeground() {
+    _fcmSub ??= FirebaseMessaging.onMessage.listen((message) {
+      if (!mounted) return;
+      final data = message.data;
+      final title =
+          message.notification?.title ?? data['title'] ?? 'Notification';
+      final body = message.notification?.body ?? data['body'] ?? '';
+      if (title.isEmpty && body.isEmpty) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            body.isNotEmpty ? '$title\n$body' : title,
+            style: GoogleFonts.poppins(fontSize: 13),
+          ),
+          backgroundColor: AppColors.card,
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 5),
+        ),
+      );
+    });
+
+    _fcmOpenSub ??= FirebaseMessaging.onMessageOpenedApp.listen((_) {});
   }
 
   @override
   void dispose() {
     _unreadSub?.cancel();
+    _fcmSub?.cancel();
+    _fcmOpenSub?.cancel();
     super.dispose();
   }
 
