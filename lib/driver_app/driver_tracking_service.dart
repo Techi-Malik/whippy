@@ -130,20 +130,31 @@ Future<void> onStart(ServiceInstance service) async {
       await Geolocator.requestPermission();
     }
 
+    // Firestore save sirf 1 min me ek baar — har GPS update par nahi
+    DateTime? lastFirestoreSave;
+
     Future<void> doCheck(Position pos) async {
       lastPos = pos;
       final id = await currentUid();
       if (id.isEmpty) return;
-      debugPrint('bg pos: $id @ ${pos.latitude},${pos.longitude}');
-      try {
-        await db.collection('drivers').doc(id).update({
-          'location': GeoPoint(pos.latitude, pos.longitude),
-          'currentLocation': GeoPoint(pos.latitude, pos.longitude),
-          'lastSeen': FieldValue.serverTimestamp(),
-        });
-      } catch (e) {
-        debugPrint('bg driver update err: $e');
+
+      // Firestore me save sirf 1 min baad
+      final now = DateTime.now();
+      if (lastFirestoreSave == null ||
+          now.difference(lastFirestoreSave!) > const Duration(minutes: 1)) {
+        lastFirestoreSave = now;
+        try {
+          await db.collection('drivers').doc(id).update({
+            'location': GeoPoint(pos.latitude, pos.longitude),
+            'currentLocation': GeoPoint(pos.latitude, pos.longitude),
+            'lastSeen': FieldValue.serverTimestamp(),
+          });
+        } catch (e) {
+          debugPrint('bg driver update err: $e');
+        }
       }
+
+      // Proximity check — real-time GPS se (Firestore cache se customers)
       try {
         await DriverProximityEngine.checkAndNotify(
           driverId: id,

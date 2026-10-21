@@ -1377,7 +1377,7 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen>
     }
     if (perm == LocationPermission.deniedForever) return;
 
-    // App open hote hi fori current position lo aur Firestore me push karo.
+    // App open hote hi fori current position lo.
     try {
       final first = await Geolocator.getCurrentPosition(
         desiredAccuracy: LocationAccuracy.high,
@@ -1386,6 +1386,9 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen>
       await DashboardService.updateLocation(first.latitude, first.longitude);
       _checkProximity(first);
     } catch (_) {}
+
+    // Firestore save sirf 1 min me ek baar
+    DateTime? _lastSave;
 
     _locationSub =
         Geolocator.getPositionStream(
@@ -1396,7 +1399,12 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen>
         ).listen((pos) async {
           if (!mounted) return;
           setState(() => _myPos = pos);
-          await DashboardService.updateLocation(pos.latitude, pos.longitude);
+          final now = DateTime.now();
+          if (_lastSave == null ||
+              now.difference(_lastSave!) > const Duration(minutes: 1)) {
+            _lastSave = now;
+            await DashboardService.updateLocation(pos.latitude, pos.longitude);
+          }
           _checkProximity(pos);
         });
 

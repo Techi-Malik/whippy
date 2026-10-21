@@ -4,24 +4,39 @@ import 'package:geolocator/geolocator.dart';
 
 import '../utlis/fcm_sender.dart';
 
-/// 100-meter proximity notification engine.
+/// 100-meter proximity notification.
 ///
-/// Driver ki current location se poore Firebase ke sab customers ki
-/// location match hoti hai — jo bhi customer 100m circle me hai,
-/// usko targeted push notification jaati hai.
-///
-/// Used by BOTH the in-app dashboard and the background foreground-service
-/// isolate, so the alert fires whether or not the driver app UI is open.
-///
-/// Double-send protection: customer doc par ek claim transaction hoti hai —
-/// agar pehle se notified hai (same driver, 10 min ke andar) to skip.
+/// Driver ki current location se customer ki last stored location
+/// (currentLocation ya location — jo bhi ho) match hoti hai.
+/// 100m ke andar ho to FCM push jaati hai.
+/// Customer ki app band ho ya khuli — FCM dono me deliver hoti hai.
 class DriverProximityEngine {
   static final _db = FirebaseFirestore.instance;
 
   static const double radiusMeters = 100;
 
-  /// Same driver se same customer ko 10 min me dubara notify nahi.
+  /// Same customer ko dubara notify hone se 10 min ruk.
   static const Duration _cooldown = Duration(minutes: 10);
+
+  // Customer list 60s cache — baar baar Firestore mat padho
+  static List<Map<String, dynamic>> _cachedCustomers = [];
+  static DateTime? _cacheAt;
+  static const Duration _cacheTTL = Duration(seconds: 60);
+
+  static Future<List<Map<String, dynamic>>> _getCustomers() async {
+    final now = DateTime.now();
+    if (_cacheAt != null && now.difference(_cacheAt!) < _cacheTTL) {
+      return _cachedCustomers;
+    }
+    final snap = await _db.collection('customers').get();
+    _cachedCustomers = snap.docs.map((doc) {
+      final d = doc.data();
+      d['_id'] = doc.id;
+      return d;
+    }).toList();
+    _cacheAt = now;
+    return _cachedCustomers;
+  }
 
   static Future<void> checkAndNotify({
     required String driverId,
@@ -31,14 +46,15 @@ class DriverProximityEngine {
   }) async {
     if (driverId.isEmpty) return;
     try {
-      final snap = await _db.collection('customers').get();
+      final customers = await _getCustomers();
       final now = DateTime.now();
 
-      for (final doc in snap.docs) {
-        final d = doc.data();
+      for (final d in customers) {
         if (d['isActive'] == false) continue;
+        final customerId = d['_id'] as String;
+        if (customerId == driverId) continue;
 
-        // Location: currentLocation (live GPS) ya location (home) — dono me se jo available ho
+        // Customer ki last stored location — live ya home, jo bhi mile
         GeoPoint? target;
         if (d['currentLocation'] is GeoPoint) {
           target = d['currentLocation'] as GeoPoint;
@@ -55,26 +71,27 @@ class DriverProximityEngine {
         );
         if (dist > radiusMeters) continue;
 
-        // Cooldown check — same driver ne recently notify kiya to skip
+        // 10 min cooldown — spam nahi
         final lastDriver = d['lastNotifiedDriverId']?.toString() ?? '';
         final lastAt = d['lastNotifiedAt'];
         if (lastDriver == driverId && lastAt is Timestamp) {
-          final diff = now.difference(lastAt.toDate());
-          if (diff < _cooldown) continue;
+          if (now.difference(lastAt.toDate()) < _cooldown) continue;
         }
 
-        // Atomically claim — dono isolates (UI + service) ek saath chalein
-        // to bhi sirf ek baar notify hoga.
+        // Transaction claim — double-send impossible
         final claimed = await _db.runTransaction<bool>((txn) async {
-          final fresh = await txn.get(doc.reference);
+          final fresh = await txn.get(
+            _db.collection('customers').doc(customerId),
+          );
           final data = fresh.data() ?? {};
           final prevDriver = data['lastNotifiedDriverId']?.toString() ?? '';
           final prevAt = data['lastNotifiedAt'];
           if (prevDriver == driverId && prevAt is Timestamp) {
-            final diff = DateTime.now().difference(prevAt.toDate());
-            if (diff < _cooldown) return false;
+            if (DateTime.now().difference(prevAt.toDate()) < _cooldown) {
+              return false;
+            }
           }
-          txn.update(doc.reference, {
+          txn.update(fresh.reference, {
             'lastNotifiedDriverId': driverId,
             'lastNotifiedAt': FieldValue.serverTimestamp(),
           });
@@ -83,12 +100,12 @@ class DriverProximityEngine {
         if (!claimed) continue;
 
         debugPrint(
-          '🎯 Proximity: customer ${doc.id} is ${dist.round()}m from driver',
+          '🎯 Proximity: customer $customerId is ${dist.round()}m from driver',
         );
 
         await _notify(
-          customerId: doc.id,
-          customerName: (d['fullName'] ?? d['name'] ?? 'Customer').toString(),
+          customerId: customerId,
+          fcmToken: d['fcmToken']?.toString() ?? '',
           streetName: (d['street'] ?? d['area'] ?? '').toString(),
           driverName: driverName,
           distanceMeters: dist.round(),
@@ -101,7 +118,7 @@ class DriverProximityEngine {
 
   static Future<void> _notify({
     required String customerId,
-    required String customerName,
+    required String fcmToken,
     required String streetName,
     required String driverName,
     required int distanceMeters,
@@ -118,25 +135,22 @@ class DriverProximityEngine {
       'distanceMeters': '$distanceMeters',
     };
 
-    // Targeted push — sirf isi customer ka FCM token.
-    try {
-      final customerDoc =
-          await _db.collection('customers').doc(customerId).get();
-      final token = customerDoc.data()?['fcmToken']?.toString();
-      if (token != null && token.isNotEmpty) {
+    // FCM push — customer ki app band ho ya khuli, dono me aati hai
+    if (fcmToken.isNotEmpty) {
+      try {
         await FcmSender.sendToToken(
-          fcmToken: token,
+          fcmToken: fcmToken,
           title: title,
           body: body,
           data: data,
           channelId: FcmSender.customerChannel,
         );
         debugPrint('✅ Proximity push sent to customer $customerId');
-      } else {
-        debugPrint('⚠️ Customer $customerId ka fcmToken nahi mila');
+      } catch (e) {
+        debugPrint('proximity token send error: $e');
       }
-    } catch (e) {
-      debugPrint('proximity token send error: $e');
+    } else {
+      debugPrint('⚠️ Customer $customerId ka fcmToken nahi mila');
     }
 
     await _db.collection('notifications').add({
