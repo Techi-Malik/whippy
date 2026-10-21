@@ -3,7 +3,82 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:whippy_bois/firebase_options.dart';
+
+/// Foreground me bhi system tray notification dikhane ke liye.
+final FlutterLocalNotificationsPlugin _localNotifications =
+    FlutterLocalNotificationsPlugin();
+
+bool _localNotifInit = false;
+
+Future<void> _initLocalNotifications() async {
+  if (_localNotifInit) return;
+  _localNotifInit = true;
+  const settings = InitializationSettings(
+    android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+  );
+  try {
+    await _localNotifications.initialize(settings: settings);
+    // Channels — FCM payload ke channel_id se match karte hain
+    const channel = AndroidNotificationChannel(
+      'customer_alerts',
+      'Customer Alerts',
+      description: 'Driver proximity alerts',
+      importance: Importance.high,
+    );
+    const driverChannel = AndroidNotificationChannel(
+      'driver_alerts',
+      'Driver Alerts',
+      description: 'Customer order alerts',
+      importance: Importance.high,
+    );
+    const highChannel = AndroidNotificationChannel(
+      'high_importance_channel',
+      'High Importance',
+      description: 'Important notifications',
+      importance: Importance.high,
+    );
+    final android = _localNotifications.resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin>();
+    await android?.createNotificationChannel(channel);
+    await android?.createNotificationChannel(driverChannel);
+    await android?.createNotificationChannel(highChannel);
+  } catch (e) {
+    debugPrint('Local notifications init error: $e');
+  }
+}
+
+/// Foreground FCM message aaye to system tray me notification dikhao.
+Future<void> showForegroundNotification(RemoteMessage message) async {
+  final notif = message.notification;
+  if (notif == null) return;
+  await _initLocalNotifications();
+  final channelId = message.data['type'] == 'proximity_notification'
+      ? 'customer_alerts'
+      : 'high_importance_channel';
+  try {
+    await _localNotifications.show(
+      id: message.hashCode,
+      title: notif.title ?? 'Notification',
+      body: notif.body ?? '',
+      notificationDetails: NotificationDetails(
+        android: AndroidNotificationDetails(
+          channelId,
+          channelId == 'customer_alerts'
+              ? 'Customer Alerts'
+              : 'High Importance',
+          importance: Importance.high,
+          priority: Priority.high,
+          icon: '@mipmap/ic_launcher',
+          enableVibration: true,
+        ),
+      ),
+    );
+  } catch (e) {
+    debugPrint('showForegroundNotification error: $e');
+  }
+}
 
 /// Top-level background handler — must be a top-level function.
 @pragma('vm:entry-point')
@@ -50,6 +125,18 @@ class FcmBootstrap {
       badge: true,
       sound: true,
     );
+
+    await _initLocalNotifications();
+
+    // Foreground me message aaye to system tray notification dikhao
+    // (Android notification messages foreground me auto-display nahi hote).
+    FirebaseMessaging.onMessage.listen((message) {
+      debugPrint(
+        'FCM foreground: ${message.messageId} '
+        'title=${message.notification?.title}',
+      );
+      showForegroundNotification(message);
+    });
 
     // Refresh listener registered up-front — safe even before login, and
     // again synced after login below.
