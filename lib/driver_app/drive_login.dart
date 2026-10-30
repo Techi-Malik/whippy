@@ -522,6 +522,7 @@ import 'package:whippy_bois/driver_app/drive_reg.dart';
 import 'package:whippy_bois/driver_app/drive_home.dart'; // Driver home screen
 import 'package:whippy_bois/driver_app/main_screen.dart';
 import 'package:whippy_bois/utlis/app_theme.dart';
+import 'package:whippy_bois/utlis/location_consent_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
@@ -594,12 +595,9 @@ class _DriverLoginScreenState extends State<DriverLoginScreen>
           .get();
 
       if (driverDoc.exists) {
-        // Driver verified - navigate to home
+        // Driver verified - show location disclosure, then navigate to home
         if (mounted) {
-          Navigator.pushReplacement(
-            context,
-            MaterialPageRoute(builder: (_) => const DriverMainScreen()),
-          );
+          await _proceedAfterDriverLogin();
         }
       } else {
         // Not a driver - sign out
@@ -657,11 +655,9 @@ class _DriverLoginScreenState extends State<DriverLoginScreen>
             ),
           );
 
-          // 🔥 Navigate to DriverHomeScreen
-          Navigator.pushReplacement(
-            context,
-            MaterialPageRoute(builder: (_) => const DriverMainScreen()),
-          );
+          // 🔥 Show location disclosure, then navigate to DriverHomeScreen
+          if (!mounted) return;
+          await _proceedAfterDriverLogin();
         } else {
           // ❌ Not a driver - sign out
           await _auth.signOut();
@@ -717,6 +713,22 @@ class _DriverLoginScreenState extends State<DriverLoginScreen>
         ),
       );
     }
+  }
+
+  // Show the location disclosure after driver login, then navigate home.
+  Future<void> _proceedAfterDriverLogin() async {
+    final consentService = LocationConsentService();
+    await consentService.requestPermissionsWithDisclosure(context: context);
+    if (!mounted) return;
+    // After consent, request notification permission (driver needs alerts).
+    if (consentService.isGrantEnabled) {
+      await LocationConsentService().requestNotificationPermission();
+    }
+    if (!mounted) return;
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(builder: (_) => const DriverMainScreen()),
+    );
   }
 
   // 🔥 Forgot Password

@@ -2760,6 +2760,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:whippy_bois/driver_app/main_screen.dart';
 import 'package:whippy_bois/utlis/app_theme.dart';
 import 'package:whippy_bois/utlis/fcm_sender.dart';
+import 'package:whippy_bois/utlis/location_consent_service.dart';
 
 class FcmV1Service {
   static Future<bool> sendToTopic({
@@ -2984,6 +2985,12 @@ class DriverLocationService {
   }
 
   static Future<bool> requestPermissions() async {
+    // ✅ Consent gate: never request the Android permission before the user
+    // has accepted the prominent location disclosure.
+    if (!LocationConsentService().isGrantEnabled) {
+      debugPrint('Location access not consented — skipping route location');
+      return false;
+    }
     try {
       bool serviceEnabled = await Geolocator.isLocationServiceEnabled()
           .timeout(const Duration(seconds: 5), onTimeout: () => false);

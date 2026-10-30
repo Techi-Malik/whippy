@@ -924,6 +924,7 @@ import 'package:whippy_bois/driver_app/driver_tracking_service.dart';
 import 'package:whippy_bois/driver_app/main_screen.dart';
 import 'package:whippy_bois/driver_app/proximity_engine.dart';
 import 'package:whippy_bois/utlis/app_theme.dart';
+import 'package:whippy_bois/utlis/location_consent_service.dart';
 
 // ============================================================
 //  MODELS
@@ -1371,6 +1372,14 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen>
   }
 
   Future<void> _initLocation() async {
+    // ✅ Consent gate: location access only after the user accepts the
+    // prominent disclosure. Never call the Android permission dialog before
+    // the disclosure has been shown.
+    if (!LocationConsentService().isGrantEnabled) {
+      debugPrint('Location access not consented — skipping driver location');
+      return;
+    }
+
     LocationPermission perm = await Geolocator.checkPermission();
     if (perm == LocationPermission.denied) {
       perm = await Geolocator.requestPermission();

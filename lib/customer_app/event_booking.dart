@@ -3,6 +3,9 @@
 // import 'package:cloud_firestore/cloud_firestore.dart';
 // import 'package:firebase_auth/firebase_auth.dart';
 // import 'package:whippy_bois/utlis/app_theme.dart';
+
+import 'package:whippy_bois/utlis/location_consent_service.dart';
+
 // import 'package:flutter_map/flutter_map.dart';
 // import 'package:latlong2/latlong.dart';
 // import 'package:http/http.dart' as http;
@@ -1821,6 +1824,14 @@ class _EventBookingScreenState extends State<EventBookingScreen>
 
   // ==================== GPS HELPER ====================
   Future<LatLng?> _getDeviceLocation() async {
+    // ✅ Consent gate: location access only after user accepts the prominent
+    // disclosure. This satisfies Google Play policy for "Inadequate Prominent
+    // Disclosure - Location Data".
+    if (!LocationConsentService().isGrantEnabled) {
+      debugPrint('Location access denied by user — skipping event location picker');
+      return null;
+    }
+
     try {
       LocationPermission permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied) {

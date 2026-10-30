@@ -1,5 +1,7 @@
 // import 'package:flutter/material.dart';
 // import 'package:google_fonts/google_fonts.dart';
+
+import 'package:whippy_bois/utlis/location_consent_service.dart';
 // import 'package:whippy_bois/auth/login.dart';
 // import 'package:whippy_bois/customer_app/home.dart';
 // import 'package:whippy_bois/utlis/app_theme.dart';
@@ -731,6 +733,14 @@ class _RegisterScreenState extends State<RegisterScreen>
       if (!serviceOn) {
         _locationController.text = '';
         _snack('Please turn on GPS to capture your location');
+        return;
+      }
+
+      // ✅ Consent gate: location access only after user accepts the prominent
+      // disclosure. This satisfies Google Play policy for "Inadequate Prominent
+      // Disclosure - Location Data".
+      if (!LocationConsentService().isGrantEnabled) {
+        debugPrint('Location access denied by user — skipping registration location capture');
         return;
       }
 

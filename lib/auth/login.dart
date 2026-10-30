@@ -6,6 +6,7 @@ import 'package:whippy_bois/customer_app/cus_main_screen.dart';
 import 'package:whippy_bois/customer_app/home.dart';
 import 'package:whippy_bois/driver_app/drive_login.dart'; 
 import 'package:whippy_bois/utlis/app_theme.dart';
+import 'package:whippy_bois/utlis/location_consent_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
@@ -114,6 +115,9 @@ class _LoginScreenState extends State<LoginScreen>
               ),
             ),
           );
+          // Show location consent dialog before any permission popup
+          await _showLocationConsentDialog(context);
+          if (!mounted) return;
           Navigator.pushReplacement(
             context,
             MaterialPageRoute(builder: (_) => const CustomerMainScreen()),
@@ -168,6 +172,20 @@ class _LoginScreenState extends State<LoginScreen>
         behavior: SnackBarBehavior.floating,
       ),
     );
+  }
+
+  /// Show the location consent dialog before any permission popup.
+  /// This is called after the user signs in successfully.
+  Future<void> _showLocationConsentDialog(BuildContext context) async {
+    final consentService = LocationConsentService();
+    // Show the custom location consent dialog
+    final shouldProceed = await consentService.requestPermissionsWithDisclosure(
+      context: context,
+    );
+    // After user grants location consent, request notification permission
+    if (shouldProceed) {
+      await LocationConsentService().requestNotificationPermission();
+    }
   }
 
   @override

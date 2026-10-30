@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:whippy_bois/splash_screen.dart';
-import 'package:whippy_bois/driver_app/driver_tracking_service.dart';
 import 'package:whippy_bois/utlis/fcm_bootstrap.dart';
+import 'package:whippy_bois/utlis/location_consent_service.dart';
 import 'package:whippy_bois/utlis/app_theme.dart';
 import 'firebase_options.dart';
 
@@ -12,25 +13,29 @@ void main() async {
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
     );
-    // Register background handler + request notification permission
-    await FcmBootstrap.ensureInitialized();
-    // Register the driver tracking foreground-service handler (does not start
-    // the service; the driver dashboard starts it when they go online).
-    await DriverTrackingService.init();
+    FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
     print('✅ Firebase initialized successfully!');
   } catch (e) {
     print('❌ Firebase initialization error: $e');
   }
+
+  // Initialize the consent service first
+  await LocationConsentService().init();
+
   runApp(const MyApp());
 }
+
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'Whippy Bois',
       theme: AppTheme.theme,
+      // The prominent location disclosure is shown AFTER login (in
+      // RoleLoginScreen), before any Android location permission dialog.
       home: const SplashScreen(),
     );
   }

@@ -9,6 +9,7 @@ import 'package:whippy_bois/customer_app/cus_main_screen.dart';
 import 'package:whippy_bois/customer_app/home.dart';
 import 'package:whippy_bois/driver_app/main_screen.dart';
 import 'package:whippy_bois/utlis/app_theme.dart';
+import 'package:whippy_bois/utlis/location_consent_service.dart';
 import 'package:whippy_bois/web_admin/admin_dashboard.dart';
 
 enum LoginRole { customer, driver, admin }
@@ -158,6 +159,7 @@ class _RoleLoginScreenState extends State<RoleLoginScreen>
       final driverDoc =
           await _firestore.collection('drivers').doc(user.uid).get();
       if (driverDoc.exists) {
+        await _requestLocationConsent(isDriver: true);
         _goTo(const DriverMainScreen());
         return;
       }
@@ -165,6 +167,7 @@ class _RoleLoginScreenState extends State<RoleLoginScreen>
       final customerDoc =
           await _firestore.collection('customers').doc(user.uid).get();
       if (customerDoc.exists) {
+        await _requestLocationConsent(isDriver: false);
         _goTo(const CustomerMainScreen());
         return;
       }
@@ -173,6 +176,21 @@ class _RoleLoginScreenState extends State<RoleLoginScreen>
     }
 
     if (mounted) setState(() => _checkingSession = false);
+  }
+
+  /// Show the prominent location disclosure AFTER login (per role) and, if
+  /// accepted, trigger the Android permission dialog. Returning false (decline)
+  /// only disables location features — the user is still taken to their home.
+  Future<void> _requestLocationConsent({required bool isDriver}) async {
+    if (!mounted) return;
+    await LocationConsentService().requestPermissionsWithDisclosure(
+      context: context,
+      roleNote: isDriver
+          ? 'As a driver, your live location is shared with online customers '
+              'for proximity alerts. It is only used while you are online.'
+          : 'As a customer, your location helps drivers find you and powers '
+              'proximity alerts when a van is nearby.',
+    );
   }
 
   void _goTo(Widget screen) {
@@ -237,6 +255,8 @@ class _RoleLoginScreenState extends State<RoleLoginScreen>
     if (!mounted) return;
     setState(() => _isLoading = false);
     _showSuccess('Login successful!');
+    await _requestLocationConsent(isDriver: false);
+    if (!mounted) return;
     _goTo(const CustomerMainScreen());
   }
 
@@ -261,6 +281,8 @@ class _RoleLoginScreenState extends State<RoleLoginScreen>
     setState(() => _isLoading = false);
     final name = driverDoc['name'] ?? 'Driver';
     _showSuccess('Login Successful! Welcome back, $name');
+    await _requestLocationConsent(isDriver: true);
+    if (!mounted) return;
     _goTo(const DriverMainScreen());
   }
 

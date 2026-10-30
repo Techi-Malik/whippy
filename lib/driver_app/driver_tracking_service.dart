@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../firebase_options.dart';
 import 'proximity_engine.dart';
+import 'package:whippy_bois/utlis/location_consent_service.dart';
 
 const String kDriverTrackingChannelId = 'driver_tracking';
 const String kPrefTrackingUid = 'driver_tracking_uid';
@@ -124,6 +125,17 @@ Future<void> onStart(ServiceInstance service) async {
       return;
     }
     debugPrint('bg startLocation: starting for $driverId');
+
+    // ✅ Consent gate: only proceed if user has granted location access
+    // after seeing the prominent disclosure. The consent service tracks the
+    // user's decision in SharedPreferences. If the user has previously granted
+    // location access, we proceed. Otherwise, we skip location features.
+    // The disclosure dialog is shown after sign-in (RoleLoginScreen), before
+    // any location feature is accessed.
+    if (!LocationConsentService().isGrantEnabled) {
+      debugPrint('Location access not granted — skipping location features');
+      return;
+    }
 
     final permission = await Geolocator.checkPermission();
     if (permission == LocationPermission.denied) {

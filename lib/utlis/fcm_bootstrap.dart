@@ -106,25 +106,9 @@ class FcmBootstrap {
 
     FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
 
-    final messaging = FirebaseMessaging.instance;
-
-    // iOS + Android 13+ permission
-    final settings = await messaging.requestPermission(
-      alert: true,
-      badge: true,
-      sound: true,
-      provisional: false,
-      announcement: false,
-      carPlay: false,
-      criticalAlert: false,
-    );
-    debugPrint('FCM permission: ${settings.authorizationStatus}');
-
-    await messaging.setForegroundNotificationPresentationOptions(
-      alert: true,
-      badge: true,
-      sound: true,
-    );
+    // NOTE: Notification permission is NOT requested here.
+    // It is requested AFTER sign-in and location consent, in the app flow.
+    // This ensures the location consent dialog appears FIRST.
 
     await _initLocalNotifications();
 
@@ -140,7 +124,7 @@ class FcmBootstrap {
 
     // Refresh listener registered up-front — safe even before login, and
     // again synced after login below.
-    messaging.onTokenRefresh.listen(_saveToken);
+    FirebaseMessaging.instance.onTokenRefresh.listen(_saveToken);
 
     // Save whatever token we can right now (may be a no-op pre-login).
     await syncToken();

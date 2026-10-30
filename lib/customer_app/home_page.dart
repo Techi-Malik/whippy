@@ -1,3 +1,4 @@
+import 'package:whippy_bois/utlis/location_consent_service.dart';
 // import 'dart:async';
 // import 'package:flutter/material.dart';
 // import 'package:google_fonts/google_fonts.dart';
@@ -6771,6 +6772,15 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   Future<void> _requestLocation() async {
+    // ✅ Consent gate: location access only after user accepts the prominent
+    // disclosure. This satisfies Google Play policy for "Inadequate Prominent
+    // Disclosure - Location Data".
+    if (!LocationConsentService().isGrantEnabled) {
+      debugPrint('Location access denied by user — skipping location features');
+      if (mounted) setState(() => _isLoadingLocation = false);
+      return;
+    }
+
     bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
     if (!serviceEnabled) {
       if (mounted) setState(() => _isLoadingLocation = false);
