@@ -132,6 +132,9 @@ class LocationConsentService {
       badge: true,
       sound: true,
     );
+
+    // Give iOS a moment to finish APNs registration after Allow.
+    await Future<void>.delayed(const Duration(seconds: 1));
   }
 
   /// Show the premium-looking location permission disclosure dialog.

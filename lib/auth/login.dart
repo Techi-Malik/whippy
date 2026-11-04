@@ -179,13 +179,11 @@ class _LoginScreenState extends State<LoginScreen>
   Future<void> _showLocationConsentDialog(BuildContext context) async {
     final consentService = LocationConsentService();
     // Show the custom location consent dialog
-    final shouldProceed = await consentService.requestPermissionsWithDisclosure(
+    await consentService.requestPermissionsWithDisclosure(
       context: context,
     );
-    // After user grants location consent, request notification permission
-    if (shouldProceed) {
-      await LocationConsentService().requestNotificationPermission();
-    }
+    // Always request push permission (do not gate on location consent).
+    await LocationConsentService().requestNotificationPermission();
   }
 
   @override

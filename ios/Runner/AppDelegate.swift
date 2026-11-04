@@ -30,8 +30,31 @@ import FirebaseMessaging
     _ application: UIApplication,
     didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data
   ) {
-    // Forward APNs token to Firebase Messaging
-    Messaging.messaging().apnsToken = deviceToken
+    // CRITICAL for TestFlight/App Store:
+    // Debug builds → APNs sandbox. Release/TestFlight → APNs production.
+    // If FCM gets the wrong type, pushes work in simulator/debug but not TestFlight.
+#if DEBUG
+    Messaging.messaging().setAPNSToken(deviceToken, type: .sandbox)
+    NSLog("APNs token registered (sandbox/debug)")
+#else
+    Messaging.messaging().setAPNSToken(deviceToken, type: .prod)
+    NSLog("APNs token registered (production/TestFlight)")
+#endif
     super.application(application, didRegisterForRemoteNotificationsWithDeviceToken: deviceToken)
+  }
+
+  override func application(
+    _ application: UIApplication,
+    didFailToRegisterForRemoteNotificationsWithError error: Error
+  ) {
+    NSLog("APNs registration failed: \(error.localizedDescription)")
+    super.application(application, didFailToRegisterForRemoteNotificationsWithError: error)
+  }
+
+  // After the user taps Allow on the notification prompt, re-register so
+  // Firebase Messaging receives a fresh APNs device token.
+  override func applicationDidBecomeActive(_ application: UIApplication) {
+    application.registerForRemoteNotifications()
+    super.applicationDidBecomeActive(application)
   }
 }
