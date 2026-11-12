@@ -13,20 +13,12 @@ workflows:
         distribution_type: app_store
         bundle_identifier: com.whippybois.app
 
-
-
       flutter: stable
       xcode: latest
 
     scripts:
       - name: Get Flutter packages
         script: flutter pub get
-
-      - name: Install CocoaPods
-        script: |
-          cd ios
-          pod install
-          cd ..
 
       - name: Build iOS IPA
         script: flutter build ipa --release
