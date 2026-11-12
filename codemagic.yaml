@@ -6,7 +6,7 @@ workflows:
     instance_type: mac_mini_m2
 
     integrations:
-      app_store_connect: YOUR_APP_STORE_CONNECT_KEY_NAME
+      app_store_connect: Whippy Bois
 
     environment:
       ios_signing:
