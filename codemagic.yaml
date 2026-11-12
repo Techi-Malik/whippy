@@ -11,7 +11,9 @@ workflows:
     environment:
       ios_signing:
         distribution_type: app_store
-        bundle_identifier: YOUR_BUNDLE_IDENTIFIER
+        bundle_identifier: com.whippybois.app
+
+
 
       flutter: stable
       xcode: latest
