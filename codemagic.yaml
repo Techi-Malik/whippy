@@ -20,14 +20,14 @@ workflows:
       - name: Get Flutter packages
         script: flutter pub get
 
-      - name: Apply iOS signing profiles
-        script: xcode-project use-profiles
-
       - name: Install CocoaPods
         script: |
           cd ios
           pod install
           cd ..
+
+      - name: Apply iOS signing profiles
+        script: xcode-project use-profiles
 
       - name: Build iOS IPA
         script: flutter build ipa --release
