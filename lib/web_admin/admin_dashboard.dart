@@ -125,7 +125,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       final oneWeekAgo =
           DateTime.now().subtract(const Duration(days: 7));
       final newThisWeek = snap.docs.where((d) {
-        final data = d.data() as Map<String, dynamic>;
+        final data = d.data();
         final createdAt = data['createdAt'];
         if (createdAt is Timestamp) {
           return createdAt.toDate().isAfter(oneWeekAgo);
@@ -145,7 +145,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         final oneWeekAgo =
             DateTime.now().subtract(const Duration(days: 7));
         final newThisWeek = snap.docs.where((d) {
-          final data = d.data() as Map<String, dynamic>;
+          final data = d.data();
           final createdAt = data['createdAt'];
           if (createdAt is Timestamp) {
             return createdAt.toDate().isAfter(oneWeekAgo);
@@ -199,7 +199,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       final oneWeekAgo =
           DateTime.now().subtract(const Duration(days: 7));
       final newThisWeek = snap.docs.where((d) {
-        final data = d.data() as Map<String, dynamic>;
+        final data = d.data();
         final createdAt = data['createdAt'];
         if (createdAt is Timestamp) {
           return createdAt.toDate().isAfter(oneWeekAgo);
@@ -297,7 +297,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
       // From notifications
       for (final doc in adminDocs) {
-        final d = doc.data() as Map<String, dynamic>;
+        final d = doc.data();
         activities.add(_ActivityItem(
           title: 'Notification sent',
           subtitle: '${d['targetName'] ?? d['streetName'] ?? 'Area'} — ${d['recipientCount'] ?? 0} customers',
@@ -317,7 +317,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             .limit(2)
             .get();
         for (final doc in driverSnap.docs) {
-          final d = doc.data() as Map<String, dynamic>;
+          final d = doc.data();
           final status = d['status'] ?? 'offline';
           activities.add(_ActivityItem(
             title: status == 'on_route'
@@ -341,7 +341,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             .limit(2)
             .get();
         for (final doc in reqSnap.docs) {
-          final d = doc.data() as Map<String, dynamic>;
+          final d = doc.data();
           activities.add(_ActivityItem(
             title: 'New customer request',
             subtitle:
@@ -362,7 +362,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               .limit(2)
               .get();
           for (final doc in rrSnap.docs) {
-            final d = doc.data() as Map<String, dynamic>;
+            final d = doc.data();
             activities.add(_ActivityItem(
               title: 'Customer responded',
               subtitle:
@@ -478,9 +478,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                 decoration: BoxDecoration(
-                  color: Colors.green.withOpacity(0.1),
+                  color: Colors.green.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(30),
-                  border: Border.all(color: Colors.green.withOpacity(0.35)),
+                  border: Border.all(color: Colors.green.withValues(alpha: 0.35)),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -656,10 +656,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       decoration: BoxDecoration(
         color: AppColors.card,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: color.withOpacity(0.2)),
+        border: Border.all(color: color.withValues(alpha: 0.2)),
         boxShadow: [
           BoxShadow(
-            color: color.withOpacity(0.06),
+            color: color.withValues(alpha: 0.06),
             blurRadius: 20,
             offset: const Offset(0, 6),
           ),
@@ -673,7 +673,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               Container(
                 padding: const EdgeInsets.all(9),
                 decoration: BoxDecoration(
-                  color: color.withOpacity(0.12),
+                  color: color.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Icon(icon, color: color, size: 20),
@@ -715,7 +715,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   padding: const EdgeInsets.symmetric(
                       horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
-                    color: badgeColor.withOpacity(0.12),
+                    color: badgeColor.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
@@ -801,14 +801,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       decoration: BoxDecoration(
         color: AppColors.card,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: color.withOpacity(0.2)),
+        border: Border.all(color: color.withValues(alpha: 0.2)),
       ),
       child: Row(
         children: [
           Container(
             padding: const EdgeInsets.all(9),
             decoration: BoxDecoration(
-              color: color.withOpacity(0.12),
+              color: color.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(12),
             ),
             child: Icon(icon, color: color, size: 18),
@@ -881,7 +881,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(
-                color: AppColors.accent.withOpacity(0.12),
+                color: AppColors.accent.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Row(
@@ -1021,16 +1021,16 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             width: double.infinity,
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: Colors.orange.withOpacity(0.07),
+              color: Colors.orange.withValues(alpha: 0.07),
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: Colors.orange.withOpacity(0.3)),
+              border: Border.all(color: Colors.orange.withValues(alpha: 0.3)),
             ),
             child: Row(
               children: [
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: Colors.orange.withOpacity(0.2),
+                    color: Colors.orange.withValues(alpha: 0.2),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: const Icon(Icons.warning_amber_rounded,
@@ -1094,7 +1094,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         Container(
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            color: activity.color.withOpacity(0.1),
+            color: activity.color.withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(12),
           ),
           child: Icon(activity.icon, color: activity.color, size: 18),
@@ -1129,7 +1129,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           padding:
               const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
           decoration: BoxDecoration(
-            color: Colors.black.withOpacity(0.2),
+            color: Colors.black.withValues(alpha: 0.2),
             borderRadius: BorderRadius.circular(10),
             border: Border.all(color: AppColors.border),
           ),
@@ -1148,9 +1148,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     return Container(
       height: 46,
       decoration: BoxDecoration(
-        color: color.withOpacity(0.08),
+        color: color.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withOpacity(0.25)),
+        border: Border.all(color: color.withValues(alpha: 0.25)),
       ),
       child: Material(
         color: Colors.transparent,
@@ -1174,7 +1174,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   ),
                 ),
                 Icon(Icons.arrow_forward_ios_rounded,
-                    color: color.withOpacity(0.5), size: 12),
+                    color: color.withValues(alpha: 0.5), size: 12),
               ],
             ),
           ),
@@ -1190,7 +1190,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       width: width,
       height: height,
       decoration: BoxDecoration(
-        color: AppColors.border.withOpacity(0.5),
+        color: AppColors.border.withValues(alpha: 0.5),
         borderRadius: BorderRadius.circular(8),
       ),
     );
@@ -1203,7 +1203,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           width: 40,
           height: 40,
           decoration: BoxDecoration(
-            color: AppColors.border.withOpacity(0.4),
+            color: AppColors.border.withValues(alpha: 0.4),
             borderRadius: BorderRadius.circular(12),
           ),
         ),

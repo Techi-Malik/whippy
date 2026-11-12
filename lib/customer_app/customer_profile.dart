@@ -535,13 +535,13 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
             _buildBackgroundGlow(
               top: -120,
               left: -120,
-              color: AppColors.accent.withOpacity(0.12),
+              color: AppColors.accent.withValues(alpha: 0.12),
               size: 350,
             ),
             _buildBackgroundGlow(
               bottom: -100,
               right: -100,
-              color: AppColors.blue.withOpacity(0.08),
+              color: AppColors.blue.withValues(alpha: 0.08),
               size: 300,
             ),
 
@@ -603,8 +603,8 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
                                       'Version 1.0.0',
                                       style: GoogleFonts.poppins(
                                         fontSize: 12,
-                                        color: AppColors.textMuted.withOpacity(
-                                          0.5,
+                                        color: AppColors.textMuted.withValues(
+                                          alpha: 0.5,
                                         ),
                                       ),
                                     ),
@@ -733,7 +733,7 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
                 shape: BoxShape.circle,
                 boxShadow: [
                   BoxShadow(
-                    color: AppColors.accent.withOpacity(0.3),
+                    color: AppColors.accent.withValues(alpha: 0.3),
                     blurRadius: 20,
                     offset: const Offset(0, 10),
                   ),
@@ -881,7 +881,7 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: color.withOpacity(0.1),
+              color: color.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(12),
             ),
             child: Icon(icon, color: color, size: 20),
@@ -929,7 +929,7 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: AppColors.accent.withOpacity(0.1),
+                  color: AppColors.accent.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: const Icon(
@@ -1051,13 +1051,13 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
         Container(
           decoration: BoxDecoration(
             color: enabled
-                ? Colors.black.withOpacity(0.2)
-                : Colors.black.withOpacity(0.1),
+                ? Colors.black.withValues(alpha: 0.2)
+                : Colors.black.withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
               color: enabled
                   ? AppColors.border
-                  : AppColors.border.withOpacity(0.5),
+                  : AppColors.border.withValues(alpha: 0.5),
             ),
           ),
           child: TextFormField(
@@ -1102,7 +1102,7 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: AppColors.blue.withOpacity(0.1),
+                  color: AppColors.blue.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: const Icon(
@@ -1183,7 +1183,7 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
           leading: Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: Colors.black.withOpacity(0.3),
+              color: Colors.black.withValues(alpha: 0.3),
               borderRadius: BorderRadius.circular(10),
             ),
             child: Icon(icon, color: AppColors.accent, size: 20),
@@ -1262,7 +1262,7 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.red.withOpacity(0.3),
+            color: Colors.red.withValues(alpha: 0.3),
             blurRadius: 20,
             offset: const Offset(0, 8),
           ),

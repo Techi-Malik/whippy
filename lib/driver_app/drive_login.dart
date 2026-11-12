@@ -785,13 +785,13 @@ class _DriverLoginScreenState extends State<DriverLoginScreen>
             _buildBackgroundGlow(
               top: -120,
               left: -120,
-              color: AppColors.accent.withOpacity(0.12),
+              color: AppColors.accent.withValues(alpha: 0.12),
               size: 350,
             ),
             _buildBackgroundGlow(
               bottom: -100,
               right: -100,
-              color: AppColors.blue.withOpacity(0.08),
+              color: AppColors.blue.withValues(alpha: 0.08),
               size: 300,
             ),
             
@@ -879,7 +879,7 @@ class _DriverLoginScreenState extends State<DriverLoginScreen>
         border: Border.all(color: AppColors.border),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.4),
+            color: Colors.black.withValues(alpha: 0.4),
             blurRadius: 40,
             offset: const Offset(0, 20),
           ),
@@ -914,8 +914,9 @@ class _DriverLoginScreenState extends State<DriverLoginScreen>
             controller: _emailController,
             keyboardType: TextInputType.emailAddress,
             validator: (val) {
-              if (val == null || val.isEmpty)
+              if (val == null || val.isEmpty) {
                 return 'Please enter email';
+              }
               if (!val.contains('@')) return 'Invalid email';
               return null;
             },
@@ -931,8 +932,9 @@ class _DriverLoginScreenState extends State<DriverLoginScreen>
             controller: _passwordController,
             validator: (val) {
               if (val == null || val.isEmpty) return 'Please enter password';
-              if (val.length < 6)
+              if (val.length < 6) {
                 return 'Password must be at least 6 characters';
+              }
               return null;
             },
           ),
@@ -997,9 +999,9 @@ class _DriverLoginScreenState extends State<DriverLoginScreen>
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: Colors.blue.withOpacity(0.1),
+              color: Colors.blue.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.blue.withOpacity(0.2)),
+              border: Border.all(color: Colors.blue.withValues(alpha: 0.2)),
             ),
             child: Row(
               children: [
@@ -1088,7 +1090,7 @@ class DriverTextField extends StatelessWidget {
         const SizedBox(height: 6),
         Container(
           decoration: BoxDecoration(
-            color: Colors.black.withOpacity(0.2),
+            color: Colors.black.withValues(alpha: 0.2),
             borderRadius: BorderRadius.circular(14),
             border: Border.all(color: AppColors.border),
           ),

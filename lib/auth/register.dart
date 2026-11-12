@@ -797,8 +797,8 @@ class _RegisterScreenState extends State<RegisterScreen>
         ),
         child: Stack(
           children: [
-            _buildBgGlow(top: -100, right: -100, color: AppColors.blue.withOpacity(0.08)),
-            _buildBgGlow(bottom: -100, left: -80, color: AppColors.accent.withOpacity(0.08)),
+            _buildBgGlow(top: -100, right: -100, color: AppColors.blue.withValues(alpha: 0.08)),
+            _buildBgGlow(bottom: -100, left: -80, color: AppColors.accent.withValues(alpha: 0.08)),
             SafeArea(
               child: FadeTransition(
                 opacity: _fadeAnim,
@@ -907,7 +907,7 @@ class _RegisterScreenState extends State<RegisterScreen>
         border: Border.all(color: AppColors.border),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.35),
+            color: Colors.black.withValues(alpha: 0.35),
             blurRadius: 40,
             offset: const Offset(0, 20),
           ),

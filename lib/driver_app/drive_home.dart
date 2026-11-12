@@ -1140,7 +1140,7 @@ class DashboardService {
   ) async {
     const title = '🚨 Driver is right outside!';
     final body =
-        '$driverName is within 100 meters of ${c.streetName}. Come outside now!';
+        '$driverName is within 100 Meters of ${c.streetName}. Come outside now!';
     final data = <String, String>{
       'type': 'proximity_notification',
       'streetId': c.streetId,
@@ -1397,7 +1397,7 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen>
     } catch (_) {}
 
     // Firestore save sirf 1 min me ek baar
-    DateTime? _lastSave;
+    DateTime? lastSave;
 
     _locationSub =
         Geolocator.getPositionStream(
@@ -1409,9 +1409,9 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen>
           if (!mounted) return;
           setState(() => _myPos = pos);
           final now = DateTime.now();
-          if (_lastSave == null ||
-              now.difference(_lastSave!) > const Duration(minutes: 1)) {
-            _lastSave = now;
+          if (lastSave == null ||
+              now.difference(lastSave!) > const Duration(minutes: 1)) {
+            lastSave = now;
             await DashboardService.updateLocation(pos.latitude, pos.longitude);
           }
           _checkProximity(pos);
@@ -1525,13 +1525,13 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen>
             _glow(
               top: -100,
               left: -100,
-              color: AppColors.accent.withOpacity(0.10),
+              color: AppColors.accent.withValues(alpha: 0.10),
               size: 300,
             ),
             _glow(
               bottom: -80,
               right: -80,
-              color: AppColors.blue.withOpacity(0.08),
+              color: AppColors.blue.withValues(alpha: 0.08),
               size: 260,
             ),
             SafeArea(
@@ -1651,11 +1651,11 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen>
           duration: const Duration(milliseconds: 300),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
           decoration: BoxDecoration(
-            color: _isOnline ? Colors.green.withOpacity(0.08) : AppColors.card,
+            color: _isOnline ? Colors.green.withValues(alpha: 0.08) : AppColors.card,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
               color: _isOnline
-                  ? Colors.green.withOpacity(0.4)
+                  ? Colors.green.withValues(alpha: 0.4)
                   : AppColors.border,
             ),
           ),
@@ -1671,7 +1671,7 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen>
                   boxShadow: _isOnline
                       ? [
                           BoxShadow(
-                            color: Colors.green.withOpacity(0.5),
+                            color: Colors.green.withValues(alpha: 0.5),
                             blurRadius: 6,
                             spreadRadius: 2,
                           ),
@@ -1749,12 +1749,12 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen>
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: [
-            Colors.green.withOpacity(0.15),
-            Colors.teal.withOpacity(0.08),
+            Colors.green.withValues(alpha: 0.15),
+            Colors.teal.withValues(alpha: 0.08),
           ],
         ),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.green.withOpacity(0.35)),
+        border: Border.all(color: Colors.green.withValues(alpha: 0.35)),
       ),
       child: Column(
         children: [
@@ -1787,7 +1787,7 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen>
               Container(
                 height: 5,
                 decoration: BoxDecoration(
-                  color: Colors.green.withOpacity(0.15),
+                  color: Colors.green.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(4),
                 ),
               ),
@@ -1861,7 +1861,7 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen>
       decoration: BoxDecoration(
         color: AppColors.card,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: color.withOpacity(0.25)),
+        border: Border.all(color: color.withValues(alpha: 0.25)),
       ),
       child: Column(
         children: [
@@ -1903,7 +1903,7 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen>
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: AppColors.blue.withOpacity(0.12),
+                  color: AppColors.blue.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: const Icon(
@@ -1928,7 +1928,7 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen>
                   vertical: 4,
                 ),
                 decoration: BoxDecoration(
-                  color: AppColors.blue.withOpacity(0.12),
+                  color: AppColors.blue.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
@@ -1965,13 +1965,13 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen>
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
         color: street.isDone
-            ? Colors.grey.withOpacity(0.05)
-            : AppColors.accent.withOpacity(0.07),
+            ? Colors.grey.withValues(alpha: 0.05)
+            : AppColors.accent.withValues(alpha: 0.07),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color: street.isDone
-              ? Colors.grey.withOpacity(0.2)
-              : AppColors.accent.withOpacity(0.25),
+              ? Colors.grey.withValues(alpha: 0.2)
+              : AppColors.accent.withValues(alpha: 0.25),
         ),
       ),
       child: Row(
@@ -1981,8 +1981,8 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen>
             height: 34,
             decoration: BoxDecoration(
               color: street.isDone
-                  ? Colors.grey.withOpacity(0.10)
-                  : AppColors.accent.withOpacity(0.15),
+                  ? Colors.grey.withValues(alpha: 0.10)
+                  : AppColors.accent.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(10),
             ),
             child: Icon(
@@ -2010,7 +2010,7 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen>
               margin: const EdgeInsets.only(right: 6),
               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
               decoration: BoxDecoration(
-                color: Colors.orange.withOpacity(0.15),
+                color: Colors.orange.withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Text(
@@ -2026,8 +2026,8 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen>
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
             decoration: BoxDecoration(
               color: street.isDone
-                  ? Colors.grey.withOpacity(0.10)
-                  : Colors.green.withOpacity(0.12),
+                  ? Colors.grey.withValues(alpha: 0.10)
+                  : Colors.green.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(8),
             ),
             child: Text(
@@ -2060,7 +2060,7 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen>
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: Colors.green.withOpacity(0.12),
+                  color: Colors.green.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: const Icon(
@@ -2142,19 +2142,19 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen>
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   color: c.served
-                      ? Colors.grey.withOpacity(0.05)
+                      ? Colors.grey.withValues(alpha: 0.05)
                       : isNear
-                      ? Colors.green.withOpacity(0.07)
-                      : Colors.black.withOpacity(0.15),
+                      ? Colors.green.withValues(alpha: 0.07)
+                      : Colors.black.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
                     color: c.served
                         ? AppColors.border
                         : isNear
-                        ? Colors.green.withOpacity(0.35)
+                        ? Colors.green.withValues(alpha: 0.35)
                         : isConf
-                        ? Colors.green.withOpacity(0.2)
-                        : Colors.orange.withOpacity(0.15),
+                        ? Colors.green.withValues(alpha: 0.2)
+                        : Colors.orange.withValues(alpha: 0.15),
                   ),
                 ),
                 child: Row(
@@ -2218,7 +2218,7 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen>
                               c.streetName,
                               style: GoogleFonts.poppins(
                                 fontSize: 10,
-                                color: AppColors.textMuted.withOpacity(0.6),
+                                color: AppColors.textMuted.withValues(alpha: 0.6),
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -2227,7 +2227,7 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen>
                             DateFormat('hh:mm a').format(c.respondedAt),
                             style: GoogleFonts.poppins(
                               fontSize: 10,
-                              color: AppColors.textMuted.withOpacity(0.5),
+                              color: AppColors.textMuted.withValues(alpha: 0.5),
                             ),
                           ),
                         ],
@@ -2264,10 +2264,10 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen>
                                 vertical: 5,
                               ),
                               decoration: BoxDecoration(
-                                color: AppColors.accent.withOpacity(0.12),
+                                color: AppColors.accent.withValues(alpha: 0.12),
                                 borderRadius: BorderRadius.circular(8),
                                 border: Border.all(
-                                  color: AppColors.accent.withOpacity(0.3),
+                                  color: AppColors.accent.withValues(alpha: 0.3),
                                 ),
                               ),
                               child: Text(
@@ -2298,9 +2298,9 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen>
         width: double.infinity,
         height: 54,
         decoration: BoxDecoration(
-          color: Colors.green.withOpacity(0.10),
+          color: Colors.green.withValues(alpha: 0.10),
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: Colors.green.withOpacity(0.35)),
+          border: Border.all(color: Colors.green.withValues(alpha: 0.35)),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -2357,9 +2357,9 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen>
   Widget _badge(String text, Color color) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
     decoration: BoxDecoration(
-      color: color.withOpacity(0.15),
+      color: color.withValues(alpha: 0.15),
       borderRadius: BorderRadius.circular(10),
-      border: Border.all(color: color.withOpacity(0.3)),
+      border: Border.all(color: color.withValues(alpha: 0.3)),
     ),
     child: Text(
       text,
@@ -2376,7 +2376,7 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen>
       padding: const EdgeInsets.symmetric(vertical: 14),
       child: Column(
         children: [
-          Icon(icon, color: AppColors.textMuted.withOpacity(0.35), size: 36),
+          Icon(icon, color: AppColors.textMuted.withValues(alpha: 0.35), size: 36),
           const SizedBox(height: 8),
           Text(
             text,

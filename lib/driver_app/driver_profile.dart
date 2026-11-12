@@ -264,13 +264,13 @@ class _DriverProfileScreenState extends State<DriverProfileScreen>
             _buildBackgroundGlow(
               top: -120,
               left: -120,
-              color: AppColors.accent.withOpacity(0.12),
+              color: AppColors.accent.withValues(alpha: 0.12),
               size: 350,
             ),
             _buildBackgroundGlow(
               bottom: -100,
               right: -100,
-              color: AppColors.blue.withOpacity(0.08),
+              color: AppColors.blue.withValues(alpha: 0.08),
               size: 300,
             ),
             SafeArea(
@@ -307,8 +307,8 @@ class _DriverProfileScreenState extends State<DriverProfileScreen>
                                       'Driver App v1.0.0',
                                       style: GoogleFonts.poppins(
                                         fontSize: 12,
-                                        color: AppColors.textMuted.withOpacity(
-                                          0.5,
+                                        color: AppColors.textMuted.withValues(
+                                          alpha: 0.5,
                                         ),
                                       ),
                                     ),
@@ -437,7 +437,7 @@ class _DriverProfileScreenState extends State<DriverProfileScreen>
                 shape: BoxShape.circle,
                 boxShadow: [
                   BoxShadow(
-                    color: AppColors.accent.withOpacity(0.3),
+                    color: AppColors.accent.withValues(alpha: 0.3),
                     blurRadius: 20,
                     offset: const Offset(0, 10),
                   ),
@@ -497,7 +497,7 @@ class _DriverProfileScreenState extends State<DriverProfileScreen>
                     ),
                     decoration: BoxDecoration(
                       color: (_isOnline ? Colors.green : Colors.grey)
-                          .withOpacity(0.2),
+                          .withValues(alpha: 0.2),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Row(
@@ -574,7 +574,7 @@ class _DriverProfileScreenState extends State<DriverProfileScreen>
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: AppColors.accent.withOpacity(0.1),
+                  color: AppColors.accent.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: const Icon(
@@ -639,7 +639,7 @@ class _DriverProfileScreenState extends State<DriverProfileScreen>
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: AppColors.blue.withOpacity(0.1),
+                  color: AppColors.blue.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: const Icon(
@@ -708,13 +708,13 @@ class _DriverProfileScreenState extends State<DriverProfileScreen>
         Container(
           decoration: BoxDecoration(
             color: enabled
-                ? Colors.black.withOpacity(0.2)
-                : Colors.black.withOpacity(0.1),
+                ? Colors.black.withValues(alpha: 0.2)
+                : Colors.black.withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
               color: enabled
                   ? AppColors.border
-                  : AppColors.border.withOpacity(0.5),
+                  : AppColors.border.withValues(alpha: 0.5),
             ),
           ),
           child: TextFormField(
@@ -733,7 +733,7 @@ class _DriverProfileScreenState extends State<DriverProfileScreen>
               ),
               hintText: hint,
               hintStyle: GoogleFonts.poppins(
-                color: AppColors.textMuted.withOpacity(0.5),
+                color: AppColors.textMuted.withValues(alpha: 0.5),
                 fontSize: 12,
               ),
               border: InputBorder.none,
@@ -769,12 +769,12 @@ class _DriverProfileScreenState extends State<DriverProfileScreen>
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: [
-            AppColors.accent.withOpacity(0.1),
-            AppColors.blue.withOpacity(0.1),
+            AppColors.accent.withValues(alpha: 0.1),
+            AppColors.blue.withValues(alpha: 0.1),
           ],
         ),
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: AppColors.accent.withOpacity(0.2)),
+        border: Border.all(color: AppColors.accent.withValues(alpha: 0.2)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -837,7 +837,7 @@ class _DriverProfileScreenState extends State<DriverProfileScreen>
         Container(
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
-            color: color.withOpacity(0.1),
+            color: color.withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(12),
           ),
           child: Icon(icon, color: color, size: 20),
@@ -873,7 +873,7 @@ class _DriverProfileScreenState extends State<DriverProfileScreen>
                   loginRole: LoginRole.driver,
                 ),
         style: OutlinedButton.styleFrom(
-          side: BorderSide(color: Colors.red.withOpacity(0.6)),
+          side: BorderSide(color: Colors.red.withValues(alpha: 0.6)),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
           ),
@@ -901,7 +901,7 @@ class _DriverProfileScreenState extends State<DriverProfileScreen>
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.red.withOpacity(0.3),
+            color: Colors.red.withValues(alpha: 0.3),
             blurRadius: 20,
             offset: const Offset(0, 8),
           ),

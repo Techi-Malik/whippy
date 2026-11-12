@@ -322,7 +322,7 @@ class AccountDeletionService {
                 hintText: 'Password',
                 hintStyle: GoogleFonts.poppins(color: AppColors.textMuted),
                 filled: true,
-                fillColor: Colors.black.withOpacity(0.25),
+                fillColor: Colors.black.withValues(alpha: 0.25),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                   borderSide: const BorderSide(color: AppColors.border),

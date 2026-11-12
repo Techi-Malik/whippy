@@ -179,7 +179,7 @@ class _AdminNotificationControlScreenState
       final streetList = <Map<String, dynamic>>[];
 
       for (final doc in streetsSnap.docs) {
-        final d = doc.data() as Map<String, dynamic>;
+        final d = doc.data();
         final area = d['area'] as String? ?? 'Unknown';
         final city = d['city'] as String? ?? '';
         final customers = d['customers'] as int? ??
@@ -235,7 +235,7 @@ class _AdminNotificationControlScreenState
         // - Meant for admin (forAdmin flag / new_booking)
         // NOT customer-specific alerts (booking updates, proximity, etc.)
         _notifHistory = snap.docs.where((doc) {
-          final d = doc.data() as Map<String, dynamic>;
+          final d = doc.data();
           final isSentByAdmin =
               d['source'] == 'admin_notification_control';
           final isForAdmin = d['forAdmin'] == true ||
@@ -626,7 +626,7 @@ class _AdminNotificationControlScreenState
               ? const LinearGradient(
                   colors: [AppColors.accent, AppColors.blue])
               : null,
-          color: selected ? null : Colors.black.withOpacity(0.2),
+          color: selected ? null : Colors.black.withValues(alpha: 0.2),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: selected ? Colors.transparent : AppColors.border,
@@ -654,7 +654,7 @@ class _AdminNotificationControlScreenState
                     const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                 decoration: BoxDecoration(
                   color: selected
-                      ? Colors.white.withOpacity(0.25)
+                      ? Colors.white.withValues(alpha: 0.25)
                       : AppColors.accent,
                   borderRadius: BorderRadius.circular(20),
                 ),
@@ -830,7 +830,7 @@ class _AdminNotificationControlScreenState
               ? const LinearGradient(
                   colors: [AppColors.accent, AppColors.blue])
               : null,
-          color: selected ? null : Colors.black.withOpacity(0.2),
+          color: selected ? null : Colors.black.withValues(alpha: 0.2),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: selected ? Colors.transparent : AppColors.border,
@@ -911,9 +911,9 @@ class _AdminNotificationControlScreenState
       padding:
           const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
+        color: color.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withOpacity(0.25)),
+        border: Border.all(color: color.withValues(alpha: 0.25)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -1067,7 +1067,7 @@ class _AdminNotificationControlScreenState
           const SizedBox(height: 6),
           Container(
             decoration: BoxDecoration(
-              color: Colors.black.withOpacity(0.2),
+              color: Colors.black.withValues(alpha: 0.2),
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: AppColors.border),
             ),
@@ -1139,12 +1139,12 @@ class _AdminNotificationControlScreenState
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
                 color: _sendToAll
-                    ? AppColors.accent.withOpacity(0.1)
+                    ? AppColors.accent.withValues(alpha: 0.1)
                     : Colors.transparent,
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(
                   color: _sendToAll
-                      ? AppColors.accent.withOpacity(0.5)
+                      ? AppColors.accent.withValues(alpha: 0.5)
                       : AppColors.border,
                 ),
               ),
@@ -1196,7 +1196,7 @@ class _AdminNotificationControlScreenState
                       padding: const EdgeInsets.symmetric(
                           horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
-                        color: AppColors.accent.withOpacity(0.15),
+                        color: AppColors.accent.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text('$_totalAreaCustomers people',
@@ -1252,7 +1252,7 @@ class _AdminNotificationControlScreenState
                 ? const LinearGradient(
                     colors: [AppColors.accent, AppColors.blue])
                 : null,
-            color: isSelected ? null : Colors.black.withOpacity(0.2),
+            color: isSelected ? null : Colors.black.withValues(alpha: 0.2),
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
               color: isSelected
@@ -1329,12 +1329,12 @@ class _AdminNotificationControlScreenState
                     horizontal: 12, vertical: 8),
                 decoration: BoxDecoration(
                   color: isSelected
-                      ? AppColors.accent.withOpacity(0.15)
-                      : Colors.black.withOpacity(0.15),
+                      ? AppColors.accent.withValues(alpha: 0.15)
+                      : Colors.black.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
                     color: isSelected
-                        ? AppColors.accent.withOpacity(0.5)
+                        ? AppColors.accent.withValues(alpha: 0.5)
                         : AppColors.border,
                   ),
                 ),
@@ -1364,7 +1364,7 @@ class _AdminNotificationControlScreenState
                                 color: isSelected
                                     ? AppColors.accent
                                     : AppColors.textMuted
-                                        .withOpacity(0.6))),
+                                        .withValues(alpha: 0.6))),
                       ],
                     ),
                   ],
@@ -1379,7 +1379,7 @@ class _AdminNotificationControlScreenState
             padding: const EdgeInsets.symmetric(
                 horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
-              color: AppColors.accent.withOpacity(0.08),
+              color: AppColors.accent.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(8),
             ),
             child: Text(
@@ -1409,7 +1409,7 @@ class _AdminNotificationControlScreenState
         const SizedBox(height: 8),
         Container(
           decoration: BoxDecoration(
-            color: Colors.black.withOpacity(0.2),
+            color: Colors.black.withValues(alpha: 0.2),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(color: AppColors.border),
           ),
@@ -1512,7 +1512,7 @@ class _AdminNotificationControlScreenState
         boxShadow: canSend
             ? [
                 BoxShadow(
-                  color: AppColors.accent.withOpacity(0.3),
+                  color: AppColors.accent.withValues(alpha: 0.3),
                   blurRadius: 20,
                   offset: const Offset(0, 8),
                 ),
@@ -1602,10 +1602,10 @@ class _AdminNotificationControlScreenState
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: Colors.black.withOpacity(0.3),
+              color: Colors.black.withValues(alpha: 0.3),
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
-                  color: AppColors.border.withOpacity(0.5)),
+                  color: AppColors.border.withValues(alpha: 0.5)),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1653,7 +1653,7 @@ class _AdminNotificationControlScreenState
                           style: GoogleFonts.poppins(
                               fontSize: 9,
                               color: AppColors.textMuted
-                                  .withOpacity(0.6))),
+                                  .withValues(alpha: 0.6))),
                     ],
                   ),
                 ),
@@ -1665,7 +1665,7 @@ class _AdminNotificationControlScreenState
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: Colors.black.withOpacity(0.2),
+              color: Colors.black.withValues(alpha: 0.2),
               borderRadius: BorderRadius.circular(10),
             ),
             child: Column(
@@ -1829,7 +1829,7 @@ class _AdminNotificationControlScreenState
           children: [
             Icon(Icons.history_rounded,
                 size: 64,
-                color: AppColors.textMuted.withOpacity(0.25)),
+                color: AppColors.textMuted.withValues(alpha: 0.25)),
             const SizedBox(height: 16),
             Text('No notifications sent yet',
                 style: GoogleFonts.poppins(
@@ -1839,7 +1839,7 @@ class _AdminNotificationControlScreenState
                 style: GoogleFonts.poppins(
                     fontSize: 12,
                     color:
-                        AppColors.textMuted.withOpacity(0.6))),
+                        AppColors.textMuted.withValues(alpha: 0.6))),
           ],
         ),
       );
@@ -1868,7 +1868,7 @@ class _AdminNotificationControlScreenState
                     padding: const EdgeInsets.symmetric(
                         horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
-                      color: AppColors.accent.withOpacity(0.15),
+                      color: AppColors.accent.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text('${_notifHistory.length} records',
@@ -1940,7 +1940,7 @@ class _AdminNotificationControlScreenState
                 padding: const EdgeInsets.symmetric(
                     horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: statusColor.withOpacity(0.12),
+                  color: statusColor.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Row(
@@ -2002,7 +2002,7 @@ class _AdminNotificationControlScreenState
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: Colors.black.withOpacity(0.2),
+        color: Colors.black.withValues(alpha: 0.2),
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: AppColors.border),
       ),
@@ -2070,7 +2070,7 @@ class _AdminNotificationControlScreenState
                     decoration: BoxDecoration(
                       color: i % 2 == 0
                           ? AppColors.card
-                          : AppColors.card.withOpacity(0.5),
+                          : AppColors.card.withValues(alpha: 0.5),
                       border: Border(
                         top: BorderSide(color: AppColors.border),
                       ),
@@ -2144,8 +2144,8 @@ class _AdminNotificationControlScreenState
                                   horizontal: 7, vertical: 3),
                               decoration: BoxDecoration(
                                 color: n.status == 'sent'
-                                    ? Colors.green.withOpacity(0.12)
-                                    : Colors.red.withOpacity(0.12),
+                                    ? Colors.green.withValues(alpha: 0.12)
+                                    : Colors.red.withValues(alpha: 0.12),
                                 borderRadius:
                                     BorderRadius.circular(8),
                               ),
@@ -2228,7 +2228,7 @@ class _AdminNotificationControlScreenState
   }) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.black.withOpacity(0.2),
+        color: Colors.black.withValues(alpha: 0.2),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: AppColors.border),
       ),

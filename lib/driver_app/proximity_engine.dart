@@ -108,7 +108,7 @@ class DriverProximityEngine {
           fcmToken: d['fcmToken']?.toString() ?? '',
           streetName: (d['street'] ?? d['area'] ?? '').toString(),
           driverName: driverName,
-          distanceMeters: dist.round(),
+          distanceMeters: dist,
         );
       }
     } catch (e) {
@@ -116,23 +116,37 @@ class DriverProximityEngine {
     }
   }
 
+  static String formatDistance(double meters) {
+    if (meters < 10) return '${meters.toStringAsFixed(1)} Meters away';
+    if (meters < 1000) return '${meters.round()} Meters away';
+    return '${(meters / 1000).toStringAsFixed(1)} km away';
+  }
+
+  static String formatDistanceShort(double meters) {
+    if (meters <= 0) return '0 m';
+    if (meters < 1) return '${(meters * 100).round()} cm';
+    if (meters < 100) return '${meters.round()} m';
+    return '${meters.round()} m';
+  }
+
   static Future<void> _notify({
     required String customerId,
     required String fcmToken,
     required String streetName,
     required String driverName,
-    required int distanceMeters,
+    required double distanceMeters,
   }) async {
     final place = streetName.isNotEmpty ? streetName : 'your area';
     const title = '🚨 Driver is right outside!';
+    final distanceStr = formatDistance(distanceMeters);
     final body =
-        '$driverName is ${distanceMeters}m away from $place. Come outside now!';
+        '$driverName is $distanceStr from $place. Come outside now!';
     final data = <String, String>{
       'type': 'proximity_notification',
       'streetName': streetName,
       'driverName': driverName,
       'customerId': customerId,
-      'distanceMeters': '$distanceMeters',
+      'distanceMeters': '${distanceMeters.round()}',
     };
 
     // FCM push — customer ki app band ho ya khuli, dono me aati hai
@@ -165,7 +179,7 @@ class DriverProximityEngine {
       'audience': 'customer',
       'streetName': streetName,
       'driverName': driverName,
-      'distanceMeters': distanceMeters,
+      'distanceMeters': distanceMeters.round(),
       'createdAt': FieldValue.serverTimestamp(),
       'sentAt': FieldValue.serverTimestamp(),
     });

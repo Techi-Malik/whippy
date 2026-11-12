@@ -345,8 +345,8 @@ class _AdminCustomersScreenState extends State<AdminCustomersScreen> {
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     colors: [
-                      AppColors.accent.withOpacity(0.2),
-                      AppColors.blue.withOpacity(0.1)
+                      AppColors.accent.withValues(alpha: 0.2),
+                      AppColors.blue.withValues(alpha: 0.1)
                     ],
                   ),
                   borderRadius: BorderRadius.circular(12),
@@ -491,7 +491,7 @@ class _AdminCustomersScreenState extends State<AdminCustomersScreen> {
                                       Icon(
                                         Icons.people_outline_rounded,
                                         size: 80,
-                                        color: AppColors.textMuted.withOpacity(0.3),
+                                        color: AppColors.textMuted.withValues(alpha: 0.3),
                                       ),
                                       const SizedBox(height: 16),
                                       Text(
@@ -536,7 +536,7 @@ class _AdminCustomersScreenState extends State<AdminCustomersScreen> {
         color: AppColors.card,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: isActive ? Colors.green.withOpacity(0.3) : AppColors.border,
+          color: isActive ? Colors.green.withValues(alpha: 0.3) : AppColors.border,
         ),
       ),
       child: Column(
@@ -599,8 +599,8 @@ class _AdminCustomersScreenState extends State<AdminCustomersScreen> {
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                           decoration: BoxDecoration(
                             color: isActive 
-                                ? Colors.green.withOpacity(0.2)
-                                : Colors.grey.withOpacity(0.2),
+                                ? Colors.green.withValues(alpha: 0.2)
+                                : Colors.grey.withValues(alpha: 0.2),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Text(
@@ -666,7 +666,7 @@ class _AdminCustomersScreenState extends State<AdminCustomersScreen> {
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: Colors.black.withOpacity(0.2),
+              color: Colors.black.withValues(alpha: 0.2),
               borderRadius: BorderRadius.circular(16),
               border: Border.all(color: AppColors.border),
             ),
@@ -718,7 +718,7 @@ class _AdminCustomersScreenState extends State<AdminCustomersScreen> {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 8, vertical: 2),
                       decoration: BoxDecoration(
-                        color: AppColors.accent.withOpacity(0.2),
+                        color: AppColors.accent.withValues(alpha: 0.2),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Text(
@@ -776,9 +776,9 @@ class _AdminCustomersScreenState extends State<AdminCustomersScreen> {
               width: double.infinity,
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: Colors.blue.withOpacity(0.1),
+                color: Colors.blue.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.blue.withOpacity(0.3)),
+                border: Border.all(color: Colors.blue.withValues(alpha: 0.3)),
               ),
               child: Row(
                 children: [
@@ -967,8 +967,8 @@ class _AdminCustomersScreenState extends State<AdminCustomersScreen> {
                                   horizontal: 10, vertical: 4),
                           decoration: BoxDecoration(
                                 color: isActive
-                                ? Colors.green.withOpacity(0.2)
-                                : Colors.grey.withOpacity(0.2),
+                                ? Colors.green.withValues(alpha: 0.2)
+                                : Colors.grey.withValues(alpha: 0.2),
                                 borderRadius:
                                     BorderRadius.circular(20),
                               ),
@@ -1075,7 +1075,7 @@ class _AdminCustomersScreenState extends State<AdminCustomersScreen> {
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: Colors.black.withOpacity(0.2),
+                          color: Colors.black.withValues(alpha: 0.2),
                                 borderRadius:
                                     BorderRadius.circular(12),
                                 border: Border.all(

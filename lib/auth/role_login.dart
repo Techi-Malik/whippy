@@ -417,13 +417,13 @@ class _RoleLoginScreenState extends State<RoleLoginScreen>
             _buildGlow(
               top: -120,
               left: -120,
-              color: AppColors.accent.withOpacity(0.12),
+              color: AppColors.accent.withValues(alpha: 0.12),
               size: size.width * 0.85,
             ),
             _buildGlow(
               bottom: -100,
               right: -100,
-              color: AppColors.blue.withOpacity(0.08),
+              color: AppColors.blue.withValues(alpha: 0.08),
               size: size.width * 0.75,
             ),
             SafeArea(
@@ -514,7 +514,7 @@ class _RoleLoginScreenState extends State<RoleLoginScreen>
         border: Border.all(color: AppColors.border),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.4),
+            color: Colors.black.withValues(alpha: 0.4),
             blurRadius: 40,
             offset: const Offset(0, 20),
           ),
@@ -629,9 +629,9 @@ class _RoleLoginScreenState extends State<RoleLoginScreen>
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: Colors.blue.withOpacity(0.1),
+                color: Colors.blue.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.blue.withOpacity(0.2)),
+                border: Border.all(color: Colors.blue.withValues(alpha: 0.2)),
               ),
               child: Row(
                 children: [
@@ -663,7 +663,7 @@ class _RoleLoginScreenState extends State<RoleLoginScreen>
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: Colors.black.withOpacity(0.25),
+        color: Colors.black.withValues(alpha: 0.25),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: AppColors.border),
       ),

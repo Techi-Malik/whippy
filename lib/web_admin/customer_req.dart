@@ -246,7 +246,7 @@ class _AdminCustomerRequestsScreenState
         setState(() {
           _allRequests = snap.docs
               .map((doc) {
-                final d = doc.data() as Map<String, dynamic>;
+                final d = doc.data();
                 // Map route_responses fields to CustomerRequest
                 LatLng? loc;
                 if (d['location'] is GeoPoint) {
@@ -288,7 +288,7 @@ class _AdminCustomerRequestsScreenState
       if (!mounted) return;
       setState(() {
         _availableDrivers = snap.docs.map((doc) {
-          final d = doc.data() as Map<String, dynamic>;
+          final d = doc.data();
           return DriverOption(
             id: doc.id,
             name: d['name'] ?? d['displayName'] ?? 'Driver',
@@ -502,10 +502,10 @@ class _AdminCustomerRequestsScreenState
                   padding: const EdgeInsets.symmetric(
                       horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
-                    color: Colors.orange.withOpacity(0.2),
+                    color: Colors.orange.withValues(alpha: 0.2),
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(
-                        color: Colors.orange.withOpacity(0.4)),
+                        color: Colors.orange.withValues(alpha: 0.4)),
                   ),
                   child: Text('$_pendingCount new',
                       style: GoogleFonts.poppins(
@@ -591,9 +591,9 @@ class _AdminCustomerRequestsScreenState
       width: double.infinity,
       padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.08),
+        color: color.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: color.withOpacity(0.2)),
+        border: Border.all(color: color.withValues(alpha: 0.2)),
       ),
       child: Column(
         children: [
@@ -672,12 +672,12 @@ class _AdminCustomerRequestsScreenState
             const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
           color: isSelected
-              ? chipColor.withOpacity(0.2)
+              ? chipColor.withValues(alpha: 0.2)
               : Colors.transparent,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
             color: isSelected
-                ? chipColor.withOpacity(0.6)
+                ? chipColor.withValues(alpha: 0.6)
                 : AppColors.border,
           ),
         ),
@@ -710,12 +710,12 @@ class _AdminCustomerRequestsScreenState
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
         decoration: BoxDecoration(
           color: isSelected
-              ? AppColors.blue.withOpacity(0.15)
+              ? AppColors.blue.withValues(alpha: 0.15)
               : Colors.transparent,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: isSelected
-                ? AppColors.blue.withOpacity(0.5)
+                ? AppColors.blue.withValues(alpha: 0.5)
                 : AppColors.border,
           ),
         ),
@@ -740,7 +740,7 @@ class _AdminCustomerRequestsScreenState
           children: [
             Icon(Icons.inbox_rounded,
                 size: 56,
-                color: AppColors.textMuted.withOpacity(0.3)),
+                color: AppColors.textMuted.withValues(alpha: 0.3)),
             const SizedBox(height: 12),
             Text('No requests found',
                 style: GoogleFonts.poppins(
@@ -769,14 +769,14 @@ class _AdminCustomerRequestsScreenState
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: isSelected
-              ? AppColors.accent.withOpacity(0.08)
+              ? AppColors.accent.withValues(alpha: 0.08)
               : AppColors.card,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: isSelected
-                ? AppColors.accent.withOpacity(0.4)
+                ? AppColors.accent.withValues(alpha: 0.4)
                 : req.status == 'pending'
-                    ? Colors.orange.withOpacity(0.25)
+                    ? Colors.orange.withValues(alpha: 0.25)
                     : AppColors.border,
             width: isSelected ? 1.5 : 1,
           ),
@@ -788,7 +788,7 @@ class _AdminCustomerRequestsScreenState
               width: 44,
               height: 44,
               decoration: BoxDecoration(
-                color: statusColor.withOpacity(0.15),
+                color: statusColor.withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Center(
@@ -856,7 +856,7 @@ class _AdminCustomerRequestsScreenState
                   padding: const EdgeInsets.symmetric(
                       horizontal: 7, vertical: 3),
                   decoration: BoxDecoration(
-                    color: statusColor.withOpacity(0.15),
+                    color: statusColor.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Row(
@@ -881,7 +881,7 @@ class _AdminCustomerRequestsScreenState
                     style: GoogleFonts.poppins(
                         fontSize: 9,
                         color: AppColors.textMuted
-                            .withOpacity(0.6))),
+                            .withValues(alpha: 0.6))),
               ],
             ),
           ],
@@ -899,7 +899,7 @@ class _AdminCustomerRequestsScreenState
         children: [
           Icon(Icons.touch_app_rounded,
               size: 64,
-              color: AppColors.textMuted.withOpacity(0.25)),
+              color: AppColors.textMuted.withValues(alpha: 0.25)),
           const SizedBox(height: 16),
           Text('Select a request to view details',
               style: GoogleFonts.poppins(
@@ -908,7 +908,7 @@ class _AdminCustomerRequestsScreenState
           Text(
             '${_allRequests.length} total requests • $_pendingCount pending',
             style: GoogleFonts.poppins(
-                fontSize: 12, color: AppColors.textMuted.withOpacity(0.6)),
+                fontSize: 12, color: AppColors.textMuted.withValues(alpha: 0.6)),
           ),
         ],
       ),
@@ -961,10 +961,10 @@ class _AdminCustomerRequestsScreenState
           width: 52,
           height: 52,
           decoration: BoxDecoration(
-            color: req.statusColor.withOpacity(0.15),
+            color: req.statusColor.withValues(alpha: 0.15),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-                color: req.statusColor.withOpacity(0.3)),
+                color: req.statusColor.withValues(alpha: 0.3)),
           ),
           child: Center(
             child: Text(req.initials,
@@ -995,10 +995,10 @@ class _AdminCustomerRequestsScreenState
           padding:
               const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           decoration: BoxDecoration(
-            color: req.statusColor.withOpacity(0.15),
+            color: req.statusColor.withValues(alpha: 0.15),
             borderRadius: BorderRadius.circular(20),
             border:
-                Border.all(color: req.statusColor.withOpacity(0.4)),
+                Border.all(color: req.statusColor.withValues(alpha: 0.4)),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -1104,7 +1104,7 @@ class _AdminCustomerRequestsScreenState
                               boxShadow: [
                                 BoxShadow(
                                   color:
-                                      Colors.green.withOpacity(0.5),
+                                      Colors.green.withValues(alpha: 0.5),
                                   blurRadius: 12,
                                 ),
                               ],
@@ -1141,7 +1141,7 @@ class _AdminCustomerRequestsScreenState
               width: double.infinity,
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: Colors.black.withOpacity(0.2),
+                color: Colors.black.withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(color: AppColors.border),
               ),
@@ -1175,10 +1175,10 @@ class _AdminCustomerRequestsScreenState
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: Colors.blue.withOpacity(0.08),
+                color: Colors.blue.withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(
-                    color: Colors.blue.withOpacity(0.25)),
+                    color: Colors.blue.withValues(alpha: 0.25)),
               ),
               child: Row(
                 children: [
@@ -1186,7 +1186,7 @@ class _AdminCustomerRequestsScreenState
                     width: 36,
                     height: 36,
                     decoration: BoxDecoration(
-                      color: Colors.blue.withOpacity(0.2),
+                      color: Colors.blue.withValues(alpha: 0.2),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: const Icon(Icons.local_shipping_rounded,
@@ -1217,11 +1217,11 @@ class _AdminCustomerRequestsScreenState
                         padding: const EdgeInsets.symmetric(
                             horizontal: 10, vertical: 5),
                         decoration: BoxDecoration(
-                          color: Colors.orange.withOpacity(0.15),
+                          color: Colors.orange.withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(8),
                           border: Border.all(
                               color:
-                                  Colors.orange.withOpacity(0.4)),
+                                  Colors.orange.withValues(alpha: 0.4)),
                         ),
                         child: Text('Change',
                             style: GoogleFonts.poppins(
@@ -1348,7 +1348,7 @@ class _AdminCustomerRequestsScreenState
                     color: AppColors.textPrimary)),
           ],
         ),
-        content: Container(
+        content: SizedBox(
           width: 360,
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1357,7 +1357,7 @@ class _AdminCustomerRequestsScreenState
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Colors.black.withOpacity(0.2),
+                  color: Colors.black.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Row(
@@ -1401,12 +1401,12 @@ class _AdminCustomerRequestsScreenState
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
                         color: isOnRoute
-                            ? Colors.green.withOpacity(0.05)
+                            ? Colors.green.withValues(alpha: 0.05)
                             : AppColors.card,
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
                           color: isOnRoute
-                              ? Colors.green.withOpacity(0.3)
+                              ? Colors.green.withValues(alpha: 0.3)
                               : AppColors.border,
                         ),
                       ),
@@ -1417,8 +1417,8 @@ class _AdminCustomerRequestsScreenState
                             height: 36,
                             decoration: BoxDecoration(
                               color: isOnRoute
-                                  ? Colors.green.withOpacity(0.15)
-                                  : Colors.grey.withOpacity(0.1),
+                                  ? Colors.green.withValues(alpha: 0.15)
+                                  : Colors.grey.withValues(alpha: 0.1),
                               borderRadius:
                                   BorderRadius.circular(10),
                             ),
@@ -1535,7 +1535,7 @@ class _AdminCustomerRequestsScreenState
       decoration: BoxDecoration(
         color: AppColors.card,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: color.withOpacity(0.2)),
+        border: Border.all(color: color.withValues(alpha: 0.2)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1589,9 +1589,9 @@ class _AdminCustomerRequestsScreenState
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 12),
         decoration: BoxDecoration(
-          color: color.withOpacity(0.12),
+          color: color.withValues(alpha: 0.12),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: color.withOpacity(0.35)),
+          border: Border.all(color: color.withValues(alpha: 0.35)),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -1617,9 +1617,9 @@ class _AdminCustomerRequestsScreenState
         width: 46,
         height: 46,
         decoration: BoxDecoration(
-          color: color.withOpacity(0.1),
+          color: color.withValues(alpha: 0.1),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: color.withOpacity(0.3)),
+          border: Border.all(color: color.withValues(alpha: 0.3)),
         ),
         child: Icon(icon, color: color, size: 18),
       ),

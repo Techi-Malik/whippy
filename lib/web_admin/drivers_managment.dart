@@ -1273,7 +1273,7 @@ class _AdminDriversScreenState extends State<AdminDriversScreen> {
                         Icon(
                           Icons.person_off_rounded,
                           size: 80,
-                          color: AppColors.textMuted.withOpacity(0.3),
+                          color: AppColors.textMuted.withValues(alpha: 0.3),
                         ),
                         const SizedBox(height: 16),
                         Text(
@@ -1314,7 +1314,7 @@ class _AdminDriversScreenState extends State<AdminDriversScreen> {
         color: AppColors.card,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: isActive ? Colors.green.withOpacity(0.3) : AppColors.border,
+          color: isActive ? Colors.green.withValues(alpha: 0.3) : AppColors.border,
         ),
       ),
       child: Column(
@@ -1371,8 +1371,8 @@ class _AdminDriversScreenState extends State<AdminDriversScreen> {
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                           decoration: BoxDecoration(
                             color: isActive 
-                                ? Colors.green.withOpacity(0.2)
-                                : Colors.grey.withOpacity(0.2),
+                                ? Colors.green.withValues(alpha: 0.2)
+                                : Colors.grey.withValues(alpha: 0.2),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Text(
@@ -1425,7 +1425,7 @@ class _AdminDriversScreenState extends State<AdminDriversScreen> {
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: Colors.black.withOpacity(0.2),
+              color: Colors.black.withValues(alpha: 0.2),
               borderRadius: BorderRadius.circular(16),
               border: Border.all(color: AppColors.border),
             ),
@@ -1450,7 +1450,7 @@ class _AdminDriversScreenState extends State<AdminDriversScreen> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                       decoration: BoxDecoration(
-                        color: AppColors.accent.withOpacity(0.2),
+                        color: AppColors.accent.withValues(alpha: 0.2),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Text(
@@ -1539,9 +1539,9 @@ class _AdminDriversScreenState extends State<AdminDriversScreen> {
       width: 36,
       height: 36,
       decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
+        color: color.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: color.withOpacity(0.3)),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
       ),
       child: Material(
         color: Colors.transparent,
@@ -1665,10 +1665,10 @@ class _AdminDriversScreenState extends State<AdminDriversScreen> {
                         margin: const EdgeInsets.only(bottom: 14),
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: Colors.red.withOpacity(0.12),
+                          color: Colors.red.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
-                              color: Colors.red.withOpacity(0.4)),
+                              color: Colors.red.withValues(alpha: 0.4)),
                         ),
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1741,7 +1741,7 @@ class _AdminDriversScreenState extends State<AdminDriversScreen> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                       decoration: BoxDecoration(
-                        color: Colors.black.withOpacity(0.2),
+                        color: Colors.black.withValues(alpha: 0.2),
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(color: AppColors.border),
                       ),
@@ -1961,10 +1961,10 @@ class _AdminDriversScreenState extends State<AdminDriversScreen> {
                         margin: const EdgeInsets.only(bottom: 14),
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: Colors.red.withOpacity(0.12),
+                          color: Colors.red.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
-                              color: Colors.red.withOpacity(0.4)),
+                              color: Colors.red.withValues(alpha: 0.4)),
                         ),
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -2028,7 +2028,7 @@ class _AdminDriversScreenState extends State<AdminDriversScreen> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                       decoration: BoxDecoration(
-                        color: Colors.black.withOpacity(0.2),
+                        color: Colors.black.withValues(alpha: 0.2),
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(color: AppColors.border),
                       ),
@@ -2162,7 +2162,7 @@ class _AdminDriversScreenState extends State<AdminDriversScreen> {
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: Colors.red.withOpacity(0.1),
+                    color: Colors.red.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: const Icon(
@@ -2295,7 +2295,7 @@ class _AdminDriversScreenState extends State<AdminDriversScreen> {
         const SizedBox(height: 4),
         Container(
           decoration: BoxDecoration(
-            color: enabled ? Colors.black.withOpacity(0.2) : Colors.black.withOpacity(0.1),
+            color: enabled ? Colors.black.withValues(alpha: 0.2) : Colors.black.withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(color: AppColors.border),
           ),

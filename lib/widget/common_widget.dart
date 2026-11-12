@@ -73,7 +73,7 @@ class _VanGoTextFieldState extends State<VanGoTextField> {
             boxShadow: _focused
                 ? [
                     BoxShadow(
-                      color: AppColors.accent.withOpacity(0.15),
+                      color: AppColors.accent.withValues(alpha: 0.15),
                       blurRadius: 12,
                       offset: const Offset(0, 4),
                     ),
@@ -189,7 +189,7 @@ class _GradientButtonState extends State<GradientButton>
             borderRadius: BorderRadius.circular(14),
             boxShadow: [
               BoxShadow(
-                color: AppColors.accent.withOpacity(0.4),
+                color: AppColors.accent.withValues(alpha: 0.4),
                 blurRadius: 20,
                 offset: const Offset(0, 8),
               ),
@@ -246,7 +246,7 @@ class SectionHeader extends StatelessWidget {
             width: 30,
             height: 30,
             decoration: BoxDecoration(
-              color: AppColors.accent.withOpacity(0.15),
+              color: AppColors.accent.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(8),
             ),
             child: Icon(icon, color: AppColors.accent, size: 16),
@@ -268,7 +268,7 @@ class SectionHeader extends StatelessWidget {
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   colors: [
-                    AppColors.accent.withOpacity(0.3),
+                    AppColors.accent.withValues(alpha: 0.3),
                     Colors.transparent,
                   ],
                 ),
@@ -299,7 +299,7 @@ class VanGoLogo extends StatelessWidget {
             borderRadius: BorderRadius.circular(size * 0.27),
             boxShadow: [
               BoxShadow(
-                color: AppColors.accent.withOpacity(0.35),
+                color: AppColors.accent.withValues(alpha: 0.35),
                 blurRadius: 30,
                 offset: const Offset(0, 15),
               ),
@@ -366,9 +366,9 @@ class InfoAlertBox extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: c.withOpacity(0.07),
+        color: c.withValues(alpha: 0.07),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: c.withOpacity(0.2)),
+        border: Border.all(color: c.withValues(alpha: 0.2)),
       ),
       child: Row(
         children: [

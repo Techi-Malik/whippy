@@ -1,0 +1,285 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
+import 'package:geocoding/geocoding.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// Free native geocoding service using device's built-in geocoder.
+///
+/// Uses `placemarkFromCoordinates()` from the `geocoding` package which
+/// leverages Android's Geocoder and iOS's CLGeocoder — no API key required,
+/// no billing, no external network calls beyond what the OS does internally.
+///
+/// Caches results locally to minimize repeated geocoding calls.
+class GeocodingService {
+  static const String _prefsKey = 'geocode_cache_';
+  static const Duration _cacheTtl = Duration(days: 7);
+  static const int _maxCacheEntries = 100;
+
+  static Future<GeocodeResult?> reverseGeocode({
+    required double latitude,
+    required double longitude,
+  }) async {
+    final cacheKey = '${latitude.toStringAsFixed(6)},${longitude.toStringAsFixed(6)}';
+    final cached = await _getFromCache(cacheKey);
+    if (cached != null) {
+      debugPrint('Geocode cache hit for $cacheKey');
+      return cached;
+    }
+
+    try {
+      // Use native geocoder — free, no API key needed
+      final placemarks = await placemarkFromCoordinates(latitude, longitude)
+          .timeout(const Duration(seconds: 10));
+
+      if (placemarks.isNotEmpty) {
+        final result = _parsePlacemarks(placemarks);
+        await _saveToCache(cacheKey, result);
+        return result;
+      } else {
+        debugPrint('No geocoding results for $latitude,$longitude');
+      }
+    } on TimeoutException {
+      debugPrint('Geocoding request timeout');
+    } catch (e) {
+      debugPrint('Geocoding error: $e');
+    }
+
+    return null;
+  }
+
+  static GeocodeResult _parsePlacemarks(List<Placemark> placemarks) {
+    String? streetName;
+    String? routeName;
+    String? neighborhood;
+    String? city;
+    String? state;
+    String? postalCode;
+    String? country;
+    String? formattedAddress;
+
+    for (final placemark in placemarks) {
+      // Build formatted address
+      if (formattedAddress == null) {
+        final parts = <String>[
+          if (placemark.thoroughfare?.isNotEmpty ?? false) placemark.thoroughfare!,
+          if (placemark.subThoroughfare?.isNotEmpty ?? false) placemark.subThoroughfare!,
+          if (placemark.locality?.isNotEmpty ?? false) placemark.locality!,
+          if (placemark.administrativeArea?.isNotEmpty ?? false) placemark.administrativeArea!,
+          if (placemark.postalCode?.isNotEmpty ?? false) placemark.postalCode!,
+          if (placemark.country?.isNotEmpty ?? false) placemark.country!,
+        ];
+        formattedAddress = parts.join(', ');
+      }
+
+      // Extract components - thoroughfare is typically the street name
+      if (streetName == null && placemark.thoroughfare?.isNotEmpty == true) {
+        streetName = placemark.thoroughfare;
+      }
+      // subThoroughfare can be the street number/name
+      if (routeName == null && placemark.subThoroughfare?.isNotEmpty == true) {
+        routeName = placemark.subThoroughfare;
+      }
+      // subLocality is often the neighborhood
+      if (neighborhood == null && placemark.subLocality?.isNotEmpty == true) {
+        neighborhood = placemark.subLocality;
+      }
+      // locality is the city
+      if (city == null && placemark.locality?.isNotEmpty == true) {
+        city = placemark.locality;
+      }
+      // administrativeArea is the state/province
+      if (state == null && placemark.administrativeArea?.isNotEmpty == true) {
+        state = placemark.administrativeArea;
+      }
+      // postalCode
+      if (postalCode == null && placemark.postalCode?.isNotEmpty == true) {
+        postalCode = placemark.postalCode;
+      }
+      // country
+      if (country == null && placemark.country?.isNotEmpty == true) {
+        country = placemark.country;
+      }
+    }
+
+    // Best street name: thoroughfare > subThoroughfare > subLocality > locality
+    final bestStreet = streetName ?? routeName ?? neighborhood ?? city;
+
+    return GeocodeResult(
+      streetName: bestStreet,
+      routeName: routeName,
+      neighborhood: neighborhood,
+      city: city,
+      state: state,
+      postalCode: postalCode,
+      country: country,
+      formattedAddress: formattedAddress,
+    );
+  }
+
+  static Future<GeocodeResult?> _getFromCache(String key) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final jsonStr = prefs.getString('$_prefsKey$key');
+      if (jsonStr != null) {
+        final data = jsonDecode(jsonStr) as Map<String, dynamic>;
+        final timestamp = data['timestamp'] as int;
+        if (DateTime.now().millisecondsSinceEpoch - timestamp < _cacheTtl.inMilliseconds) {
+          return GeocodeResult.fromJson(data['result'] as Map<String, dynamic>);
+        } else {
+          await prefs.remove('$_prefsKey$key');
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  static Future<void> _saveToCache(String key, GeocodeResult result) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final keys = prefs.getKeys().where((k) => k.startsWith(_prefsKey)).toList();
+
+      if (keys.length >= _maxCacheEntries) {
+        keys.sort((a, b) {
+          final aData = jsonDecode(prefs.getString(a) ?? '{}') as Map<String, dynamic>;
+          final bData = jsonDecode(prefs.getString(b) ?? '{}') as Map<String, dynamic>;
+          return (aData['timestamp'] as int).compareTo(bData['timestamp'] as int);
+        });
+        await prefs.remove(keys.first);
+      }
+
+      final data = {
+        'result': result.toJson(),
+        'timestamp': DateTime.now().millisecondsSinceEpoch,
+      };
+      await prefs.setString('$_prefsKey$key', jsonEncode(data));
+    } catch (_) {}
+  }
+
+  static Future<void> clearCache() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final keys = prefs.getKeys().where((k) => k.startsWith(_prefsKey)).toList();
+      for (final key in keys) {
+        await prefs.remove(key);
+      }
+    } catch (_) {}
+  }
+}
+
+class GeocodeResult {
+  final String? streetName;
+  final String? routeName;
+  final String? neighborhood;
+  final String? city;
+  final String? state;
+  final String? postalCode;
+  final String? country;
+  final String? formattedAddress;
+
+  GeocodeResult({
+    this.streetName,
+    this.routeName,
+    this.neighborhood,
+    this.city,
+    this.state,
+    this.postalCode,
+    this.country,
+    this.formattedAddress,
+  });
+
+  String get bestStreetName => streetName ?? routeName ?? neighborhood ?? city ?? 'Unknown Location';
+
+  String get displayName {
+    final parts = <String>[];
+    if (streetName != null) {
+      parts.add(streetName!);
+    } else if (routeName != null) parts.add(routeName!);
+    if (neighborhood != null && neighborhood != streetName) parts.add(neighborhood!);
+    if (city != null) parts.add(city!);
+    return parts.isEmpty ? 'Unknown Location' : parts.join(', ');
+  }
+
+  Map<String, dynamic> toJson() => {
+    'streetName': streetName,
+    'routeName': routeName,
+    'neighborhood': neighborhood,
+    'city': city,
+    'state': state,
+    'postalCode': postalCode,
+    'country': country,
+    'formattedAddress': formattedAddress,
+  };
+
+  factory GeocodeResult.fromJson(Map<String, dynamic> json) => GeocodeResult(
+    streetName: json['streetName'] as String?,
+    routeName: json['routeName'] as String?,
+    neighborhood: json['neighborhood'] as String?,
+    city: json['city'] as String?,
+    state: json['state'] as String?,
+    postalCode: json['postalCode'] as String?,
+    country: json['country'] as String?,
+    formattedAddress: json['formattedAddress'] as String?,
+  );
+}
+
+class StreetChangeDetector {
+  static const double _streetChangeThresholdMeters = 50.0;
+  static const Duration _minUpdateInterval = Duration(minutes: 5);
+
+  String? _lastStreetName;
+  DateTime? _lastUpdateTime;
+  GeoPoint? _lastLocation;
+
+  bool shouldUpdateStreet(String newStreetName, GeoPoint newLocation) {
+    if (_lastStreetName == null) return true;
+
+    if (_lastStreetName == newStreetName) {
+      if (_lastLocation != null) {
+        final distance = _calculateDistance(
+          _lastLocation!.latitude,
+          _lastLocation!.longitude,
+          newLocation.latitude,
+          newLocation.longitude,
+        );
+        if (distance < _streetChangeThresholdMeters) {
+          return false;
+        }
+      }
+
+      if (_lastUpdateTime != null &&
+          DateTime.now().difference(_lastUpdateTime!) < _minUpdateInterval) {
+        return false;
+      }
+    }
+
+    return true;
+  }
+
+  void updateState(String streetName, GeoPoint location) {
+    _lastStreetName = streetName;
+    _lastLocation = location;
+    _lastUpdateTime = DateTime.now();
+  }
+
+  void reset() {
+    _lastStreetName = null;
+    _lastLocation = null;
+    _lastUpdateTime = null;
+  }
+
+  double _calculateDistance(double lat1, double lng1, double lat2, double lng2) {
+    const double earthRadius = 6371000;
+    final dLat = _toRadians(lat2 - lat1);
+    final dLng = _toRadians(lng2 - lng1);
+    final a = (sin(dLat / 2) * sin(dLat / 2)) +
+        (cos(_toRadians(lat1)) * cos(_toRadians(lat2)) * sin(dLng / 2) * sin(dLng / 2));
+    final c = 2 * atan2(sqrt(a), sqrt(1 - a));
+    return earthRadius * c;
+  }
+
+  double _toRadians(double deg) => deg * (3.14159265359 / 180.0);
+}

@@ -35,7 +35,6 @@ class AppTheme {
       scaffoldBackgroundColor: AppColors.bg,
       colorScheme: const ColorScheme.dark(
         primary: AppColors.accent,
-        background: AppColors.bg,
         surface: AppColors.card,
       ),
       textTheme: GoogleFonts.poppinsTextTheme(

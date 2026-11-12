@@ -1,4 +1,6 @@
 import 'package:whippy_bois/utlis/location_consent_service.dart';
+import 'package:whippy_bois/utlis/customer_street_tracker.dart';
+import 'package:whippy_bois/driver_app/proximity_engine.dart';
 // import 'dart:async';
 // import 'package:flutter/material.dart';
 // import 'package:google_fonts/google_fonts.dart';
@@ -6626,7 +6628,7 @@ class _HomeScreenState extends State<HomeScreen>
   bool _showNotificationBanner = false;
   List<String> _bannerVanItems = [];
 
-  Map<String, String> _responseStatus = {};
+  final Map<String, String> _responseStatus = {};
   bool _isSubmittingResponse = false;
 
   StreamSubscription<Position>? _locationSub;
@@ -6674,6 +6676,7 @@ class _HomeScreenState extends State<HomeScreen>
     _proximityCheckTimer?.cancel();
     _ordersRefreshTimer?.cancel();
     _fcmMessageSub?.cancel();
+    CustomerStreetTracker().stopTracking();
     super.dispose();
   }
 
@@ -6686,6 +6689,8 @@ class _HomeScreenState extends State<HomeScreen>
     await _requestLocation();
     await CustomerProximityService.subscribeToCustomerStreets();
     await _loadTodayOrders();
+    // Start automatic street name detection and Firebase updates
+    await CustomerStreetTracker().startTracking();
     // Refresh orders every 2 minutes — not on every Firestore write
     _ordersRefreshTimer = Timer.periodic(
       const Duration(minutes: 2),
@@ -6697,11 +6702,12 @@ class _HomeScreenState extends State<HomeScreen>
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) return;
 
-    if (mounted)
+    if (mounted) {
       setState(() {
         _ordersLoading = true;
         _ordersError = false;
       });
+    }
 
     try {
       // Only filter by userId — no orderBy to avoid composite index requirement
@@ -6746,11 +6752,12 @@ class _HomeScreenState extends State<HomeScreen>
       });
     } catch (e) {
       debugPrint('❌ loadTodayOrders error: $e');
-      if (mounted)
+      if (mounted) {
         setState(() {
           _ordersLoading = false;
           _ordersError = true;
         });
+      }
     }
   }
 
@@ -7015,8 +7022,7 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   String _formatDistance(double meters) {
-    if (meters < 100) return 'RIGHT OUTSIDE!';
-    return '${meters.round()}m away';
+    return DriverProximityEngine.formatDistance(meters);
   }
 
   void _goToBookEvent() {
@@ -7047,13 +7053,13 @@ class _HomeScreenState extends State<HomeScreen>
             _buildBackgroundGlow(
               top: -120,
               left: -120,
-              color: AppColors.accent.withOpacity(0.12),
+              color: AppColors.accent.withValues(alpha: 0.12),
               size: _sw * 0.85,
             ),
             _buildBackgroundGlow(
               bottom: -100,
               right: -100,
-              color: AppColors.blue.withOpacity(0.08),
+              color: AppColors.blue.withValues(alpha: 0.08),
               size: _sw * 0.75,
             ),
             SafeArea(
@@ -7135,9 +7141,9 @@ class _HomeScreenState extends State<HomeScreen>
                   vertical: 5,
                 ),
                 decoration: BoxDecoration(
-                  color: Colors.green.withOpacity(0.15),
+                  color: Colors.green.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: Colors.green.withOpacity(0.4)),
+                  border: Border.all(color: Colors.green.withValues(alpha: 0.4)),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -7219,12 +7225,12 @@ class _HomeScreenState extends State<HomeScreen>
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: [
-            Colors.orange.withOpacity(0.2),
-            Colors.amber.withOpacity(0.1),
+            Colors.orange.withValues(alpha: 0.2),
+            Colors.amber.withValues(alpha: 0.1),
           ],
         ),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.orange.withOpacity(0.5)),
+        border: Border.all(color: Colors.orange.withValues(alpha: 0.5)),
       ),
       child: Row(
         children: [
@@ -7287,12 +7293,12 @@ class _HomeScreenState extends State<HomeScreen>
             color: AppColors.card,
             borderRadius: BorderRadius.circular(_cardRadius),
             border: Border.all(
-              color: Colors.green.withOpacity(0.4),
+              color: Colors.green.withValues(alpha: 0.4),
               width: 1.5,
             ),
             boxShadow: [
               BoxShadow(
-                color: Colors.green.withOpacity(0.12),
+                color: Colors.green.withValues(alpha: 0.12),
                 blurRadius: 30,
                 offset: const Offset(0, 10),
               ),
@@ -7331,7 +7337,7 @@ class _HomeScreenState extends State<HomeScreen>
                             vertical: 4,
                           ),
                           decoration: BoxDecoration(
-                            color: Colors.green.withOpacity(0.15),
+                            color: Colors.green.withValues(alpha: 0.15),
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: Text(
@@ -7417,7 +7423,7 @@ class _HomeScreenState extends State<HomeScreen>
                         vertical: 8,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.black.withOpacity(0.2),
+                        color: Colors.black.withValues(alpha: 0.2),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(color: AppColors.border),
                       ),
@@ -7468,9 +7474,9 @@ class _HomeScreenState extends State<HomeScreen>
                   margin: EdgeInsets.symmetric(horizontal: _hPad - 4),
                   padding: const EdgeInsets.symmetric(vertical: 10),
                   decoration: BoxDecoration(
-                    color: AppColors.blue.withOpacity(0.08),
+                    color: AppColors.blue.withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: AppColors.blue.withOpacity(0.2)),
+                    border: Border.all(color: AppColors.blue.withValues(alpha: 0.2)),
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -7551,8 +7557,8 @@ class _HomeScreenState extends State<HomeScreen>
                       point: _customerPosition!,
                       radius: 100,
                       useRadiusInMeter: true,
-                      color: AppColors.accent.withOpacity(0.10),
-                      borderColor: AppColors.accent.withOpacity(0.5),
+                      color: AppColors.accent.withValues(alpha: 0.10),
+                      borderColor: AppColors.accent.withValues(alpha: 0.5),
                       borderStrokeWidth: 1.5,
                     ),
                   ],
@@ -7570,7 +7576,7 @@ class _HomeScreenState extends State<HomeScreen>
                           border: Border.all(color: Colors.white, width: 2.5),
                           boxShadow: [
                             BoxShadow(
-                              color: AppColors.blue.withOpacity(0.5),
+                              color: AppColors.blue.withValues(alpha: 0.5),
                               blurRadius: 8,
                             ),
                           ],
@@ -7595,7 +7601,7 @@ class _HomeScreenState extends State<HomeScreen>
                             border: Border.all(color: Colors.white, width: 2.5),
                             boxShadow: [
                               BoxShadow(
-                                color: Colors.green.withOpacity(0.5),
+                                color: Colors.green.withValues(alpha: 0.5),
                                 blurRadius: 8,
                               ),
                             ],
@@ -7617,7 +7623,7 @@ class _HomeScreenState extends State<HomeScreen>
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: Colors.black.withOpacity(0.7),
+                  color: Colors.black.withValues(alpha: 0.7),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
@@ -7658,9 +7664,9 @@ class _HomeScreenState extends State<HomeScreen>
                 child: Container(
                   height: btnHeight,
                   decoration: BoxDecoration(
-                    color: Colors.red.withOpacity(0.1),
+                    color: Colors.red.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: Colors.red.withOpacity(0.4)),
+                    border: Border.all(color: Colors.red.withValues(alpha: 0.4)),
                   ),
                   child: Center(
                     child: Row(
@@ -7706,7 +7712,7 @@ class _HomeScreenState extends State<HomeScreen>
                     borderRadius: BorderRadius.circular(14),
                     boxShadow: [
                       BoxShadow(
-                        color: AppColors.accent.withOpacity(0.3),
+                        color: AppColors.accent.withValues(alpha: 0.3),
                         blurRadius: 15,
                         offset: const Offset(0, 6),
                       ),
@@ -7762,13 +7768,13 @@ class _HomeScreenState extends State<HomeScreen>
       padding: EdgeInsets.all(_sw < 360 ? 10 : 14),
       decoration: BoxDecoration(
         color: interested
-            ? Colors.green.withOpacity(0.08)
-            : Colors.grey.withOpacity(0.08),
+            ? Colors.green.withValues(alpha: 0.08)
+            : Colors.grey.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
           color: interested
-              ? Colors.green.withOpacity(0.3)
-              : Colors.grey.withOpacity(0.2),
+              ? Colors.green.withValues(alpha: 0.3)
+              : Colors.grey.withValues(alpha: 0.2),
         ),
       ),
       child: Row(
@@ -7810,7 +7816,7 @@ class _HomeScreenState extends State<HomeScreen>
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
                 decoration: BoxDecoration(
-                  color: AppColors.accent.withOpacity(0.1),
+                  color: AppColors.accent.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
@@ -7837,7 +7843,7 @@ class _HomeScreenState extends State<HomeScreen>
         border: Border.all(color: AppColors.border),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.4),
+            color: Colors.black.withValues(alpha: 0.4),
             blurRadius: 40,
             offset: const Offset(0, 20),
           ),
@@ -7851,7 +7857,7 @@ class _HomeScreenState extends State<HomeScreen>
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: AppColors.textMuted.withOpacity(0.1),
+                  color: AppColors.textMuted.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: const Icon(
@@ -7895,9 +7901,9 @@ class _HomeScreenState extends State<HomeScreen>
                 width: double.infinity,
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: AppColors.accent.withOpacity(0.08),
+                  color: AppColors.accent.withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: AppColors.accent.withOpacity(0.3)),
+                  border: Border.all(color: AppColors.accent.withValues(alpha: 0.3)),
                 ),
                 child: Row(
                   children: [
@@ -7924,7 +7930,7 @@ class _HomeScreenState extends State<HomeScreen>
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: Colors.black.withOpacity(0.2),
+                color: Colors.black.withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(color: AppColors.border),
               ),
@@ -7934,7 +7940,7 @@ class _HomeScreenState extends State<HomeScreen>
                     width: 8,
                     height: 8,
                     decoration: BoxDecoration(
-                      color: AppColors.textMuted.withOpacity(0.5),
+                      color: AppColors.textMuted.withValues(alpha: 0.5),
                       shape: BoxShape.circle,
                     ),
                   ),
@@ -7974,7 +7980,7 @@ class _HomeScreenState extends State<HomeScreen>
         border: Border.all(color: AppColors.border),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.4),
+            color: Colors.black.withValues(alpha: 0.4),
             blurRadius: 40,
             offset: const Offset(0, 20),
           ),
@@ -7988,7 +7994,7 @@ class _HomeScreenState extends State<HomeScreen>
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: AppColors.blue.withOpacity(0.1),
+                  color: AppColors.blue.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: const Icon(
@@ -8028,7 +8034,7 @@ class _HomeScreenState extends State<HomeScreen>
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
               decoration: BoxDecoration(
-                color: Colors.black.withOpacity(0.2),
+                color: Colors.black.withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(color: AppColors.border),
               ),
@@ -8156,10 +8162,10 @@ class _HomeScreenState extends State<HomeScreen>
                         vertical: 6,
                       ),
                       decoration: BoxDecoration(
-                        color: AppColors.accent.withOpacity(0.1),
+                        color: AppColors.accent.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(20),
                         border: Border.all(
-                          color: AppColors.accent.withOpacity(0.3),
+                          color: AppColors.accent.withValues(alpha: 0.3),
                         ),
                       ),
                       child: Text(
@@ -8306,15 +8312,15 @@ class _HomeScreenState extends State<HomeScreen>
                     borderRadius: BorderRadius.circular(_cardRadius),
                     border: Border.all(
                       color: rawStatus == 'approved'
-                          ? AppColors.accent.withOpacity(0.5)
+                          ? AppColors.accent.withValues(alpha: 0.5)
                           : AppColors.border,
                       width: rawStatus == 'approved' ? 1.5 : 1.0,
                     ),
                     boxShadow: [
                       BoxShadow(
                         color: rawStatus == 'approved'
-                            ? AppColors.accent.withOpacity(0.10)
-                            : Colors.black.withOpacity(0.3),
+                            ? AppColors.accent.withValues(alpha: 0.10)
+                            : Colors.black.withValues(alpha: 0.3),
                         blurRadius: 20,
                         offset: const Offset(0, 6),
                       ),
@@ -8330,7 +8336,7 @@ class _HomeScreenState extends State<HomeScreen>
                             width: _sw < 360 ? 40 : 46,
                             height: _sw < 360 ? 40 : 46,
                             decoration: BoxDecoration(
-                              color: statusColor.withOpacity(0.12),
+                              color: statusColor.withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Center(
@@ -8381,10 +8387,10 @@ class _HomeScreenState extends State<HomeScreen>
                               vertical: 4,
                             ),
                             decoration: BoxDecoration(
-                              color: statusColor.withOpacity(0.12),
+                              color: statusColor.withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(20),
                               border: Border.all(
-                                color: statusColor.withOpacity(0.3),
+                                color: statusColor.withValues(alpha: 0.3),
                               ),
                             ),
                             child: Row(
@@ -8413,7 +8419,7 @@ class _HomeScreenState extends State<HomeScreen>
                             vertical: 7,
                           ),
                           decoration: BoxDecoration(
-                            color: Colors.black.withOpacity(0.2),
+                            color: Colors.black.withValues(alpha: 0.2),
                             borderRadius: BorderRadius.circular(10),
                             border: Border.all(color: AppColors.border),
                           ),
@@ -8450,13 +8456,13 @@ class _HomeScreenState extends State<HomeScreen>
                           decoration: BoxDecoration(
                             gradient: LinearGradient(
                               colors: [
-                                AppColors.accent.withOpacity(0.15),
-                                AppColors.blue.withOpacity(0.08),
+                                AppColors.accent.withValues(alpha: 0.15),
+                                AppColors.blue.withValues(alpha: 0.08),
                               ],
                             ),
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
-                              color: AppColors.accent.withOpacity(0.4),
+                              color: AppColors.accent.withValues(alpha: 0.4),
                             ),
                           ),
                           child: Row(
@@ -8495,10 +8501,10 @@ class _HomeScreenState extends State<HomeScreen>
                             vertical: 8,
                           ),
                           decoration: BoxDecoration(
-                            color: AppColors.accent.withOpacity(0.08),
+                            color: AppColors.accent.withValues(alpha: 0.08),
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
-                              color: AppColors.accent.withOpacity(0.3),
+                              color: AppColors.accent.withValues(alpha: 0.3),
                             ),
                           ),
                           child: Row(
@@ -8527,10 +8533,10 @@ class _HomeScreenState extends State<HomeScreen>
                             vertical: 8,
                           ),
                           decoration: BoxDecoration(
-                            color: Colors.orange.withOpacity(0.08),
+                            color: Colors.orange.withValues(alpha: 0.08),
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
-                              color: Colors.orange.withOpacity(0.25),
+                              color: Colors.orange.withValues(alpha: 0.25),
                             ),
                           ),
                           child: Row(
@@ -8559,14 +8565,14 @@ class _HomeScreenState extends State<HomeScreen>
                           Icon(
                             Icons.touch_app_rounded,
                             size: 11,
-                            color: AppColors.textMuted.withOpacity(0.4),
+                            color: AppColors.textMuted.withValues(alpha: 0.4),
                           ),
                           const SizedBox(width: 4),
                           Text(
                             'Tap for full details',
                             style: GoogleFonts.poppins(
                               fontSize: 10 * _fs,
-                              color: AppColors.textMuted.withOpacity(0.4),
+                              color: AppColors.textMuted.withValues(alpha: 0.4),
                             ),
                           ),
                         ],

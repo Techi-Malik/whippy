@@ -317,7 +317,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                     width: 70,
                     height: 70,
                     decoration: BoxDecoration(
-                      color: AppColors.accent.withOpacity(0.15),
+                      color: AppColors.accent.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: const Icon(
@@ -410,7 +410,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                           width: 90,
                           height: 90,
                           decoration: BoxDecoration(
-                            color: AppColors.success.withOpacity(0.15),
+                            color: AppColors.success.withValues(alpha: 0.15),
                             shape: BoxShape.circle,
                           ),
                           child: const Icon(
@@ -444,7 +444,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                           textAlign: TextAlign.center,
                           style: GoogleFonts.poppins(
                             fontSize: 12,
-                            color: AppColors.textMuted.withOpacity(0.8),
+                            color: AppColors.textMuted.withValues(alpha: 0.8),
                           ),
                         ),
                         const SizedBox(height: 36),

@@ -209,13 +209,13 @@ class _LoginScreenState extends State<LoginScreen>
             _buildBackgroundGlow(
               top: -120,
               left: -120,
-              color: AppColors.accent.withOpacity(0.12),
+              color: AppColors.accent.withValues(alpha: 0.12),
               size: size.width * 0.85,
             ),
             _buildBackgroundGlow(
               bottom: -100,
               right: -100,
-              color: AppColors.blue.withOpacity(0.08),
+              color: AppColors.blue.withValues(alpha: 0.08),
               size: size.width * 0.75,
             ),
             SafeArea(
@@ -292,7 +292,7 @@ class _LoginScreenState extends State<LoginScreen>
         border: Border.all(color: AppColors.border),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.4),
+            color: Colors.black.withValues(alpha: 0.4),
             blurRadius: 40,
             offset: const Offset(0, 20),
           ),
@@ -343,8 +343,9 @@ class _LoginScreenState extends State<LoginScreen>
             controller: _passwordController,
             validator: (val) {
               if (val == null || val.isEmpty) return 'Please enter password';
-              if (val.length < 6)
+              if (val.length < 6) {
                 return 'Password must be at least 6 characters';
+              }
               return null;
             },
           ),
@@ -478,9 +479,9 @@ class _LoginScreenState extends State<LoginScreen>
               width: double.infinity,
               height: 50,
               decoration: BoxDecoration(
-                color: Colors.orange.withOpacity(0.08),
+                color: Colors.orange.withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.orange.withOpacity(0.4)),
+                border: Border.all(color: Colors.orange.withValues(alpha: 0.4)),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,

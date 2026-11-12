@@ -1541,9 +1541,9 @@ class _NotificationsScreenState extends State<NotificationsScreen>
         child: Stack(
           children: [
             _glow(top: -120, left: -120,
-                color: AppColors.accent.withOpacity(0.12), size: 350),
+                color: AppColors.accent.withValues(alpha: 0.12), size: 350),
             _glow(bottom: -100, right: -100,
-                color: AppColors.blue.withOpacity(0.08), size: 300),
+                color: AppColors.blue.withValues(alpha: 0.08), size: 300),
             SafeArea(
               child: FadeTransition(
                 opacity: _fadeAnim,
@@ -1656,12 +1656,12 @@ class _NotificationsScreenState extends State<NotificationsScreen>
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             decoration: BoxDecoration(
               color: _unreadCount > 0
-                  ? AppColors.accent.withOpacity(0.12)
+                  ? AppColors.accent.withValues(alpha: 0.12)
                   : AppColors.card,
               borderRadius: BorderRadius.circular(30),
               border: Border.all(
                   color: _unreadCount > 0
-                      ? AppColors.accent.withOpacity(0.4)
+                      ? AppColors.accent.withValues(alpha: 0.4)
                       : AppColors.border),
             ),
             child: Row(
@@ -1749,7 +1749,7 @@ class _NotificationsScreenState extends State<NotificationsScreen>
                 boxShadow: isSelected
                     ? [
                         BoxShadow(
-                            color: AppColors.accent.withOpacity(0.3),
+                            color: AppColors.accent.withValues(alpha: 0.3),
                             blurRadius: 10,
                             offset: const Offset(0, 3))
                       ]
@@ -1778,8 +1778,8 @@ class _NotificationsScreenState extends State<NotificationsScreen>
                           horizontal: 5, vertical: 1),
                       decoration: BoxDecoration(
                         color: isSelected
-                            ? Colors.white.withOpacity(0.25)
-                            : AppColors.accent.withOpacity(0.15),
+                            ? Colors.white.withValues(alpha: 0.25)
+                            : AppColors.accent.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text('$count',
@@ -1831,9 +1831,9 @@ class _NotificationsScreenState extends State<NotificationsScreen>
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.only(right: 20),
         decoration: BoxDecoration(
-          color: Colors.red.withOpacity(0.15),
+          color: Colors.red.withValues(alpha: 0.15),
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: Colors.red.withOpacity(0.3)),
+          border: Border.all(color: Colors.red.withValues(alpha: 0.3)),
         ),
         child: const Icon(Icons.delete_outline_rounded,
             color: Colors.red, size: 22),
@@ -1845,20 +1845,20 @@ class _NotificationsScreenState extends State<NotificationsScreen>
           margin: const EdgeInsets.only(bottom: 12),
           decoration: BoxDecoration(
             color: !n.isRead
-                ? n.color.withOpacity(0.05)
+                ? n.color.withValues(alpha: 0.05)
                 : AppColors.card,
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
               color: !n.isRead
-                  ? n.color.withOpacity(0.35)
+                  ? n.color.withValues(alpha: 0.35)
                   : AppColors.border,
               width: !n.isRead ? 1.2 : 1.0,
             ),
             boxShadow: [
               BoxShadow(
                   color: !n.isRead
-                      ? n.color.withOpacity(0.1)
-                      : Colors.black.withOpacity(0.2),
+                      ? n.color.withValues(alpha: 0.1)
+                      : Colors.black.withValues(alpha: 0.2),
                   blurRadius: 16,
                   offset: const Offset(0, 5)),
             ],
@@ -1874,8 +1874,8 @@ class _NotificationsScreenState extends State<NotificationsScreen>
                   height: 46,
                   decoration: BoxDecoration(
                     gradient: LinearGradient(colors: [
-                      n.color.withOpacity(0.2),
-                      n.color.withOpacity(0.08),
+                      n.color.withValues(alpha: 0.2),
+                      n.color.withValues(alpha: 0.08),
                     ]),
                     borderRadius: BorderRadius.circular(14),
                   ),
@@ -1926,19 +1926,19 @@ class _NotificationsScreenState extends State<NotificationsScreen>
                       Row(children: [
                         Icon(Icons.access_time_rounded,
                             size: 11,
-                            color: AppColors.textMuted.withOpacity(0.6)),
+                            color: AppColors.textMuted.withValues(alpha: 0.6)),
                         const SizedBox(width: 4),
                         Text(n.timeAgo,
                             style: GoogleFonts.poppins(
                                 fontSize: 10,
                                 color:
-                                    AppColors.textMuted.withOpacity(0.6))),
+                                    AppColors.textMuted.withValues(alpha: 0.6))),
                         const SizedBox(width: 10),
                         Container(
                           padding: const EdgeInsets.symmetric(
                               horizontal: 7, vertical: 2),
                           decoration: BoxDecoration(
-                            color: n.color.withOpacity(0.12),
+                            color: n.color.withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Text(n.typeLabel,
@@ -1969,9 +1969,9 @@ class _NotificationsScreenState extends State<NotificationsScreen>
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
         decoration: BoxDecoration(
-          color: Colors.green.withOpacity(0.08),
+          color: Colors.green.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: Colors.green.withOpacity(0.2)),
+          border: Border.all(color: Colors.green.withValues(alpha: 0.2)),
         ),
         child: Row(children: [
           const Icon(Icons.receipt_long_rounded,
@@ -1991,9 +1991,9 @@ class _NotificationsScreenState extends State<NotificationsScreen>
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
         decoration: BoxDecoration(
-          color: AppColors.accent.withOpacity(0.08),
+          color: AppColors.accent.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: AppColors.accent.withOpacity(0.2)),
+          border: Border.all(color: AppColors.accent.withValues(alpha: 0.2)),
         ),
         child: Row(children: [
           if (extra.containsKey('driverName')) ...[
@@ -2026,9 +2026,9 @@ class _NotificationsScreenState extends State<NotificationsScreen>
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
         decoration: BoxDecoration(
-          color: AppColors.blue.withOpacity(0.08),
+          color: AppColors.blue.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: AppColors.blue.withOpacity(0.2)),
+          border: Border.all(color: AppColors.blue.withValues(alpha: 0.2)),
         ),
         child: Row(children: [
           const Icon(Icons.event_rounded, size: 13, color: AppColors.blue),
@@ -2133,10 +2133,10 @@ class _NotificationsScreenState extends State<NotificationsScreen>
               width: 70,
               height: 70,
               decoration: BoxDecoration(
-                  color: Colors.red.withOpacity(0.1),
+                  color: Colors.red.withValues(alpha: 0.1),
                   shape: BoxShape.circle,
                   border:
-                      Border.all(color: Colors.red.withOpacity(0.3))),
+                      Border.all(color: Colors.red.withValues(alpha: 0.3))),
               child: const Icon(Icons.error_outline,
                   color: Colors.red, size: 32),
             ),

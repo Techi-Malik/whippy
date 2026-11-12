@@ -201,7 +201,7 @@ class LocationConsentService {
                   borderRadius: BorderRadius.circular(12),
                 ),
                 elevation: 4,
-                shadowColor: const Color(0xFFF97316).withOpacity(0.45),
+                shadowColor: const Color(0xFFF97316).withValues(alpha: 0.45),
                 textStyle: GoogleFonts.poppins(
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
@@ -225,7 +225,7 @@ class LocationConsentService {
                       width: 46,
                       height: 46,
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF97316).withOpacity(0.15),
+                        color: const Color(0xFFF97316).withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(14),
                       ),
                       child: Center(
@@ -276,10 +276,10 @@ class LocationConsentService {
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF97316).withOpacity(0.12),
+                      color: const Color(0xFFF97316).withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
-                        color: const Color(0xFFF97316).withOpacity(0.35),
+                        color: const Color(0xFFF97316).withValues(alpha: 0.35),
                       ),
                     ),
                     child: Row(

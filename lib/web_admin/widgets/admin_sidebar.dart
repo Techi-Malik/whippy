@@ -116,7 +116,7 @@ class _AdminSidebarState extends State<AdminSidebar> {
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: Colors.red.withOpacity(0.15),
+                color: Colors.red.withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: const Icon(Icons.logout_rounded,
@@ -388,7 +388,7 @@ class _AdminSidebarState extends State<AdminSidebar> {
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 6, vertical: 1),
                               decoration: BoxDecoration(
-                                color: AppColors.accent.withOpacity(0.12),
+                                color: AppColors.accent.withValues(alpha: 0.12),
                                 borderRadius: BorderRadius.circular(6),
                               ),
                               child: Text(
@@ -480,8 +480,8 @@ class _AdminSidebarState extends State<AdminSidebar> {
                             horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(
                           color: isSelected
-                              ? Colors.white.withOpacity(0.25)
-                              : Colors.green.withOpacity(0.2),
+                              ? Colors.white.withValues(alpha: 0.25)
+                              : Colors.green.withValues(alpha: 0.2),
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: Text(
@@ -513,8 +513,8 @@ class _AdminSidebarState extends State<AdminSidebar> {
                             horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(
                           color: isSelected
-                              ? Colors.white.withOpacity(0.25)
-                              : Colors.orange.withOpacity(0.2),
+                              ? Colors.white.withValues(alpha: 0.25)
+                              : Colors.orange.withValues(alpha: 0.2),
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: Text(
@@ -545,7 +545,7 @@ class _AdminSidebarState extends State<AdminSidebar> {
           width: 42,
           height: 42,
           decoration: BoxDecoration(
-            color: AppColors.border.withOpacity(0.5),
+            color: AppColors.border.withValues(alpha: 0.5),
             shape: BoxShape.circle,
           ),
         ),
@@ -558,7 +558,7 @@ class _AdminSidebarState extends State<AdminSidebar> {
                 width: 100,
                 height: 12,
                 decoration: BoxDecoration(
-                  color: AppColors.border.withOpacity(0.5),
+                  color: AppColors.border.withValues(alpha: 0.5),
                   borderRadius: BorderRadius.circular(6),
                 ),
               ),
@@ -567,7 +567,7 @@ class _AdminSidebarState extends State<AdminSidebar> {
                 width: 140,
                 height: 10,
                 decoration: BoxDecoration(
-                  color: AppColors.border.withOpacity(0.3),
+                  color: AppColors.border.withValues(alpha: 0.3),
                   borderRadius: BorderRadius.circular(6),
                 ),
               ),

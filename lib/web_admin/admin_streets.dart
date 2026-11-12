@@ -3419,7 +3419,7 @@ class _AdminStreetsAndRoutesScreenState
       setState(() {
         _menuItems = snapshot.docs
             .map((doc) => MenuItemModel.fromMap(
-                doc.data() as Map<String, dynamic>, doc.id))
+                doc.data(), doc.id))
             .toList();
         _isLoadingMenu = false;
       });
@@ -3519,7 +3519,7 @@ class _AdminStreetsAndRoutesScreenState
         .listen((routeSnap) {
       _activeRoutesMap.clear();
       for (final doc in routeSnap.docs) {
-        final data = doc.data() as Map<String, dynamic>;
+        final data = doc.data();
         final driverId = data['driverId'] as String?;
         if (driverId != null) {
           _activeRoutesMap[driverId] = {...data, 'routeId': doc.id};
@@ -3537,7 +3537,7 @@ class _AdminStreetsAndRoutesScreenState
       final List<LiveDriverModel> drivers = [];
 
       for (final doc in driverSnap.docs) {
-        final data = doc.data() as Map<String, dynamic>;
+        final data = doc.data();
         final driverId = doc.id;
 
         LatLng? location;
@@ -4348,9 +4348,9 @@ class _AdminStreetsAndRoutesScreenState
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: AppColors.blue.withOpacity(0.08),
+              color: AppColors.blue.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppColors.blue.withOpacity(0.25)),
+              border: Border.all(color: AppColors.blue.withValues(alpha: 0.25)),
             ),
             child: Row(
               children: [
@@ -4426,7 +4426,7 @@ class _AdminStreetsAndRoutesScreenState
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: item.isAvailable
-              ? AppColors.accent.withOpacity(0.3)
+              ? AppColors.accent.withValues(alpha: 0.3)
               : AppColors.border,
         ),
       ),
@@ -4438,13 +4438,13 @@ class _AdminStreetsAndRoutesScreenState
             height: 48,
             decoration: BoxDecoration(
               color: item.isAvailable
-                  ? AppColors.accent.withOpacity(0.12)
-                  : Colors.grey.withOpacity(0.1),
+                  ? AppColors.accent.withValues(alpha: 0.12)
+                  : Colors.grey.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
                 color: item.isAvailable
-                    ? AppColors.accent.withOpacity(0.3)
-                    : Colors.grey.withOpacity(0.2),
+                    ? AppColors.accent.withValues(alpha: 0.3)
+                    : Colors.grey.withValues(alpha: 0.2),
               ),
             ),
             child: Icon(
@@ -4481,13 +4481,13 @@ class _AdminStreetsAndRoutesScreenState
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
                       color: item.isAvailable
-                          ? Colors.green.withOpacity(0.12)
-                          : Colors.grey.withOpacity(0.12),
+                          ? Colors.green.withValues(alpha: 0.12)
+                          : Colors.grey.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(
                         color: item.isAvailable
-                            ? Colors.green.withOpacity(0.3)
-                            : Colors.grey.withOpacity(0.3),
+                            ? Colors.green.withValues(alpha: 0.3)
+                            : Colors.grey.withValues(alpha: 0.3),
                       ),
                     ),
                     child: Text(
@@ -4556,7 +4556,7 @@ class _AdminStreetsAndRoutesScreenState
         child: Column(
           children: [
             Icon(Icons.restaurant_menu_rounded,
-                size: 80, color: AppColors.textMuted.withOpacity(0.3)),
+                size: 80, color: AppColors.textMuted.withValues(alpha: 0.3)),
             const SizedBox(height: 16),
             Text('No menu items yet',
                 style: GoogleFonts.poppins(
@@ -4720,7 +4720,7 @@ class _AdminStreetsAndRoutesScreenState
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(Icons.local_shipping_outlined,
-              size: 56, color: AppColors.textMuted.withOpacity(0.3)),
+              size: 56, color: AppColors.textMuted.withValues(alpha: 0.3)),
           const SizedBox(height: 12),
           Text('No drivers found',
               style: GoogleFonts.poppins(
@@ -4750,14 +4750,14 @@ class _AdminStreetsAndRoutesScreenState
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: isSelected
-              ? AppColors.accent.withOpacity(0.15)
+              ? AppColors.accent.withValues(alpha: 0.15)
               : AppColors.card,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: isSelected
-                ? AppColors.accent.withOpacity(0.5)
+                ? AppColors.accent.withValues(alpha: 0.5)
                 : driver.isOnRoute
-                    ? Colors.green.withOpacity(0.3)
+                    ? Colors.green.withValues(alpha: 0.3)
                     : AppColors.border,
             width: isSelected ? 1.5 : 1,
           ),
@@ -4769,10 +4769,10 @@ class _AdminStreetsAndRoutesScreenState
                 CircleAvatar(
                   radius: 22,
                   backgroundColor: driver.isOnRoute
-                      ? AppColors.accent.withOpacity(0.2)
+                      ? AppColors.accent.withValues(alpha: 0.2)
                       : driver.isOnline
-                          ? Colors.blue.withOpacity(0.2)
-                          : Colors.grey.withOpacity(0.2),
+                          ? Colors.blue.withValues(alpha: 0.2)
+                          : Colors.grey.withValues(alpha: 0.2),
                   child: Text(
                     driver.initials,
                     style: GoogleFonts.poppins(
@@ -4850,7 +4850,7 @@ class _AdminStreetsAndRoutesScreenState
                         style: GoogleFonts.poppins(
                             fontSize: 9,
                             color:
-                                AppColors.textMuted.withOpacity(0.6))),
+                                AppColors.textMuted.withValues(alpha: 0.6))),
                 ],
               ),
             ),
@@ -4863,7 +4863,7 @@ class _AdminStreetsAndRoutesScreenState
                     padding: const EdgeInsets.symmetric(
                         horizontal: 6, vertical: 2),
                     decoration: BoxDecoration(
-                      color: Colors.green.withOpacity(0.15),
+                      color: Colors.green.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text('ON ROUTE',
@@ -4877,7 +4877,7 @@ class _AdminStreetsAndRoutesScreenState
                     padding: const EdgeInsets.symmetric(
                         horizontal: 6, vertical: 2),
                     decoration: BoxDecoration(
-                      color: Colors.grey.withOpacity(0.1),
+                      color: Colors.grey.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text('OFFLINE',
@@ -4918,7 +4918,7 @@ class _AdminStreetsAndRoutesScreenState
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(Icons.satellite_alt_rounded,
-                  size: 56, color: AppColors.textMuted.withOpacity(0.3)),
+                  size: 56, color: AppColors.textMuted.withValues(alpha: 0.3)),
               const SizedBox(height: 16),
               Text(
                 'Select a driver to view live route & location',
@@ -4933,10 +4933,10 @@ class _AdminStreetsAndRoutesScreenState
                   padding: const EdgeInsets.symmetric(
                       horizontal: 14, vertical: 6),
                   decoration: BoxDecoration(
-                    color: Colors.green.withOpacity(0.1),
+                    color: Colors.green.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(20),
                     border:
-                        Border.all(color: Colors.green.withOpacity(0.3)),
+                        Border.all(color: Colors.green.withValues(alpha: 0.3)),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -4995,7 +4995,7 @@ class _AdminStreetsAndRoutesScreenState
     final statusBadge = Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
-        color: statusColor.withOpacity(0.2),
+        color: statusColor.withValues(alpha: 0.2),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Row(
@@ -5062,25 +5062,25 @@ class _AdminStreetsAndRoutesScreenState
         gradient: LinearGradient(
           colors: driver.isOnRoute
               ? [
-                  Colors.green.withOpacity(0.15),
-                  AppColors.accent.withOpacity(0.08),
+                  Colors.green.withValues(alpha: 0.15),
+                  AppColors.accent.withValues(alpha: 0.08),
                 ]
               : driver.isOnline
                   ? [
-                      AppColors.blue.withOpacity(0.15),
-                      AppColors.accent.withOpacity(0.05),
+                      AppColors.blue.withValues(alpha: 0.15),
+                      AppColors.accent.withValues(alpha: 0.05),
                     ]
                   : [
-                      Colors.grey.withOpacity(0.1),
-                      Colors.grey.withOpacity(0.05),
+                      Colors.grey.withValues(alpha: 0.1),
+                      Colors.grey.withValues(alpha: 0.05),
                     ],
         ),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color: driver.isOnRoute
-              ? Colors.green.withOpacity(0.3)
+              ? Colors.green.withValues(alpha: 0.3)
               : driver.isOnline
-                  ? AppColors.blue.withOpacity(0.3)
+                  ? AppColors.blue.withValues(alpha: 0.3)
                   : AppColors.border,
         ),
       ),
@@ -5092,7 +5092,7 @@ class _AdminStreetsAndRoutesScreenState
             children: [
               CircleAvatar(
                 radius: isNarrow ? 24 : 30,
-                backgroundColor: statusColor.withOpacity(0.2),
+                backgroundColor: statusColor.withValues(alpha: 0.2),
                 child: Text(
                   driver.initials,
                   style: GoogleFonts.poppins(
@@ -5156,7 +5156,7 @@ class _AdminStreetsAndRoutesScreenState
               width: double.infinity,
               padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
               decoration: BoxDecoration(
-                color: Colors.black.withOpacity(0.2),
+                color: Colors.black.withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: AppColors.border),
               ),
@@ -5178,7 +5178,7 @@ class _AdminStreetsAndRoutesScreenState
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
             color: driver.isOnRoute
-                ? Colors.green.withOpacity(0.4)
+                ? Colors.green.withValues(alpha: 0.4)
                 : AppColors.border),
       ),
       child: ClipRRect(
@@ -5205,8 +5205,8 @@ class _AdminStreetsAndRoutesScreenState
                       point: driver.currentLocation!,
                       radius: 80,
                       useRadiusInMeter: true,
-                      color: Colors.green.withOpacity(0.1),
-                      borderColor: Colors.green.withOpacity(0.4),
+                      color: Colors.green.withValues(alpha: 0.1),
+                      borderColor: Colors.green.withValues(alpha: 0.4),
                       borderStrokeWidth: 2,
                     ),
                   ]),
@@ -5226,7 +5226,7 @@ class _AdminStreetsAndRoutesScreenState
                                 shape: BoxShape.circle,
                                 boxShadow: [
                                   BoxShadow(
-                                    color: Colors.green.withOpacity(0.6),
+                                    color: Colors.green.withValues(alpha: 0.6),
                                     blurRadius: 16,
                                     spreadRadius: 3,
                                   ),
@@ -5256,11 +5256,11 @@ class _AdminStreetsAndRoutesScreenState
                 padding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 decoration: BoxDecoration(
-                  color: Colors.black.withOpacity(0.75),
+                  color: Colors.black.withValues(alpha: 0.75),
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(
                       color: driver.isOnRoute
-                          ? Colors.green.withOpacity(0.5)
+                          ? Colors.green.withValues(alpha: 0.5)
                           : AppColors.border),
                 ),
                 child: Row(
@@ -5294,10 +5294,10 @@ class _AdminStreetsAndRoutesScreenState
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: Colors.black.withOpacity(0.6),
+                  color: Colors.black.withValues(alpha: 0.6),
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(
-                      color: AppColors.accent.withOpacity(0.5)),
+                      color: AppColors.accent.withValues(alpha: 0.5)),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -5320,7 +5320,7 @@ class _AdminStreetsAndRoutesScreenState
                   padding: const EdgeInsets.symmetric(
                       horizontal: 16, vertical: 10),
                   decoration: BoxDecoration(
-                    color: Colors.black.withOpacity(0.7),
+                    color: Colors.black.withValues(alpha: 0.7),
                     borderRadius: BorderRadius.circular(14),
                   ),
                   child: Row(
@@ -5508,8 +5508,8 @@ class _AdminStreetsAndRoutesScreenState
                 shape: BoxShape.circle,
                 border: Border.all(
                     color: isCompleted
-                        ? Colors.green.withOpacity(0.4)
-                        : AppColors.accent.withOpacity(0.4),
+                        ? Colors.green.withValues(alpha: 0.4)
+                        : AppColors.accent.withValues(alpha: 0.4),
                     width: 2),
               ),
               child: isCompleted
@@ -5546,7 +5546,7 @@ class _AdminStreetsAndRoutesScreenState
                     padding: const EdgeInsets.symmetric(
                         horizontal: 7, vertical: 2),
                     decoration: BoxDecoration(
-                      color: Colors.green.withOpacity(0.1),
+                      color: Colors.green.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text('Done',
@@ -5599,7 +5599,7 @@ class _AdminStreetsAndRoutesScreenState
         width: 36,
         height: 36,
         decoration: BoxDecoration(
-          color: Colors.black.withOpacity(0.75),
+          color: Colors.black.withValues(alpha: 0.75),
           borderRadius: BorderRadius.circular(8),
           border: Border.all(color: AppColors.border),
         ),
@@ -5625,7 +5625,7 @@ class _AdminStreetsAndRoutesScreenState
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color:
-              isActive ? AppColors.accent.withOpacity(0.3) : AppColors.border,
+              isActive ? AppColors.accent.withValues(alpha: 0.3) : AppColors.border,
         ),
       ),
       child: Column(
@@ -5676,13 +5676,13 @@ class _AdminStreetsAndRoutesScreenState
                             horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(
                           color: isActive
-                              ? Colors.green.withOpacity(0.2)
-                              : Colors.grey.withOpacity(0.15),
+                              ? Colors.green.withValues(alpha: 0.2)
+                              : Colors.grey.withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(20),
                           border: Border.all(
                             color: isActive
-                                ? Colors.green.withOpacity(0.4)
-                                : Colors.grey.withOpacity(0.3),
+                                ? Colors.green.withValues(alpha: 0.4)
+                                : Colors.grey.withValues(alpha: 0.3),
                           ),
                         ),
                         child: Text(
@@ -5748,10 +5748,10 @@ class _AdminStreetsAndRoutesScreenState
                         padding: const EdgeInsets.symmetric(
                             horizontal: 7, vertical: 3),
                         decoration: BoxDecoration(
-                          color: AppColors.accent.withOpacity(0.1),
+                          color: AppColors.accent.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(8),
                           border: Border.all(
-                              color: AppColors.accent.withOpacity(0.25)),
+                              color: AppColors.accent.withValues(alpha: 0.25)),
                         ),
                         child: Text(item.name,
                             style: GoogleFonts.poppins(
@@ -5764,7 +5764,7 @@ class _AdminStreetsAndRoutesScreenState
                           padding: const EdgeInsets.symmetric(
                               horizontal: 7, vertical: 3),
                           decoration: BoxDecoration(
-                            color: AppColors.textMuted.withOpacity(0.1),
+                            color: AppColors.textMuted.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Text('+${assignedItems.length - 3} more',
@@ -5781,10 +5781,10 @@ class _AdminStreetsAndRoutesScreenState
               padding:
                   const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
               decoration: BoxDecoration(
-                color: Colors.orange.withOpacity(0.08),
+                color: Colors.orange.withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(8),
                 border:
-                    Border.all(color: Colors.orange.withOpacity(0.2)),
+                    Border.all(color: Colors.orange.withValues(alpha: 0.2)),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -5818,7 +5818,7 @@ class _AdminStreetsAndRoutesScreenState
             padding:
                 const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
             decoration: BoxDecoration(
-              color: Colors.black.withOpacity(0.2),
+              color: Colors.black.withValues(alpha: 0.2),
               borderRadius: BorderRadius.circular(10),
             ),
             child: Row(
@@ -5908,9 +5908,9 @@ class _AdminStreetsAndRoutesScreenState
     return Container(
       height: 30,
       decoration: BoxDecoration(
-        color: color.withOpacity(0.15),
+        color: color.withValues(alpha: 0.15),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: color.withOpacity(0.3)),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
       ),
       child: Material(
         color: Colors.transparent,
@@ -5958,9 +5958,9 @@ class _AdminStreetsAndRoutesScreenState
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
+        color: color.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withOpacity(0.25)),
+        border: Border.all(color: color.withValues(alpha: 0.25)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -5988,7 +5988,7 @@ class _AdminStreetsAndRoutesScreenState
         child: Column(
           children: [
             Icon(Icons.map_rounded,
-                size: 80, color: AppColors.textMuted.withOpacity(0.3)),
+                size: 80, color: AppColors.textMuted.withValues(alpha: 0.3)),
             const SizedBox(height: 16),
             Text('No streets found',
                 style: GoogleFonts.poppins(
@@ -6021,7 +6021,7 @@ class _AdminStreetsAndRoutesScreenState
         const SizedBox(height: 4),
         Container(
           decoration: BoxDecoration(
-            color: Colors.black.withOpacity(0.2),
+            color: Colors.black.withValues(alpha: 0.2),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(color: AppColors.border),
           ),
@@ -6100,10 +6100,10 @@ class _AdminStreetsAndRoutesScreenState
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: Colors.blue.withOpacity(0.07),
+                      color: Colors.blue.withValues(alpha: 0.07),
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
-                          color: AppColors.blue.withOpacity(0.2)),
+                          color: AppColors.blue.withValues(alpha: 0.2)),
                     ),
                     child: Row(
                       children: [
@@ -6184,9 +6184,9 @@ class _AdminStreetsAndRoutesScreenState
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: Colors.orange.withOpacity(0.08),
+              color: Colors.orange.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: Colors.orange.withOpacity(0.25)),
+              border: Border.all(color: Colors.orange.withValues(alpha: 0.25)),
             ),
             child: Row(
               children: [
@@ -6207,7 +6207,7 @@ class _AdminStreetsAndRoutesScreenState
           Container(
             constraints: const BoxConstraints(maxHeight: 180),
             decoration: BoxDecoration(
-              color: Colors.black.withOpacity(0.15),
+              color: Colors.black.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: AppColors.border),
             ),
@@ -6232,12 +6232,12 @@ class _AdminStreetsAndRoutesScreenState
                         horizontal: 12, vertical: 9),
                     decoration: BoxDecoration(
                       color: isSelected
-                          ? AppColors.accent.withOpacity(0.12)
+                          ? AppColors.accent.withValues(alpha: 0.12)
                           : Colors.transparent,
                       border: Border(
                         bottom: i < _menuItems.length - 1
                             ? BorderSide(
-                                color: AppColors.border.withOpacity(0.5))
+                                color: AppColors.border.withValues(alpha: 0.5))
                             : BorderSide.none,
                       ),
                     ),
@@ -6271,8 +6271,8 @@ class _AdminStreetsAndRoutesScreenState
                           height: 32,
                           decoration: BoxDecoration(
                             color: isSelected
-                                ? AppColors.accent.withOpacity(0.15)
-                                : AppColors.accent.withOpacity(0.07),
+                                ? AppColors.accent.withValues(alpha: 0.15)
+                                : AppColors.accent.withValues(alpha: 0.07),
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Icon(Icons.fastfood_rounded,
@@ -6300,7 +6300,7 @@ class _AdminStreetsAndRoutesScreenState
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 6, vertical: 2),
                             decoration: BoxDecoration(
-                              color: Colors.red.withOpacity(0.1),
+                              color: Colors.red.withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text('Unavailable',
@@ -6415,7 +6415,7 @@ class _AdminStreetsAndRoutesScreenState
             decoration: BoxDecoration(
               color: const Color(0xFF0A0F1E),
               borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: AppColors.accent.withOpacity(0.4)),
+              border: Border.all(color: AppColors.accent.withValues(alpha: 0.4)),
             ),
             child: Column(
               children: [
@@ -6424,8 +6424,8 @@ class _AdminStreetsAndRoutesScreenState
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       colors: [
-                        AppColors.accent.withOpacity(0.18),
-                        AppColors.blue.withOpacity(0.08),
+                        AppColors.accent.withValues(alpha: 0.18),
+                        AppColors.blue.withValues(alpha: 0.08),
                       ],
                     ),
                     borderRadius: const BorderRadius.vertical(
@@ -6510,7 +6510,7 @@ class _AdminStreetsAndRoutesScreenState
                                         boxShadow: [
                                           BoxShadow(
                                             color: AppColors.accent
-                                                .withOpacity(0.55),
+                                                .withValues(alpha: 0.55),
                                             blurRadius: 14,
                                           ),
                                         ],
@@ -6541,7 +6541,7 @@ class _AdminStreetsAndRoutesScreenState
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 14, vertical: 7),
                               decoration: BoxDecoration(
-                                color: Colors.black.withOpacity(0.65),
+                                color: Colors.black.withValues(alpha: 0.65),
                                 borderRadius: BorderRadius.circular(20),
                               ),
                               child: Row(
@@ -6736,7 +6736,7 @@ class _AdminStreetsAndRoutesScreenState
               padding:
                   const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
-                color: Colors.green.withOpacity(0.15),
+                color: Colors.green.withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(6),
               ),
               child: Text('Free · Worldwide',
@@ -6775,9 +6775,9 @@ class _AdminStreetsAndRoutesScreenState
         const SizedBox(height: 6),
         Container(
           decoration: BoxDecoration(
-            color: AppColors.accent.withOpacity(0.07),
+            color: AppColors.accent.withValues(alpha: 0.07),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppColors.accent.withOpacity(0.4)),
+            border: Border.all(color: AppColors.accent.withValues(alpha: 0.4)),
           ),
           child: TextFormField(
             controller: _locationSearchController,
@@ -6826,14 +6826,14 @@ class _AdminStreetsAndRoutesScreenState
               color: const Color(0xFF0D1824),
               borderRadius: BorderRadius.circular(12),
               border:
-                  Border.all(color: AppColors.accent.withOpacity(0.3)),
+                  Border.all(color: AppColors.accent.withValues(alpha: 0.3)),
             ),
             child: ListView.separated(
               shrinkWrap: true,
               padding: const EdgeInsets.symmetric(vertical: 6),
               itemCount: _nominatimResults.length,
               separatorBuilder: (_, __) => Divider(
-                  height: 1, color: AppColors.border.withOpacity(0.5)),
+                  height: 1, color: AppColors.border.withValues(alpha: 0.5)),
               itemBuilder: (context, i) {
                 final r = _nominatimResults[i];
                 return Material(
@@ -7182,7 +7182,7 @@ class _AdminStreetsAndRoutesScreenState
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                  color: Colors.red.withOpacity(0.2),
+                  color: Colors.red.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(12)),
               child: const Icon(Icons.warning_rounded,
                   color: Colors.red, size: 20),
@@ -7209,7 +7209,7 @@ class _AdminStreetsAndRoutesScreenState
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                    color: Colors.black.withOpacity(0.2),
+                    color: Colors.black.withValues(alpha: 0.2),
                     borderRadius: BorderRadius.circular(12)),
                 child: Column(
                   children: [
@@ -7301,7 +7301,7 @@ class _AdminStreetsAndRoutesScreenState
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                    color: Colors.blue.withOpacity(0.1),
+                    color: Colors.blue.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(12)),
                 child: Column(
                   children: [
@@ -7336,7 +7336,7 @@ class _AdminStreetsAndRoutesScreenState
               const SizedBox(height: 6),
               Container(
                 decoration: BoxDecoration(
-                    color: Colors.black.withOpacity(0.2),
+                    color: Colors.black.withValues(alpha: 0.2),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(color: AppColors.border)),
                 child: TextFormField(

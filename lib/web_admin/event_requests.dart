@@ -2094,7 +2094,7 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
                                 Icon(Icons.error_outline_rounded,
-                                    size: 60, color: Colors.red.withOpacity(0.5)),
+                                    size: 60, color: Colors.red.withValues(alpha: 0.5)),
                                 const SizedBox(height: 16),
                                 Text('Error loading bookings',
                                     style: GoogleFonts.poppins(
@@ -2209,12 +2209,12 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
                                                 horizontal: 10, vertical: 8),
                                             decoration: BoxDecoration(
                                               color: Colors.orange
-                                                  .withOpacity(0.15),
+                                                  .withValues(alpha: 0.15),
                                               borderRadius:
                                                   BorderRadius.circular(20),
                                               border: Border.all(
                                                   color: Colors.orange
-                                                      .withOpacity(0.4)),
+                                                      .withValues(alpha: 0.4)),
                                             ),
                                             child: Row(
                                               mainAxisSize: MainAxisSize.min,
@@ -2244,12 +2244,12 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
                                                 horizontal: 10, vertical: 8),
                                             decoration: BoxDecoration(
                                               color: Colors.purple
-                                                  .withOpacity(0.15),
+                                                  .withValues(alpha: 0.15),
                                               borderRadius:
                                                   BorderRadius.circular(20),
                                               border: Border.all(
                                                   color: Colors.purple
-                                                      .withOpacity(0.4)),
+                                                      .withValues(alpha: 0.4)),
                                             ),
                                             child: Row(
                                               mainAxisSize: MainAxisSize.min,
@@ -2287,8 +2287,8 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
                                             horizontal: 12),
                                         decoration: BoxDecoration(
                                           gradient: LinearGradient(colors: [
-                                            AppColors.accent.withOpacity(0.2),
-                                            AppColors.blue.withOpacity(0.1)
+                                            AppColors.accent.withValues(alpha: 0.2),
+                                            AppColors.blue.withValues(alpha: 0.1)
                                           ]),
                                           borderRadius:
                                               BorderRadius.circular(12),
@@ -2463,7 +2463,7 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
                                     child: Column(children: [
                                       Icon(Icons.event_busy_rounded,
                                           size: 80,
-                                          color: AppColors.textMuted.withOpacity(0.3)),
+                                          color: AppColors.textMuted.withValues(alpha: 0.3)),
                                       const SizedBox(height: 16),
                                       Text('No event requests found',
                                           style: GoogleFonts.poppins(
@@ -2530,17 +2530,17 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color: customerRevision
-              ? Colors.purple.withOpacity(0.6)
+              ? Colors.purple.withValues(alpha: 0.6)
               : awaitingResponse
-                  ? Colors.orange.withOpacity(0.4)
+                  ? Colors.orange.withValues(alpha: 0.4)
                   : customerAccepted
-                      ? Colors.green.withOpacity(0.4)
-                      : statusColor.withOpacity(0.3),
+                      ? Colors.green.withValues(alpha: 0.4)
+                      : statusColor.withValues(alpha: 0.3),
           width: customerRevision ? 2.0 : 1.0,
         ),
         boxShadow: [
           if (customerRevision)
-            BoxShadow(color: Colors.purple.withOpacity(0.15),
+            BoxShadow(color: Colors.purple.withValues(alpha: 0.15),
                 blurRadius: 20, offset: const Offset(0, 6)),
         ],
       ),
@@ -2552,7 +2552,7 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
             final idChip = Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               decoration: BoxDecoration(
-                color: statusColor.withOpacity(0.1),
+                color: statusColor.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -2568,7 +2568,7 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
             final statusChip = Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               decoration: BoxDecoration(
-                color: statusColor.withOpacity(0.1),
+                color: statusColor.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Text(
@@ -2649,7 +2649,7 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: Colors.black.withOpacity(0.2),
+            color: Colors.black.withValues(alpha: 0.2),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: AppColors.border),
           ),
@@ -2687,9 +2687,9 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: Colors.blue.withOpacity(0.1),
+              color: Colors.blue.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.blue.withOpacity(0.3)),
+              border: Border.all(color: Colors.blue.withValues(alpha: 0.3)),
             ),
             child: Row(children: [
               const Icon(Icons.info_outline_rounded, color: Colors.blue, size: 16),
@@ -2707,9 +2707,9 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
             width: double.infinity,
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: Colors.green.withOpacity(0.08),
+              color: Colors.green.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.green.withOpacity(0.3)),
+              border: Border.all(color: Colors.green.withValues(alpha: 0.3)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -2736,7 +2736,7 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
                 Row(
                   children: [
                     Icon(Icons.access_time_rounded,
-                        size: 12, color: Colors.green.withOpacity(0.7)),
+                        size: 12, color: Colors.green.withValues(alpha: 0.7)),
                     const SizedBox(width: 4),
                     Expanded(
                       child: Text(
@@ -2747,7 +2747,7 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
                         overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.poppins(
                             fontSize: 11,
-                            color: Colors.green.withOpacity(0.7)),
+                            color: Colors.green.withValues(alpha: 0.7)),
                       ),
                     ),
                   ],
@@ -2846,9 +2846,9 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
           child: TextButton.icon(
             onPressed: () => _showDeleteConfirmation(booking),
             icon: Icon(Icons.delete_outline_rounded,
-                size: 16, color: Colors.red.withOpacity(0.7)),
+                size: 16, color: Colors.red.withValues(alpha: 0.7)),
             label: Text('Delete',
-                style: GoogleFonts.poppins(fontSize: 11, color: Colors.red.withOpacity(0.7))),
+                style: GoogleFonts.poppins(fontSize: 11, color: Colors.red.withValues(alpha: 0.7))),
           ),
         ),
       ]),
@@ -2869,9 +2869,9 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
       return Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: Colors.orange.withOpacity(0.08),
+          color: Colors.orange.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.orange.withOpacity(0.3)),
+          border: Border.all(color: Colors.orange.withValues(alpha: 0.3)),
         ),
         child: Row(children: [
           const Icon(Icons.hourglass_empty_rounded, color: Colors.orange, size: 16),
@@ -2896,17 +2896,17 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           gradient: LinearGradient(colors: [
-            Colors.green.withOpacity(0.12),
-            Colors.teal.withOpacity(0.06),
+            Colors.green.withValues(alpha: 0.12),
+            Colors.teal.withValues(alpha: 0.06),
           ]),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.green.withOpacity(0.4)),
+          border: Border.all(color: Colors.green.withValues(alpha: 0.4)),
         ),
         child: Row(children: [
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: Colors.green.withOpacity(0.15),
+              color: Colors.green.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(10),
             ),
             child: const Icon(Icons.check_circle_rounded, color: Colors.green, size: 18),
@@ -2917,10 +2917,10 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
                 style: GoogleFonts.poppins(fontSize: 13, color: Colors.green,
                     fontWeight: FontWeight.w700)),
             Text('Booking is confirmed and completed.',
-                style: GoogleFonts.poppins(fontSize: 11, color: Colors.green.withOpacity(0.7))),
+                style: GoogleFonts.poppins(fontSize: 11, color: Colors.green.withValues(alpha: 0.7))),
             if (respondedAt != null)
               Text('Responded: ${_formatDate(respondedAt)}',
-                  style: GoogleFonts.poppins(fontSize: 10, color: Colors.green.withOpacity(0.6))),
+                  style: GoogleFonts.poppins(fontSize: 10, color: Colors.green.withValues(alpha: 0.6))),
           ])),
         ]),
       );
@@ -2930,15 +2930,15 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
       return Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: Colors.red.withOpacity(0.08),
+          color: Colors.red.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.red.withOpacity(0.35)),
+          border: Border.all(color: Colors.red.withValues(alpha: 0.35)),
         ),
         child: Row(children: [
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: Colors.red.withOpacity(0.12),
+              color: Colors.red.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(10),
             ),
             child: const Icon(Icons.cancel_rounded, color: Colors.red, size: 18),
@@ -2949,10 +2949,10 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
                 style: GoogleFonts.poppins(fontSize: 13, color: Colors.red,
                     fontWeight: FontWeight.w700)),
             Text('Booking has been cancelled.',
-                style: GoogleFonts.poppins(fontSize: 11, color: Colors.red.withOpacity(0.7))),
+                style: GoogleFonts.poppins(fontSize: 11, color: Colors.red.withValues(alpha: 0.7))),
             if (respondedAt != null)
               Text('Responded: ${_formatDate(respondedAt)}',
-                  style: GoogleFonts.poppins(fontSize: 10, color: Colors.red.withOpacity(0.6))),
+                  style: GoogleFonts.poppins(fontSize: 10, color: Colors.red.withValues(alpha: 0.6))),
           ])),
         ]),
       );
@@ -2963,18 +2963,18 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           gradient: LinearGradient(colors: [
-            Colors.purple.withOpacity(0.12),
-            Colors.deepPurple.withOpacity(0.06),
+            Colors.purple.withValues(alpha: 0.12),
+            Colors.deepPurple.withValues(alpha: 0.06),
           ]),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.purple.withOpacity(0.5), width: 1.5),
+          border: Border.all(color: Colors.purple.withValues(alpha: 0.5), width: 1.5),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: Colors.purple.withOpacity(0.15),
+                color: Colors.purple.withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: const Icon(Icons.rate_review_rounded, color: Colors.purple, size: 18),
@@ -2985,10 +2985,10 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
                   style: GoogleFonts.poppins(fontSize: 13, color: Colors.purple,
                       fontWeight: FontWeight.w700)),
               Text('Please review their note and send a new quote.',
-                  style: GoogleFonts.poppins(fontSize: 11, color: Colors.purple.withOpacity(0.7))),
+                  style: GoogleFonts.poppins(fontSize: 11, color: Colors.purple.withValues(alpha: 0.7))),
               if (respondedAt != null)
                 Text('Requested: ${_formatDate(respondedAt)}',
-                    style: GoogleFonts.poppins(fontSize: 10, color: Colors.purple.withOpacity(0.6))),
+                    style: GoogleFonts.poppins(fontSize: 10, color: Colors.purple.withValues(alpha: 0.6))),
             ])),
           ]),
           if (revisionNote != null && revisionNote.isNotEmpty) ...[
@@ -2997,7 +2997,7 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
               width: double.infinity,
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: Colors.black.withOpacity(0.2),
+                color: Colors.black.withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Row(children: [
@@ -3046,10 +3046,10 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
       height: 40,
       decoration: BoxDecoration(
         gradient: LinearGradient(colors: [
-          color.withOpacity(0.2), color.withOpacity(0.1)
+          color.withValues(alpha: 0.2), color.withValues(alpha: 0.1)
         ]),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: color.withOpacity(0.3)),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
       ),
       child: Material(
         color: Colors.transparent,
@@ -3108,9 +3108,9 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Colors.purple.withOpacity(0.08),
+                  color: Colors.purple.withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.purple.withOpacity(0.3)),
+                  border: Border.all(color: Colors.purple.withValues(alpha: 0.3)),
                 ),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Row(children: [
@@ -3123,7 +3123,7 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
                   const SizedBox(height: 6),
                   Text('"$revisionNote"',
                       style: GoogleFonts.poppins(fontSize: 12,
-                          color: Colors.purple.withOpacity(0.8),
+                          color: Colors.purple.withValues(alpha: 0.8),
                           fontStyle: FontStyle.italic)),
                 ]),
               ),
@@ -3134,7 +3134,7 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: Colors.black.withOpacity(0.2),
+                color: Colors.black.withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Column(children: [
@@ -3164,7 +3164,7 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
             const SizedBox(height: 6),
             Container(
               decoration: BoxDecoration(
-                color: Colors.black.withOpacity(0.2),
+                color: Colors.black.withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: AppColors.border),
               ),
@@ -3190,7 +3190,7 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
             const SizedBox(height: 6),
             Container(
               decoration: BoxDecoration(
-                color: Colors.black.withOpacity(0.2),
+                color: Colors.black.withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: AppColors.border),
               ),
@@ -3248,7 +3248,7 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: Colors.red.withOpacity(0.1), borderRadius: BorderRadius.circular(12)),
+              color: Colors.red.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(12)),
             child: const Icon(Icons.warning_rounded, color: Colors.red, size: 20),
           ),
           const SizedBox(width: 12),
@@ -3270,7 +3270,7 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
             const SizedBox(height: 6),
             Container(
               decoration: BoxDecoration(
-                color: Colors.black.withOpacity(0.2),
+                color: Colors.black.withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: AppColors.border),
               ),
@@ -3323,7 +3323,7 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: Colors.red.withOpacity(0.1), borderRadius: BorderRadius.circular(12)),
+              color: Colors.red.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(12)),
             child: const Icon(Icons.delete_rounded, color: Colors.red, size: 20),
           ),
           const SizedBox(width: 12),
@@ -3422,7 +3422,7 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                   decoration: BoxDecoration(
-                    color: _getStatusColor(booking['status']).withOpacity(0.2),
+                    color: _getStatusColor(booking['status']).withValues(alpha: 0.2),
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
@@ -3463,7 +3463,7 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: Colors.black.withOpacity(0.2),
+                      color: Colors.black.withValues(alpha: 0.2),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(specialRequests,

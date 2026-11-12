@@ -3723,13 +3723,13 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
             _glow(
               top: -100,
               left: -100,
-              color: AppColors.accent.withOpacity(0.10),
+              color: AppColors.accent.withValues(alpha: 0.10),
               size: 320,
             ),
             _glow(
               bottom: -80,
               right: -80,
-              color: AppColors.blue.withOpacity(0.08),
+              color: AppColors.blue.withValues(alpha: 0.08),
               size: 280,
             ),
             SafeArea(
@@ -3819,7 +3819,7 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
       child: Material(
-        color: Colors.orange.withOpacity(0.12),
+        color: Colors.orange.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(12),
         child: InkWell(
           onTap: _requestLocationPermission,
@@ -3858,10 +3858,10 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: [Colors.green.withOpacity(0.2), Colors.teal.withOpacity(0.1)],
+          colors: [Colors.green.withValues(alpha: 0.2), Colors.teal.withValues(alpha: 0.1)],
         ),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.green.withOpacity(0.4)),
+        border: Border.all(color: Colors.green.withValues(alpha: 0.4)),
       ),
       child: Column(
         children: [
@@ -3895,7 +3895,7 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
               Container(
                 height: 5,
                 decoration: BoxDecoration(
-                  color: Colors.green.withOpacity(0.15),
+                  color: Colors.green.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(4),
                 ),
               ),
@@ -3996,12 +3996,12 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: [
-            AppColors.accent.withOpacity(0.10),
-            AppColors.blue.withOpacity(0.06),
+            AppColors.accent.withValues(alpha: 0.10),
+            AppColors.blue.withValues(alpha: 0.06),
           ],
         ),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.accent.withOpacity(0.3)),
+        border: Border.all(color: AppColors.accent.withValues(alpha: 0.3)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -4054,10 +4054,10 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: AppColors.accent.withOpacity(0.15),
+                    color: AppColors.accent.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(
-                      color: AppColors.accent.withOpacity(0.3),
+                      color: AppColors.accent.withValues(alpha: 0.3),
                     ),
                   ),
                   child: Text(
@@ -4103,9 +4103,9 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: Colors.orange.withOpacity(0.08),
+                color: Colors.orange.withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.orange.withOpacity(0.25)),
+                border: Border.all(color: Colors.orange.withValues(alpha: 0.25)),
               ),
               child: Row(
                 children: [
@@ -4138,13 +4138,13 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
                   ),
                   decoration: BoxDecoration(
                     color: item.isAvailable
-                        ? Colors.black.withOpacity(0.2)
-                        : Colors.grey.withOpacity(0.07),
+                        ? Colors.black.withValues(alpha: 0.2)
+                        : Colors.grey.withValues(alpha: 0.07),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
                       color: item.isAvailable
-                          ? AppColors.accent.withOpacity(0.2)
-                          : Colors.grey.withOpacity(0.2),
+                          ? AppColors.accent.withValues(alpha: 0.2)
+                          : Colors.grey.withValues(alpha: 0.2),
                     ),
                   ),
                   child: Row(
@@ -4154,8 +4154,8 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
                         height: 38,
                         decoration: BoxDecoration(
                           color: item.isAvailable
-                              ? AppColors.accent.withOpacity(0.12)
-                              : Colors.grey.withOpacity(0.1),
+                              ? AppColors.accent.withValues(alpha: 0.12)
+                              : Colors.grey.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: Icon(
@@ -4201,13 +4201,13 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
                         ),
                         decoration: BoxDecoration(
                           color: item.isAvailable
-                              ? Colors.green.withOpacity(0.12)
-                              : Colors.grey.withOpacity(0.1),
+                              ? Colors.green.withValues(alpha: 0.12)
+                              : Colors.grey.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(8),
                           border: Border.all(
                             color: item.isAvailable
-                                ? Colors.green.withOpacity(0.3)
-                                : Colors.grey.withOpacity(0.2),
+                                ? Colors.green.withValues(alpha: 0.3)
+                                : Colors.grey.withValues(alpha: 0.2),
                           ),
                         ),
                         child: Row(
@@ -4312,7 +4312,7 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
                   vertical: 5,
                 ),
                 decoration: BoxDecoration(
-                  color: Colors.black.withOpacity(0.65),
+                  color: Colors.black.withValues(alpha: 0.65),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
@@ -4336,7 +4336,7 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
         ? Colors.grey
         : isSelected
         ? AppColors.accent
-        : Colors.white.withOpacity(0.8);
+        : Colors.white.withValues(alpha: 0.8);
     Color iconColor = isCompleted || isSelected
         ? Colors.white
         : AppColors.accent;
@@ -4362,7 +4362,7 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
           boxShadow: isSelected
               ? [
                   BoxShadow(
-                    color: AppColors.accent.withOpacity(0.5),
+                    color: AppColors.accent.withValues(alpha: 0.5),
                     blurRadius: 10,
                     spreadRadius: 1,
                   ),
@@ -4382,7 +4382,7 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
         border: Border.all(color: Colors.white, width: 3),
         boxShadow: [
           BoxShadow(
-            color: Colors.blue.withOpacity(0.5),
+            color: Colors.blue.withValues(alpha: 0.5),
             blurRadius: 12,
             spreadRadius: 2,
           ),
@@ -4400,7 +4400,7 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: Colors.black.withOpacity(0.72),
+        color: Colors.black.withValues(alpha: 0.72),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
@@ -4481,7 +4481,7 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
       decoration: BoxDecoration(
         color: AppColors.card,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: color.withOpacity(0.25)),
+        border: Border.all(color: color.withValues(alpha: 0.25)),
       ),
       child: Column(
         children: [
@@ -4608,20 +4608,20 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
         decoration: BoxDecoration(
           color: isCompleted
-              ? Colors.grey.withOpacity(0.08)
+              ? Colors.grey.withValues(alpha: 0.08)
               : isVisited
-              ? Colors.orange.withOpacity(0.08)
+              ? Colors.orange.withValues(alpha: 0.08)
               : isSelected
-              ? AppColors.accent.withOpacity(0.10)
+              ? AppColors.accent.withValues(alpha: 0.10)
               : Colors.transparent,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
             color: isCompleted
-                ? Colors.grey.withOpacity(0.3)
+                ? Colors.grey.withValues(alpha: 0.3)
                 : isVisited
-                ? Colors.orange.withOpacity(0.5)
+                ? Colors.orange.withValues(alpha: 0.5)
                 : isSelected
-                ? AppColors.accent.withOpacity(0.4)
+                ? AppColors.accent.withValues(alpha: 0.4)
                 : AppColors.border,
           ),
         ),
@@ -4675,7 +4675,7 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
                 margin: const EdgeInsets.only(right: 6),
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
-                  color: AppColors.blue.withOpacity(0.12),
+                  color: AppColors.blue.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
@@ -4697,7 +4697,7 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
                 margin: const EdgeInsets.only(right: 6),
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
-                  color: Colors.orange.withOpacity(0.15),
+                  color: Colors.orange.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
@@ -4713,10 +4713,10 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(
                 color: isCompleted
-                    ? Colors.grey.withOpacity(0.1)
+                    ? Colors.grey.withValues(alpha: 0.1)
                     : isSelected
-                    ? AppColors.accent.withOpacity(0.2)
-                    : Colors.grey.withOpacity(0.1),
+                    ? AppColors.accent.withValues(alpha: 0.2)
+                    : Colors.grey.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Text(
@@ -4745,7 +4745,7 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
-                  color: Colors.grey.withOpacity(0.1),
+                  color: Colors.grey.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
@@ -4772,12 +4772,12 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: [
-            AppColors.accent.withOpacity(0.10),
-            AppColors.blue.withOpacity(0.08),
+            AppColors.accent.withValues(alpha: 0.10),
+            AppColors.blue.withValues(alpha: 0.08),
           ],
         ),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.accent.withOpacity(0.2)),
+        border: Border.all(color: AppColors.accent.withValues(alpha: 0.2)),
       ),
       child: Column(
         children: [
@@ -4818,7 +4818,7 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: Colors.black.withOpacity(0.2),
+              color: Colors.black.withValues(alpha: 0.2),
               borderRadius: BorderRadius.circular(12),
             ),
             child: Row(
@@ -4875,9 +4875,9 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
             width: double.infinity,
             height: 56,
             decoration: BoxDecoration(
-              color: Colors.green.withOpacity(0.15),
+              color: Colors.green.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: Colors.green.withOpacity(0.4)),
+              border: Border.all(color: Colors.green.withValues(alpha: 0.4)),
             ),
             child: Center(
               child: Row(
@@ -4908,9 +4908,9 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
               width: double.infinity,
               height: 48,
               decoration: BoxDecoration(
-                color: AppColors.blue.withOpacity(0.15),
+                color: AppColors.blue.withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppColors.blue.withOpacity(0.3)),
+                border: Border.all(color: AppColors.blue.withValues(alpha: 0.3)),
               ),
               child: Center(
                 child: Row(
@@ -4953,7 +4953,7 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
             ? []
             : [
                 BoxShadow(
-                  color: AppColors.accent.withOpacity(0.3),
+                  color: AppColors.accent.withValues(alpha: 0.3),
                   blurRadius: 20,
                   offset: const Offset(0, 8),
                 ),
@@ -5123,8 +5123,8 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
                               point: _driverPosition!,
                               radius: 100,
                               useRadiusInMeter: true,
-                              color: AppColors.accent.withOpacity(0.12),
-                              borderColor: AppColors.accent.withOpacity(0.4),
+                              color: AppColors.accent.withValues(alpha: 0.12),
+                              borderColor: AppColors.accent.withValues(alpha: 0.4),
                               borderStrokeWidth: 1.5,
                             ),
                           ],
@@ -5212,7 +5212,7 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
         border: Border.all(color: Colors.white, width: 2),
         boxShadow: [
           BoxShadow(
-            color: (isConf ? Colors.green : Colors.orange).withOpacity(0.5),
+            color: (isConf ? Colors.green : Colors.orange).withValues(alpha: 0.5),
             blurRadius: 6,
           ),
         ],
@@ -5229,9 +5229,9 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: Colors.black.withOpacity(0.75),
+        color: Colors.black.withValues(alpha: 0.75),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.green.withOpacity(0.5)),
+        border: Border.all(color: Colors.green.withValues(alpha: 0.5)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -5264,7 +5264,7 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: Colors.black.withOpacity(0.75),
+        color: Colors.black.withValues(alpha: 0.75),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
@@ -5495,15 +5495,15 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
                   color: isNearby
-                      ? Colors.green.withOpacity(0.08)
-                      : Colors.black.withOpacity(0.15),
+                      ? Colors.green.withValues(alpha: 0.08)
+                      : Colors.black.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
                     color: isNearby
-                        ? Colors.green.withOpacity(0.4)
+                        ? Colors.green.withValues(alpha: 0.4)
                         : isConf
-                        ? Colors.green.withOpacity(0.2)
-                        : Colors.orange.withOpacity(0.15),
+                        ? Colors.green.withValues(alpha: 0.2)
+                        : Colors.orange.withValues(alpha: 0.15),
                   ),
                 ),
                 child: Row(
@@ -5560,10 +5560,10 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
                           ),
                           decoration: BoxDecoration(
                             color: isNearby
-                                ? Colors.green.withOpacity(0.2)
+                                ? Colors.green.withValues(alpha: 0.2)
                                 : isConf
-                                ? Colors.green.withOpacity(0.12)
-                                : Colors.orange.withOpacity(0.12),
+                                ? Colors.green.withValues(alpha: 0.12)
+                                : Colors.orange.withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Text(
@@ -5621,7 +5621,7 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
               Icon(
                 Icons.map_outlined,
                 size: 64,
-                color: AppColors.textMuted.withOpacity(0.3),
+                color: AppColors.textMuted.withValues(alpha: 0.3),
               ),
               const SizedBox(height: 16),
               Text(
@@ -5683,7 +5683,7 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: Colors.orange.withOpacity(0.2),
+                color: Colors.orange.withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: const Icon(
@@ -5807,7 +5807,7 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(Icons.cloud_off_rounded,
-                size: 48, color: AppColors.textMuted.withOpacity(0.6)),
+                size: 48, color: AppColors.textMuted.withValues(alpha: 0.6)),
             const SizedBox(height: 14),
             Text(
               'Couldn’t load routes',
@@ -5860,7 +5860,7 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
       decoration: BoxDecoration(
         color: AppColors.card,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: color?.withOpacity(0.4) ?? AppColors.border),
+        border: Border.all(color: color?.withValues(alpha: 0.4) ?? AppColors.border),
       ),
       child: isLoading
           ? const SizedBox(
@@ -5890,9 +5890,9 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
         decoration: BoxDecoration(
-          color: color.withOpacity(0.2),
+          color: color.withValues(alpha: 0.2),
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: color.withOpacity(0.4)),
+          border: Border.all(color: color.withValues(alpha: 0.4)),
         ),
         child: Text(
           label,

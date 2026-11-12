@@ -96,7 +96,7 @@ class _CustomerMainScreenState extends State<CustomerMainScreen> {
         ),
         border: Border(
           top: BorderSide(
-            color: AppColors.border.withOpacity(0.5),
+            color: AppColors.border.withValues(alpha: 0.5),
             width: 0.5,
           ),
         ),
@@ -161,8 +161,8 @@ class _CustomerMainScreenState extends State<CustomerMainScreen> {
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 colors: [
-                  AppColors.accent.withOpacity(0.2),
-                  AppColors.blue.withOpacity(0.1),
+                  AppColors.accent.withValues(alpha: 0.2),
+                  AppColors.blue.withValues(alpha: 0.1),
                 ],
               ),
               borderRadius: BorderRadius.circular(20),

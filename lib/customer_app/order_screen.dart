@@ -1892,19 +1892,21 @@ class _OrdersScreenState extends State<OrdersScreen>
   void _listenToOrders() {
     _ordersSub = OrdersFirebaseService.ordersStream().listen(
       (orders) {
-        if (mounted)
+        if (mounted) {
           setState(() {
             _allOrders = orders;
             _isLoading = false;
             _errorMsg = null;
           });
+        }
       },
       onError: (e) {
-        if (mounted)
+        if (mounted) {
           setState(() {
             _isLoading = false;
             _errorMsg = e.toString();
           });
+        }
       },
     );
   }
@@ -2022,13 +2024,13 @@ class _OrdersScreenState extends State<OrdersScreen>
             _glow(
               top: -100,
               left: -100,
-              color: AppColors.accent.withOpacity(0.10),
+              color: AppColors.accent.withValues(alpha: 0.10),
               size: 320,
             ),
             _glow(
               bottom: -80,
               right: -80,
-              color: AppColors.blue.withOpacity(0.08),
+              color: AppColors.blue.withValues(alpha: 0.08),
               size: 280,
             ),
             SafeArea(
@@ -2199,7 +2201,7 @@ class _OrdersScreenState extends State<OrdersScreen>
                 boxShadow: isSelected
                     ? [
                         BoxShadow(
-                          color: AppColors.accent.withOpacity(0.3),
+                          color: AppColors.accent.withValues(alpha: 0.3),
                           blurRadius: 12,
                           offset: const Offset(0, 4),
                         ),
@@ -2236,8 +2238,8 @@ class _OrdersScreenState extends State<OrdersScreen>
                       ),
                       decoration: BoxDecoration(
                         color: isSelected
-                            ? Colors.white.withOpacity(0.25)
-                            : _statusColor(status.name).withOpacity(0.15),
+                            ? Colors.white.withValues(alpha: 0.25)
+                            : _statusColor(status.name).withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(
@@ -2301,17 +2303,17 @@ class _OrdersScreenState extends State<OrdersScreen>
           borderRadius: BorderRadius.circular(24),
           border: Border.all(
             color: order.needsQuoteDecision
-                ? AppColors.accent.withOpacity(0.7)
+                ? AppColors.accent.withValues(alpha: 0.7)
                 : order.status == 'approved'
-                ? AppColors.accent.withOpacity(0.4)
+                ? AppColors.accent.withValues(alpha: 0.4)
                 : AppColors.border,
             width: order.needsQuoteDecision ? 2.0 : 1.0,
           ),
           boxShadow: [
             BoxShadow(
               color: order.needsQuoteDecision
-                  ? AppColors.accent.withOpacity(0.2)
-                  : Colors.black.withOpacity(0.3),
+                  ? AppColors.accent.withValues(alpha: 0.2)
+                  : Colors.black.withValues(alpha: 0.3),
               blurRadius: 20,
               offset: const Offset(0, 8),
             ),
@@ -2329,7 +2331,7 @@ class _OrdersScreenState extends State<OrdersScreen>
                     width: 48,
                     height: 48,
                     decoration: BoxDecoration(
-                      color: statusColor.withOpacity(0.12),
+                      color: statusColor.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(14),
                     ),
                     child: Center(
@@ -2369,9 +2371,9 @@ class _OrdersScreenState extends State<OrdersScreen>
                       vertical: 5,
                     ),
                     decoration: BoxDecoration(
-                      color: statusColor.withOpacity(0.12),
+                      color: statusColor.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: statusColor.withOpacity(0.3)),
+                      border: Border.all(color: statusColor.withValues(alpha: 0.3)),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -2455,8 +2457,8 @@ class _OrdersScreenState extends State<OrdersScreen>
                   Icons.touch_app_rounded,
                   size: 12,
                   color: order.needsQuoteDecision
-                      ? AppColors.accent.withOpacity(0.8)
-                      : AppColors.textMuted.withOpacity(0.5),
+                      ? AppColors.accent.withValues(alpha: 0.8)
+                      : AppColors.textMuted.withValues(alpha: 0.5),
                 ),
                 const SizedBox(width: 4),
                 Text(
@@ -2469,8 +2471,8 @@ class _OrdersScreenState extends State<OrdersScreen>
                         ? FontWeight.w600
                         : FontWeight.normal,
                     color: order.needsQuoteDecision
-                        ? AppColors.accent.withOpacity(0.8)
-                        : AppColors.textMuted.withOpacity(0.5),
+                        ? AppColors.accent.withValues(alpha: 0.8)
+                        : AppColors.textMuted.withValues(alpha: 0.5),
                   ),
                 ),
               ],
@@ -2488,9 +2490,9 @@ class _OrdersScreenState extends State<OrdersScreen>
                     width: double.infinity,
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     decoration: BoxDecoration(
-                      color: Colors.red.withOpacity(0.08),
+                      color: Colors.red.withValues(alpha: 0.08),
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: Colors.red.withOpacity(0.3)),
+                      border: Border.all(color: Colors.red.withValues(alpha: 0.3)),
                     ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -2529,19 +2531,19 @@ class _OrdersScreenState extends State<OrdersScreen>
         decoration: BoxDecoration(
           gradient: LinearGradient(
             colors: [
-              AppColors.accent.withOpacity(0.18),
-              AppColors.blue.withOpacity(0.12),
+              AppColors.accent.withValues(alpha: 0.18),
+              AppColors.blue.withValues(alpha: 0.12),
             ],
           ),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.accent.withOpacity(0.6)),
+          border: Border.all(color: AppColors.accent.withValues(alpha: 0.6)),
         ),
         child: Row(
           children: [
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: AppColors.accent.withOpacity(0.2),
+                color: AppColors.accent.withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: const Icon(
@@ -2577,9 +2579,9 @@ class _OrdersScreenState extends State<OrdersScreen>
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
               decoration: BoxDecoration(
-                color: Colors.orange.withOpacity(0.15),
+                color: Colors.orange.withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.orange.withOpacity(0.4)),
+                border: Border.all(color: Colors.orange.withValues(alpha: 0.4)),
               ),
               child: Text(
                 'Action\nNeeded',
@@ -2600,9 +2602,9 @@ class _OrdersScreenState extends State<OrdersScreen>
       return Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: Colors.green.withOpacity(0.08),
+          color: Colors.green.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: Colors.green.withOpacity(0.3)),
+          border: Border.all(color: Colors.green.withValues(alpha: 0.3)),
         ),
         child: Row(
           children: [
@@ -2645,9 +2647,9 @@ class _OrdersScreenState extends State<OrdersScreen>
       return Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: Colors.red.withOpacity(0.08),
+          color: Colors.red.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: Colors.red.withOpacity(0.3)),
+          border: Border.all(color: Colors.red.withValues(alpha: 0.3)),
         ),
         child: Row(
           children: [
@@ -2672,9 +2674,9 @@ class _OrdersScreenState extends State<OrdersScreen>
       return Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: Colors.purple.withOpacity(0.08),
+          color: Colors.purple.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: Colors.purple.withOpacity(0.3)),
+          border: Border.all(color: Colors.purple.withValues(alpha: 0.3)),
         ),
         child: Row(
           children: [
@@ -2703,9 +2705,9 @@ class _OrdersScreenState extends State<OrdersScreen>
       return Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: AppColors.accent.withOpacity(0.08),
+          color: AppColors.accent.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppColors.accent.withOpacity(0.3)),
+          border: Border.all(color: AppColors.accent.withValues(alpha: 0.3)),
         ),
         child: Row(
           children: [
@@ -2746,9 +2748,9 @@ class _OrdersScreenState extends State<OrdersScreen>
       return Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: Colors.orange.withOpacity(0.08),
+          color: Colors.orange.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: Colors.orange.withOpacity(0.25)),
+          border: Border.all(color: Colors.orange.withValues(alpha: 0.25)),
         ),
         child: Row(
           children: [
@@ -2776,9 +2778,9 @@ class _OrdersScreenState extends State<OrdersScreen>
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.06),
+        color: color.withValues(alpha: 0.06),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withOpacity(0.15)),
+        border: Border.all(color: color.withValues(alpha: 0.15)),
       ),
       child: Row(
         children: [
@@ -2858,7 +2860,7 @@ class _OrdersScreenState extends State<OrdersScreen>
                     width: 52,
                     height: 52,
                     decoration: BoxDecoration(
-                      color: statusColor.withOpacity(0.15),
+                      color: statusColor.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(16),
                     ),
                     child: Center(
@@ -2897,9 +2899,9 @@ class _OrdersScreenState extends State<OrdersScreen>
                       vertical: 6,
                     ),
                     decoration: BoxDecoration(
-                      color: statusColor.withOpacity(0.15),
+                      color: statusColor.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: statusColor.withOpacity(0.4)),
+                      border: Border.all(color: statusColor.withValues(alpha: 0.4)),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -2992,13 +2994,13 @@ class _OrdersScreenState extends State<OrdersScreen>
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       colors: [
-                        AppColors.accent.withOpacity(0.18),
-                        AppColors.blue.withOpacity(0.12),
+                        AppColors.accent.withValues(alpha: 0.18),
+                        AppColors.blue.withValues(alpha: 0.12),
                       ],
                     ),
                     borderRadius: BorderRadius.circular(18),
                     border: Border.all(
-                      color: AppColors.accent.withOpacity(0.5),
+                      color: AppColors.accent.withValues(alpha: 0.5),
                     ),
                   ),
                   child: Column(
@@ -3010,7 +3012,7 @@ class _OrdersScreenState extends State<OrdersScreen>
                           Container(
                             padding: const EdgeInsets.all(10),
                             decoration: BoxDecoration(
-                              color: AppColors.accent.withOpacity(0.2),
+                              color: AppColors.accent.withValues(alpha: 0.2),
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: const Icon(
@@ -3049,7 +3051,7 @@ class _OrdersScreenState extends State<OrdersScreen>
                         Container(
                           padding: const EdgeInsets.all(16),
                           decoration: BoxDecoration(
-                            color: Colors.black.withOpacity(0.2),
+                            color: Colors.black.withValues(alpha: 0.2),
                             borderRadius: BorderRadius.circular(14),
                           ),
                           child: Column(
@@ -3075,12 +3077,12 @@ class _OrdersScreenState extends State<OrdersScreen>
                                           vertical: 14,
                                         ),
                                         decoration: BoxDecoration(
-                                          color: Colors.red.withOpacity(0.12),
+                                          color: Colors.red.withValues(alpha: 0.12),
                                           borderRadius: BorderRadius.circular(
                                             12,
                                           ),
                                           border: Border.all(
-                                            color: Colors.red.withOpacity(0.4),
+                                            color: Colors.red.withValues(alpha: 0.4),
                                           ),
                                         ),
                                         child: Column(
@@ -3103,8 +3105,8 @@ class _OrdersScreenState extends State<OrdersScreen>
                                               '❌ Cancel booking',
                                               style: GoogleFonts.poppins(
                                                 fontSize: 9,
-                                                color: Colors.red.withOpacity(
-                                                  0.7,
+                                                color: Colors.red.withValues(
+                                                  alpha: 0.7,
                                                 ),
                                               ),
                                             ),
@@ -3133,8 +3135,8 @@ class _OrdersScreenState extends State<OrdersScreen>
                                           ),
                                           boxShadow: [
                                             BoxShadow(
-                                              color: Colors.green.withOpacity(
-                                                0.35,
+                                              color: Colors.green.withValues(
+                                                alpha: 0.35,
                                               ),
                                               blurRadius: 12,
                                               offset: const Offset(0, 4),
@@ -3161,8 +3163,8 @@ class _OrdersScreenState extends State<OrdersScreen>
                                               '✅ Confirm booking',
                                               style: GoogleFonts.poppins(
                                                 fontSize: 9,
-                                                color: Colors.white.withOpacity(
-                                                  0.8,
+                                                color: Colors.white.withValues(
+                                                  alpha: 0.8,
                                                 ),
                                               ),
                                             ),
@@ -3185,10 +3187,10 @@ class _OrdersScreenState extends State<OrdersScreen>
                                     vertical: 14,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: Colors.purple.withOpacity(0.12),
+                                    color: Colors.purple.withValues(alpha: 0.12),
                                     borderRadius: BorderRadius.circular(12),
                                     border: Border.all(
-                                      color: Colors.purple.withOpacity(0.4),
+                                      color: Colors.purple.withValues(alpha: 0.4),
                                     ),
                                   ),
                                   child: Column(
@@ -3217,7 +3219,7 @@ class _OrdersScreenState extends State<OrdersScreen>
                                         '📝 Ask admin to revise the quote',
                                         style: GoogleFonts.poppins(
                                           fontSize: 10,
-                                          color: Colors.purple.withOpacity(0.7),
+                                          color: Colors.purple.withValues(alpha: 0.7),
                                         ),
                                       ),
                                     ],
@@ -3236,10 +3238,10 @@ class _OrdersScreenState extends State<OrdersScreen>
                             vertical: 10,
                           ),
                           decoration: BoxDecoration(
-                            color: Colors.green.withOpacity(0.12),
+                            color: Colors.green.withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
-                              color: Colors.green.withOpacity(0.3),
+                              color: Colors.green.withValues(alpha: 0.3),
                             ),
                           ),
                           child: Row(
@@ -3271,10 +3273,10 @@ class _OrdersScreenState extends State<OrdersScreen>
                         Container(
                           padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(
-                            color: Colors.purple.withOpacity(0.10),
+                            color: Colors.purple.withValues(alpha: 0.10),
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
-                              color: Colors.purple.withOpacity(0.3),
+                              color: Colors.purple.withValues(alpha: 0.3),
                             ),
                           ),
                           child: Column(
@@ -3305,7 +3307,7 @@ class _OrdersScreenState extends State<OrdersScreen>
                                   'Your note: "${order.revisionNote}"',
                                   style: GoogleFonts.poppins(
                                     fontSize: 11,
-                                    color: Colors.purple.withOpacity(0.8),
+                                    color: Colors.purple.withValues(alpha: 0.8),
                                   ),
                                 ),
                               ],
@@ -3320,10 +3322,10 @@ class _OrdersScreenState extends State<OrdersScreen>
                             vertical: 10,
                           ),
                           decoration: BoxDecoration(
-                            color: Colors.red.withOpacity(0.10),
+                            color: Colors.red.withValues(alpha: 0.10),
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
-                              color: Colors.red.withOpacity(0.3),
+                              color: Colors.red.withValues(alpha: 0.3),
                             ),
                           ),
                           child: Row(
@@ -3358,9 +3360,9 @@ class _OrdersScreenState extends State<OrdersScreen>
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: Colors.orange.withOpacity(0.08),
+                    color: Colors.orange.withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: Colors.orange.withOpacity(0.25)),
+                    border: Border.all(color: Colors.orange.withValues(alpha: 0.25)),
                   ),
                   child: Row(
                     children: [
@@ -3466,9 +3468,9 @@ class _OrdersScreenState extends State<OrdersScreen>
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.06),
+        color: color.withValues(alpha: 0.06),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withOpacity(0.15)),
+        border: Border.all(color: color.withValues(alpha: 0.15)),
       ),
       child: Row(
         children: [
@@ -3520,7 +3522,7 @@ class _OrdersScreenState extends State<OrdersScreen>
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: iconColor.withOpacity(0.15),
+                color: iconColor.withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Icon(icon, color: iconColor, size: 20),
@@ -3606,7 +3608,7 @@ class _OrdersScreenState extends State<OrdersScreen>
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: Colors.purple.withOpacity(0.15),
+                      color: Colors.purple.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: const Icon(
@@ -3639,7 +3641,7 @@ class _OrdersScreenState extends State<OrdersScreen>
                 decoration: BoxDecoration(
                   color: AppColors.card,
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: Colors.purple.withOpacity(0.4)),
+                  border: Border.all(color: Colors.purple.withValues(alpha: 0.4)),
                 ),
                 child: TextField(
                   controller: controller,
@@ -3705,7 +3707,7 @@ class _OrdersScreenState extends State<OrdersScreen>
                           borderRadius: BorderRadius.circular(12),
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.purple.withOpacity(0.3),
+                              color: Colors.purple.withValues(alpha: 0.3),
                               blurRadius: 10,
                               offset: const Offset(0, 4),
                             ),
@@ -3823,9 +3825,9 @@ class _OrdersScreenState extends State<OrdersScreen>
               width: 80,
               height: 80,
               decoration: BoxDecoration(
-                color: Colors.red.withOpacity(0.1),
+                color: Colors.red.withValues(alpha: 0.1),
                 shape: BoxShape.circle,
-                border: Border.all(color: Colors.red.withOpacity(0.3)),
+                border: Border.all(color: Colors.red.withValues(alpha: 0.3)),
               ),
               child: const Center(
                 child: Icon(Icons.error_outline, color: Colors.red, size: 36),

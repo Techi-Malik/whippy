@@ -525,13 +525,13 @@ class _AdminLoginScreenState extends State<AdminLoginScreen>
             _buildBackgroundGlow(
               top: -120,
               left: -120,
-              color: AppColors.accent.withOpacity(0.12),
+              color: AppColors.accent.withValues(alpha: 0.12),
               size: 350,
             ),
             _buildBackgroundGlow(
               bottom: -100,
               right: -100,
-              color: AppColors.blue.withOpacity(0.08),
+              color: AppColors.blue.withValues(alpha: 0.08),
               size: 300,
             ),
             
@@ -683,7 +683,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen>
         const SizedBox(height: 6),
         Container(
           decoration: BoxDecoration(
-            color: Colors.black.withOpacity(0.2),
+            color: Colors.black.withValues(alpha: 0.2),
             borderRadius: BorderRadius.circular(14),
             border: Border.all(color: AppColors.border),
           ),
