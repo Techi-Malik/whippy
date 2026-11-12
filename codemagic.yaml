@@ -1,7 +1,7 @@
 
 workflows:
   ios-production:
-    name: iOS App Store Production Update
+    name: Whippy Bois - iOS App Store Update
     max_build_duration: 120
     instance_type: mac_mini_m2
 
@@ -19,6 +19,15 @@ workflows:
     scripts:
       - name: Get Flutter packages
         script: flutter pub get
+
+      - name: Apply iOS signing profiles
+        script: xcode-project use-profiles
+
+      - name: Install CocoaPods
+        script: |
+          cd ios
+          pod install
+          cd ..
 
       - name: Build iOS IPA
         script: flutter build ipa --release
