@@ -13,6 +13,9 @@ workflows:
         distribution_type: app_store
         bundle_identifier: com.whippybois.app
 
+      vars:
+        APP_STORE_CONNECT_ALTOOL_ADDITIONAL_ARGUMENTS: "--use-old-altool"
+
       flutter: stable
       xcode: latest
 
