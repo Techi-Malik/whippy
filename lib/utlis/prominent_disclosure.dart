@@ -18,10 +18,14 @@ class ProminentDisclosureScreen extends StatelessWidget {
   /// Called when the user taps Decline.
   final VoidCallback? onDecline;
 
+  /// Optional role-specific note (customer vs driver).
+  final String? roleNote;
+
   const ProminentDisclosureScreen({
     super.key,
     this.onAccept,
     this.onDecline,
+    this.roleNote,
   });
 
   @override
@@ -90,13 +94,48 @@ class ProminentDisclosureScreen extends StatelessWidget {
 
                 // ── What this screen is ──────────────────────────────
                 Text(
-                  'We need your location to make the app work. Please read this carefully.',
+                  'Whippy Bois collects and uses your device\'s precise location (GPS) data to make the app work. Please read this carefully.',
                   style: GoogleFonts.poppins(
                     fontSize: 14,
                     color: AppColors.textMuted,
                     height: 1.5,
                   ),
                 ),
+                if (roleNote != null && roleNote!.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: AppColors.accent.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: AppColors.accent.withValues(alpha: 0.35),
+                      ),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          Icons.info_outline_rounded,
+                          color: AppColors.accent,
+                          size: 18,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            roleNote!,
+                            style: GoogleFonts.poppins(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                              color: AppColors.textPrimary,
+                              height: 1.5,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 24),
 
                 // ── Section 1: Why ───────────────────────────────────
@@ -125,7 +164,13 @@ class ProminentDisclosureScreen extends StatelessWidget {
                   icon: Icons.add_location_rounded,
                   title: 'Driver app live tracking',
                   body:
-                      'For drivers, using location lets the customer know your live position and send proximity alerts. Your exact location is only shared with customers when you are online.',
+                      'For drivers, using location lets the customer know your live position and send proximity alerts. Your exact location is only shared with customers while you are online — including when the app is in the background.',
+                ),
+                _DisclosureRow(
+                  icon: Icons.nightlight_round,
+                  title: 'Background location (drivers only)',
+                  body:
+                      'When a driver goes online, location is used even while the app is in the background so customers can track the van. Background location stops as soon as the driver goes offline.',
                 ),
                 const SizedBox(height: 24),
 

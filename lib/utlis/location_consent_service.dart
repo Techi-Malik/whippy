@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:whippy_bois/utlis/prominent_disclosure.dart';
 
 /// The possible outcomes of the location consent flow.
 enum ConsentResult { granted, declined, notAsked }
@@ -24,7 +24,11 @@ class LocationConsentService {
   factory LocationConsentService() => _instance;
   LocationConsentService._internal();
 
-  static const String _key = 'location_consent_state';
+  // Bumping this key forces the prominent disclosure to be shown again on
+  // devices that accepted an older version of the disclosure. This matters
+  // because Google Play reviewers may already have OS location permission
+  // granted from a previous build.
+  static const String _key = 'location_consent_state_v2';
 
   /// True once the user has explicitly accepted location access.
   bool get isGrantEnabled => _state == ConsentResult.granted;
@@ -63,23 +67,52 @@ class LocationConsentService {
 
   /// Single entry point for location consent + Android permission.
   ///
-  /// The prominent disclosure dialog is always shown BEFORE the Android
-  /// location permission dialog, and only when the user has not already
-  /// decided. Returns true only when the user accepted AND the Android
-  /// location permission is granted.
+  /// The prominent disclosure is always shown BEFORE the Android location
+  /// permission dialog. It is also shown when the OS permission is already
+  /// granted but the user has not accepted this consent version, because Play
+  /// requires an in-app disclosure before the app uses location data.
+  ///
+  /// Returns true only when the user accepted AND the Android location
+  /// permission is granted.
   Future<bool> ensureLocationPermission({
     required BuildContext context,
     String? roleNote,
   }) async {
-    // Already declined — never ask again.
-    if (_state == ConsentResult.declined) return false;
+    // Check the REAL Android permission state, not just our stored flag.
+    final osPermission = await Geolocator.checkPermission();
+    final osGranted = osPermission == LocationPermission.whileInUse ||
+        osPermission == LocationPermission.always;
 
-    // Already granted — just check/request the Android permission.
-    if (_state == ConsentResult.granted) {
-      return await _requestAndroidPermission();
+    // If the prominent disclosure has not been shown for this consent
+    // version, show it now — EVEN IF the OS permission is already granted.
+    // A device can retain a granted OS permission across app updates, and
+    // skipping the disclosure in that case was the cause of the
+    // "Inadequate Prominent Disclosure" rejection.
+    if (_state == ConsentResult.notAsked) {
+      if (!context.mounted) return false;
+      final shouldProceed =
+          await _showLocationPermissionDialog(context, roleNote: roleNote);
+      await setConsent(
+        shouldProceed ? ConsentResult.granted : ConsentResult.declined,
+      );
+      if (!shouldProceed) return false;
+      if (osGranted) return true;
+      return _requestAndroidPermission();
     }
 
-    // No decision yet: show the disclosure first, then the Android dialog.
+    // OS already grants location and the disclosure was accepted.
+    if (osGranted) return _state == ConsentResult.granted;
+
+    // OS permission was permanently denied — the system dialog will not show.
+    if (osPermission == LocationPermission.deniedForever) return false;
+
+    // User already declined in-app and OS has no permission — don't nag.
+    if (_state == ConsentResult.declined) return false;
+
+    // Disclosure already accepted, but the OS still needs the permission.
+    // Show the disclosure once more immediately before the system dialog so
+    // the disclosure and the permission request are back-to-back.
+    if (!context.mounted) return false;
     final shouldProceed =
         await _showLocationPermissionDialog(context, roleNote: roleNote);
     if (!shouldProceed) {
@@ -134,227 +167,22 @@ class LocationConsentService {
     );
   }
 
-  /// Show the premium-looking location permission disclosure dialog.
-  /// Returns true if the user tapped Continue (wants to proceed).
+  /// Show the full-screen prominent disclosure BEFORE the Android permission
+  /// dialog. Returns true if the user tapped Accept.
   Future<bool> _showLocationPermissionDialog(
     BuildContext context, {
     String? roleNote,
   }) async {
-    final result = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (BuildContext dialogContext) {
-        return AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-          ),
-          backgroundColor: const Color(0xFF0A0F1E),
-          titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-          titleTextStyle: GoogleFonts.poppins(
-            fontSize: 20,
-            fontWeight: FontWeight.w800,
-            color: Colors.white,
-          ),
-          contentPadding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-          contentTextStyle: GoogleFonts.poppins(
-            fontSize: 14,
-            color: Colors.white70,
-            height: 1.6,
-          ),
-          actionsPadding: const EdgeInsets.only(bottom: 20, right: 20, left: 20),
-          actionsAlignment: MainAxisAlignment.center,
-          actions: [
-            // Decline / skip — disables location features only.
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              style: TextButton.styleFrom(
-                foregroundColor: Colors.white54,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 24,
-                  vertical: 14,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  side: const BorderSide(color: Colors.white24),
-                ),
-                textStyle: GoogleFonts.poppins(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              child: const Text('Skip / Decline'),
-            ),
-            const SizedBox(width: 12),
-            // Continue — accepts disclosure, then opens Android permission dialog.
-            ElevatedButton(
-              onPressed: () {
-                Navigator.of(dialogContext).pop(true);
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFF97316),
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 32,
-                  vertical: 16,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                elevation: 4,
-                shadowColor: const Color(0xFFF97316).withValues(alpha: 0.45),
-                textStyle: GoogleFonts.poppins(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              child: const Text('Continue'),
-            ),
-          ],
-          content: Container(
-            constraints: const BoxConstraints(
-              maxWidth: 400,
-              minWidth: 300,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 46,
-                      height: 46,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF97316).withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Center(
-                        child: Icon(
-                          Icons.my_location_rounded,
-                          color: const Color(0xFFF97316),
-                          size: 26,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Location Permission Required',
-                            style: GoogleFonts.poppins(
-                              fontSize: 19,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'Read before granting access',
-                            style: GoogleFonts.poppins(
-                              fontSize: 12.5,
-                              color: Colors.white60,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 18),
-                Text(
-                  'Whippy Bois uses your device location to show your current position on the route map and to send proximity alerts.',
-                  style: GoogleFonts.poppins(
-                    fontSize: 14.5,
-                    color: Colors.white70,
-                    height: 1.7,
-                  ),
-                ),
-                if (roleNote != null && roleNote.isNotEmpty) ...[
-                  const SizedBox(height: 14),
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF97316).withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: const Color(0xFFF97316).withValues(alpha: 0.35),
-                      ),
-                    ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Icon(
-                          Icons.info_outline_rounded,
-                          color: Color(0xFFF97316),
-                          size: 18,
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            roleNote,
-                            style: GoogleFonts.poppins(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
-                              color: Colors.white,
-                              height: 1.5,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 16),
-                _infoRow(
-                  'Stored in:',
-                  'Firebase Firestore, temporarily for the duration of the session. Never given to any third party.',
-                ),
-                _infoRow(
-                  'Shared with:',
-                  'Only with online drivers/customers for proximity alerts. Never sold or rented.',
-                ),
-                _infoRow(
-                  'No third parties:',
-                  'No analytics, advertising, or tracking SDK accesses your location.',
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    ) ?? false;
-
-    return result;
-  }
-
-  Widget _infoRow(String label, String body) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            '$label ',
-            style: GoogleFonts.poppins(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              color: const Color(0xFFF97316),
-            ),
-          ),
-          Expanded(
-            child: Text(
-              body,
-              style: GoogleFonts.poppins(
-                fontSize: 13,
-                color: Colors.white70,
-                height: 1.5,
-              ),
-            ),
-          ),
-        ],
+    final result = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (routeContext) => ProminentDisclosureScreen(
+          roleNote: roleNote,
+          onAccept: () => Navigator.of(routeContext).pop(true),
+          onDecline: () => Navigator.of(routeContext).pop(false),
+        ),
       ),
     );
+    return result ?? false;
   }
 }

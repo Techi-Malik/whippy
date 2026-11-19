@@ -1444,16 +1444,20 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen>
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (v && uid != null) {
       // Online hote hi fori ek baar check chalao (bina GPS stream ka wait)
-      try {
-        final pos = await Geolocator.getCurrentPosition(
-          desiredAccuracy: LocationAccuracy.high,
-        );
-        if (mounted) setState(() => _myPos = pos);
-        await DashboardService.updateLocation(pos.latitude, pos.longitude);
-        _checkProximity(pos);
-        debugPrint('🟢 Online → immediate proximity check done');
-      } catch (e) {
-        debugPrint('online immediate check err: $e');
+      if (LocationConsentService().isGrantEnabled) {
+        try {
+          final pos = await Geolocator.getCurrentPosition(
+            desiredAccuracy: LocationAccuracy.high,
+          );
+          if (mounted) setState(() => _myPos = pos);
+          await DashboardService.updateLocation(pos.latitude, pos.longitude);
+          _checkProximity(pos);
+          debugPrint('🟢 Online → immediate proximity check done');
+        } catch (e) {
+          debugPrint('online immediate check err: $e');
+        }
+      } else {
+        debugPrint('Location access not consented — skipping online location');
       }
 
       await DriverTrackingService.start(

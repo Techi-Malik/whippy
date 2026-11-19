@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 
 import 'geocoding_service.dart';
+import 'location_consent_service.dart';
 
 class CustomerStreetTracker {
   static final CustomerStreetTracker _instance = CustomerStreetTracker._internal();
@@ -93,12 +94,7 @@ class CustomerStreetTracker {
   }
 
   Future<bool> _checkLocationConsent() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      return prefs.getString('location_consent_state') == 'granted';
-    } catch (_) {
-      return false;
-    }
+    return LocationConsentService().isGrantEnabled;
   }
 
   Future<void> _loadPersistedState() async {

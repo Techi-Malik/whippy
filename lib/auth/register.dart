@@ -739,9 +739,15 @@ class _RegisterScreenState extends State<RegisterScreen>
       // ✅ Consent gate: location access only after user accepts the prominent
       // disclosure. This satisfies Google Play policy for "Inadequate Prominent
       // Disclosure - Location Data".
+      if (!mounted) return;
       if (!LocationConsentService().isGrantEnabled) {
-        debugPrint('Location access denied by user — skipping registration location capture');
-        return;
+        final ok = await LocationConsentService()
+            .requestPermissionsWithDisclosure(context: context);
+        if (!ok) {
+          _locationController.text = '';
+          debugPrint('Location access denied by user — skipping registration location capture');
+          return;
+        }
       }
 
       LocationPermission perm = await Geolocator.checkPermission();
