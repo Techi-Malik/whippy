@@ -1028,6 +1028,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:intl/intl.dart';
+import 'package:whippy_bois/loyalty/voucher_qr_screen.dart';
 import 'package:whippy_bois/utlis/app_theme.dart';
 
 // ============================================================
@@ -1094,6 +1095,11 @@ class AppNotification {
     if (d['streetId'] != null) extra['streetId'] = d['streetId'];
     if (d['userId'] != null) extra['userId'] = d['userId'];
     if (d['customerId'] != null) extra['customerId'] = d['customerId'];
+    if (d['code'] != null) extra['code'] = d['code'];
+    if (d['voucherId'] != null) extra['voucherId'] = d['voucherId'];
+    if (d['issueId'] != null) extra['issueId'] = d['issueId'];
+    if (d['rewardId'] != null) extra['rewardId'] = d['rewardId'];
+    if (d['referenceId'] != null) extra['referenceId'] = d['referenceId'];
 
     final amountMatch = RegExp(r'(?:Rs\.?|£|\$|€)\s*(\d+)').firstMatch(body);
     if (amountMatch != null) {
@@ -1119,58 +1125,94 @@ class AppNotification {
     );
   }
 
+  /// The promo/voucher code this alert points at, if any.
+  String? get voucherCode {
+    final value = extra['code']?.toString().trim() ?? '';
+    return value.isEmpty ? null : value;
+  }
+
   // ─── Notification types config ───
   Color get color {
     switch (type) {
-      case 'driver_accepted':   return AppColors.accent;
-      case 'driver_coming':     return AppColors.accent;
-      case 'driver_arrived':    return Colors.orange;
-      case 'driver_outside':    return Colors.orange;
-      case 'booking_approved':  return Colors.green;
-      case 'quote_received':    return Colors.green;
-      case 'booking_cancelled': return Colors.red;
-      case 'booking_completed': return Colors.tealAccent;
-      case 'payment':           return Colors.amber;
-      default:                  return AppColors.blue;
+      case 'driver_accepted':
+        return AppColors.accent;
+      case 'driver_coming':
+        return AppColors.accent;
+      case 'driver_arrived':
+        return Colors.orange;
+      case 'driver_outside':
+        return Colors.orange;
+      case 'booking_approved':
+        return Colors.green;
+      case 'quote_received':
+        return Colors.green;
+      case 'booking_cancelled':
+        return Colors.red;
+      case 'booking_completed':
+        return Colors.tealAccent;
+      case 'payment':
+        return Colors.amber;
+      default:
+        return AppColors.blue;
     }
   }
 
   IconData get icon {
     switch (type) {
-      case 'driver_accepted':   return Icons.how_to_reg_rounded;
-      case 'driver_coming':     return Icons.local_shipping_rounded;
-      case 'driver_arrived':    return Icons.location_on_rounded;
-      case 'driver_outside':    return Icons.person_pin_circle_rounded;
-      case 'booking_approved':  return Icons.verified_rounded;
-      case 'quote_received':    return Icons.receipt_long_rounded;
-      case 'booking_cancelled': return Icons.cancel_rounded;
-      case 'booking_completed': return Icons.check_circle_rounded;
-      case 'payment':           return Icons.payments_rounded;
-      default:                  return Icons.notifications_rounded;
+      case 'driver_accepted':
+        return Icons.how_to_reg_rounded;
+      case 'driver_coming':
+        return Icons.local_shipping_rounded;
+      case 'driver_arrived':
+        return Icons.location_on_rounded;
+      case 'driver_outside':
+        return Icons.person_pin_circle_rounded;
+      case 'booking_approved':
+        return Icons.verified_rounded;
+      case 'quote_received':
+        return Icons.receipt_long_rounded;
+      case 'booking_cancelled':
+        return Icons.cancel_rounded;
+      case 'booking_completed':
+        return Icons.check_circle_rounded;
+      case 'payment':
+        return Icons.payments_rounded;
+      default:
+        return Icons.notifications_rounded;
     }
   }
 
   String get typeLabel {
     switch (type) {
-      case 'driver_accepted':   return 'DRIVER';
-      case 'driver_coming':     return 'ON WAY';
-      case 'driver_arrived':    return 'ARRIVED';
-      case 'driver_outside':    return 'OUTSIDE';
-      case 'booking_approved':  return 'APPROVED';
-      case 'quote_received':    return 'QUOTE';
-      case 'booking_cancelled': return 'CANCELLED';
-      case 'booking_completed': return 'DONE';
-      case 'payment':           return 'PAYMENT';
-      default:                  return 'ALERT';
+      case 'driver_accepted':
+        return 'DRIVER';
+      case 'driver_coming':
+        return 'ON WAY';
+      case 'driver_arrived':
+        return 'ARRIVED';
+      case 'driver_outside':
+        return 'OUTSIDE';
+      case 'booking_approved':
+        return 'APPROVED';
+      case 'quote_received':
+        return 'QUOTE';
+      case 'booking_cancelled':
+        return 'CANCELLED';
+      case 'booking_completed':
+        return 'DONE';
+      case 'payment':
+        return 'PAYMENT';
+      default:
+        return 'ALERT';
     }
   }
 
   String get timeAgo {
     final diff = DateTime.now().difference(createdAt);
-    if (diff.inSeconds < 60)   return 'Just now';
-    if (diff.inMinutes < 60)   return '${diff.inMinutes} min ago';
-    if (diff.inHours < 24)     return '${diff.inHours} hr ago';
-    if (diff.inDays < 7)       return '${diff.inDays} days ago';
+    if (diff.inSeconds < 60) return 'Just now';
+    if (diff.inMinutes < 60) return '${diff.inMinutes} min ago';
+    if (diff.inHours < 24) return '${diff.inHours} hr ago';
+    if (diff.inDays < 7) return '${diff.inDays} days ago';
     return DateFormat('dd MMM yyyy').format(createdAt);
   }
 }
@@ -1194,7 +1236,7 @@ class AppNotification {
 //    3. Show only user's notifications
 // ============================================================
 class NotificationsService {
-  static final _db   = FirebaseFirestore.instance;
+  static final _db = FirebaseFirestore.instance;
   static final _auth = FirebaseAuth.instance;
 
   static String? get _uid => _auth.currentUser?.uid;
@@ -1256,8 +1298,7 @@ class NotificationsService {
     // Role separation: admin notifications only show if personally targeted
     // (via userId/customerId). Street/area broadcasts go via FCM push, not
     // the customer's personal inbox.
-    if (data['type'] == 'admin_notification' ||
-        data['audience'] == 'admin') {
+    if (data['type'] == 'admin_notification' || data['audience'] == 'admin') {
       final targetUser = data['userId']?.toString();
       final targetCustomer = data['customerId']?.toString();
       if (targetUser != uid && targetCustomer != uid) return false;
@@ -1403,20 +1444,14 @@ class NotificationsService {
   /// Mark single notification as read
   /// Update 'read' field in global collection
   static Future<void> markRead(String notifId) async {
-    await _db
-        .collection('notifications')
-        .doc(notifId)
-        .update({'read': true});
+    await _db.collection('notifications').doc(notifId).update({'read': true});
   }
 
   /// Mark all as read
   static Future<void> markAllRead(List<AppNotification> list) async {
     final batch = _db.batch();
     for (final n in list.where((n) => !n.isRead)) {
-      batch.update(
-        _db.collection('notifications').doc(n.id),
-        {'read': true},
-      );
+      batch.update(_db.collection('notifications').doc(n.id), {'read': true});
     }
     await batch.commit();
   }
@@ -1455,12 +1490,17 @@ class _NotificationsScreenState extends State<NotificationsScreen>
   void initState() {
     super.initState();
     _animController = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 800));
-    _fadeAnim = Tween<double>(begin: 0, end: 1).animate(
-        CurvedAnimation(parent: _animController, curve: Curves.easeOut));
-    _slideAnim =
-        Tween<Offset>(begin: const Offset(0, 0.3), end: Offset.zero).animate(
-            CurvedAnimation(parent: _animController, curve: Curves.easeOut));
+      vsync: this,
+      duration: const Duration(milliseconds: 800),
+    );
+    _fadeAnim = Tween<double>(
+      begin: 0,
+      end: 1,
+    ).animate(CurvedAnimation(parent: _animController, curve: Curves.easeOut));
+    _slideAnim = Tween<Offset>(
+      begin: const Offset(0, 0.3),
+      end: Offset.zero,
+    ).animate(CurvedAnimation(parent: _animController, curve: Curves.easeOut));
     _animController.forward();
     _listen();
   }
@@ -1475,21 +1515,37 @@ class _NotificationsScreenState extends State<NotificationsScreen>
   void _listen() {
     _sub = NotificationsService.stream().listen(
       (list) {
-        if (mounted) setState(() { _all = list; _isLoading = false; _error = null; });
+        if (mounted)
+          setState(() {
+            _all = list;
+            _isLoading = false;
+            _error = null;
+          });
       },
       onError: (e) {
-        if (mounted) setState(() { _isLoading = false; _error = e.toString(); });
+        if (mounted)
+          setState(() {
+            _isLoading = false;
+            _error = e.toString();
+          });
       },
     );
   }
 
   List<AppNotification> get _filtered {
     switch (_filter) {
-      case 'unread':  return _all.where((n) => !n.isRead).toList();
-      case 'driver':  return _all.where((n) => n.type.contains('driver')).toList();
-      case 'booking': return _all.where((n) =>
-          n.type.contains('booking') || n.type == 'quote_received').toList();
-      default:        return _all;
+      case 'unread':
+        return _all.where((n) => !n.isRead).toList();
+      case 'driver':
+        return _all.where((n) => n.type.contains('driver')).toList();
+      case 'booking':
+        return _all
+            .where(
+              (n) => n.type.contains('booking') || n.type == 'quote_received',
+            )
+            .toList();
+      default:
+        return _all;
     }
   }
 
@@ -1498,6 +1554,16 @@ class _NotificationsScreenState extends State<NotificationsScreen>
   Future<void> _markRead(AppNotification n) async {
     if (n.isRead) return;
     await NotificationsService.markRead(n.id);
+  }
+
+  Future<void> _handleTap(AppNotification n) async {
+    await _markRead(n);
+    final code = n.voucherCode;
+    if (code == null) return;
+    if (!mounted) return;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => VoucherQrScreen(code: code)),
+    );
   }
 
   Future<void> _markAllRead() async {
@@ -1515,13 +1581,15 @@ class _NotificationsScreenState extends State<NotificationsScreen>
 
   void _showSnack(String msg, {bool isError = false}) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(msg, style: GoogleFonts.poppins(fontSize: 13)),
-      backgroundColor: isError ? Colors.red.shade700 : AppColors.accent,
-      behavior: SnackBarBehavior.floating,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      margin: const EdgeInsets.all(16),
-    ));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(msg, style: GoogleFonts.poppins(fontSize: 13)),
+        backgroundColor: isError ? Colors.red.shade700 : AppColors.accent,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        margin: const EdgeInsets.all(16),
+      ),
+    );
   }
 
   // ============================================================
@@ -1540,10 +1608,18 @@ class _NotificationsScreenState extends State<NotificationsScreen>
         ),
         child: Stack(
           children: [
-            _glow(top: -120, left: -120,
-                color: AppColors.accent.withValues(alpha: 0.12), size: 350),
-            _glow(bottom: -100, right: -100,
-                color: AppColors.blue.withValues(alpha: 0.08), size: 300),
+            _glow(
+              top: -120,
+              left: -120,
+              color: AppColors.accent.withValues(alpha: 0.12),
+              size: 350,
+            ),
+            _glow(
+              bottom: -100,
+              right: -100,
+              color: AppColors.blue.withValues(alpha: 0.08),
+              size: 300,
+            ),
             SafeArea(
               child: FadeTransition(
                 opacity: _fadeAnim,
@@ -1561,10 +1637,10 @@ class _NotificationsScreenState extends State<NotificationsScreen>
                         child: _isLoading
                             ? _buildLoader()
                             : _error != null
-                                ? _buildError()
-                                : _filtered.isEmpty
-                                    ? _buildEmpty()
-                                    : _buildList(),
+                            ? _buildError()
+                            : _filtered.isEmpty
+                            ? _buildEmpty()
+                            : _buildList(),
                       ),
                     ],
                   ),
@@ -1587,14 +1663,18 @@ class _NotificationsScreenState extends State<NotificationsScreen>
             GestureDetector(
               onTap: () => Navigator.pop(context),
               child: Container(
-                width: 44, height: 44,
+                width: 44,
+                height: 44,
                 decoration: BoxDecoration(
                   color: AppColors.card,
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(color: AppColors.border),
                 ),
-                child: const Icon(Icons.arrow_back_rounded,
-                    color: AppColors.textPrimary, size: 22),
+                child: const Icon(
+                  Icons.arrow_back_rounded,
+                  color: AppColors.textPrimary,
+                  size: 22,
+                ),
               ),
             ),
             const SizedBox(width: 14),
@@ -1603,14 +1683,21 @@ class _NotificationsScreenState extends State<NotificationsScreen>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Notifications',
-                    style: GoogleFonts.poppins(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary)),
-                Text('${_all.length} total',
-                    style: GoogleFonts.poppins(
-                        fontSize: 11, color: AppColors.textMuted)),
+                Text(
+                  'Notifications',
+                  style: GoogleFonts.poppins(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                Text(
+                  '${_all.length} total',
+                  style: GoogleFonts.poppins(
+                    fontSize: 11,
+                    color: AppColors.textMuted,
+                  ),
+                ),
               ],
             ),
           ),
@@ -1619,23 +1706,33 @@ class _NotificationsScreenState extends State<NotificationsScreen>
             GestureDetector(
               onTap: _markAllRead,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
-                      colors: [AppColors.accent, AppColors.blue]),
+                    colors: [AppColors.accent, AppColors.blue],
+                  ),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.done_all_rounded,
-                        color: Colors.white, size: 14),
+                    const Icon(
+                      Icons.done_all_rounded,
+                      color: Colors.white,
+                      size: 14,
+                    ),
                     const SizedBox(width: 5),
-                    Text('Mark All Read',
-                        style: GoogleFonts.poppins(
-                            fontSize: 11,
-                            color: Colors.white,
-                            fontWeight: FontWeight.w600)),
+                    Text(
+                      'Mark All Read',
+                      style: GoogleFonts.poppins(
+                        fontSize: 11,
+                        color: Colors.white,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -1660,14 +1757,16 @@ class _NotificationsScreenState extends State<NotificationsScreen>
                   : AppColors.card,
               borderRadius: BorderRadius.circular(30),
               border: Border.all(
-                  color: _unreadCount > 0
-                      ? AppColors.accent.withValues(alpha: 0.4)
-                      : AppColors.border),
+                color: _unreadCount > 0
+                    ? AppColors.accent.withValues(alpha: 0.4)
+                    : AppColors.border,
+              ),
             ),
             child: Row(
               children: [
                 Container(
-                  width: 8, height: 8,
+                  width: 8,
+                  height: 8,
                   decoration: BoxDecoration(
                     color: _unreadCount > 0 ? AppColors.accent : Colors.grey,
                     shape: BoxShape.circle,
@@ -1675,15 +1774,14 @@ class _NotificationsScreenState extends State<NotificationsScreen>
                 ),
                 const SizedBox(width: 8),
                 Text(
-                  _unreadCount > 0
-                      ? '$_unreadCount unread'
-                      : 'All read ✓',
+                  _unreadCount > 0 ? '$_unreadCount unread' : 'All read ✓',
                   style: GoogleFonts.poppins(
-                      fontSize: 12,
-                      color: _unreadCount > 0
-                          ? AppColors.accent
-                          : AppColors.textMuted,
-                      fontWeight: FontWeight.w600),
+                    fontSize: 12,
+                    color: _unreadCount > 0
+                        ? AppColors.accent
+                        : AppColors.textMuted,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ],
             ),
@@ -1693,7 +1791,9 @@ class _NotificationsScreenState extends State<NotificationsScreen>
           Text(
             '${_all.length} notifications',
             style: GoogleFonts.poppins(
-                fontSize: 11, color: AppColors.textMuted),
+              fontSize: 11,
+              color: AppColors.textMuted,
+            ),
           ),
         ],
       ),
@@ -1722,14 +1822,16 @@ class _NotificationsScreenState extends State<NotificationsScreen>
           final count = key == 'all'
               ? _all.length
               : key == 'unread'
-                  ? _unreadCount
-                  : key == 'driver'
-                      ? _all.where((n) => n.type.contains('driver')).length
-                      : _all
-                          .where((n) =>
-                              n.type.contains('booking') ||
-                              n.type == 'quote_received')
-                          .length;
+              ? _unreadCount
+              : key == 'driver'
+              ? _all.where((n) => n.type.contains('driver')).length
+              : _all
+                    .where(
+                      (n) =>
+                          n.type.contains('booking') ||
+                          n.type == 'quote_received',
+                    )
+                    .length;
 
           return GestureDetector(
             onTap: () => setState(() => _filter = key),
@@ -1739,56 +1841,64 @@ class _NotificationsScreenState extends State<NotificationsScreen>
               decoration: BoxDecoration(
                 gradient: isSelected
                     ? const LinearGradient(
-                        colors: [AppColors.accent, AppColors.blue])
+                        colors: [AppColors.accent, AppColors.blue],
+                      )
                     : null,
                 color: isSelected ? null : AppColors.card,
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(
-                    color:
-                        isSelected ? Colors.transparent : AppColors.border),
+                  color: isSelected ? Colors.transparent : AppColors.border,
+                ),
                 boxShadow: isSelected
                     ? [
                         BoxShadow(
-                            color: AppColors.accent.withValues(alpha: 0.3),
-                            blurRadius: 10,
-                            offset: const Offset(0, 3))
+                          color: AppColors.accent.withValues(alpha: 0.3),
+                          blurRadius: 10,
+                          offset: const Offset(0, 3),
+                        ),
                       ]
                     : [],
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(icon,
-                      size: 13,
-                      color: isSelected ? Colors.white : AppColors.textMuted),
+                  Icon(
+                    icon,
+                    size: 13,
+                    color: isSelected ? Colors.white : AppColors.textMuted,
+                  ),
                   const SizedBox(width: 5),
-                  Text(label,
-                      style: GoogleFonts.poppins(
-                          fontSize: 11,
-                          fontWeight: isSelected
-                              ? FontWeight.w600
-                              : FontWeight.w400,
-                          color: isSelected
-                              ? Colors.white
-                              : AppColors.textMuted)),
+                  Text(
+                    label,
+                    style: GoogleFonts.poppins(
+                      fontSize: 11,
+                      fontWeight: isSelected
+                          ? FontWeight.w600
+                          : FontWeight.w400,
+                      color: isSelected ? Colors.white : AppColors.textMuted,
+                    ),
+                  ),
                   if (count > 0) ...[
                     const SizedBox(width: 4),
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 5, vertical: 1),
+                        horizontal: 5,
+                        vertical: 1,
+                      ),
                       decoration: BoxDecoration(
                         color: isSelected
                             ? Colors.white.withValues(alpha: 0.25)
                             : AppColors.accent.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: Text('$count',
-                          style: GoogleFonts.poppins(
-                              fontSize: 9,
-                              fontWeight: FontWeight.w700,
-                              color: isSelected
-                                  ? Colors.white
-                                  : AppColors.accent)),
+                      child: Text(
+                        '$count',
+                        style: GoogleFonts.poppins(
+                          fontSize: 9,
+                          fontWeight: FontWeight.w700,
+                          color: isSelected ? Colors.white : AppColors.accent,
+                        ),
+                      ),
                     ),
                   ],
                 ],
@@ -1813,8 +1923,10 @@ class _NotificationsScreenState extends State<NotificationsScreen>
           duration: Duration(milliseconds: 250 + (i * 50)),
           builder: (_, v, child) => Opacity(
             opacity: v,
-            child:
-                Transform.translate(offset: Offset(0, 16 * (1 - v)), child: child),
+            child: Transform.translate(
+              offset: Offset(0, 16 * (1 - v)),
+              child: child,
+            ),
           ),
           child: _buildNotifCard(n),
         );
@@ -1835,18 +1947,19 @@ class _NotificationsScreenState extends State<NotificationsScreen>
           borderRadius: BorderRadius.circular(20),
           border: Border.all(color: Colors.red.withValues(alpha: 0.3)),
         ),
-        child: const Icon(Icons.delete_outline_rounded,
-            color: Colors.red, size: 22),
+        child: const Icon(
+          Icons.delete_outline_rounded,
+          color: Colors.red,
+          size: 22,
+        ),
       ),
       onDismissed: (_) => _deleteNotif(n),
       child: GestureDetector(
-        onTap: () => _markRead(n),
+        onTap: () => _handleTap(n),
         child: Container(
           margin: const EdgeInsets.only(bottom: 12),
           decoration: BoxDecoration(
-            color: !n.isRead
-                ? n.color.withValues(alpha: 0.05)
-                : AppColors.card,
+            color: !n.isRead ? n.color.withValues(alpha: 0.05) : AppColors.card,
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
               color: !n.isRead
@@ -1856,11 +1969,12 @@ class _NotificationsScreenState extends State<NotificationsScreen>
             ),
             boxShadow: [
               BoxShadow(
-                  color: !n.isRead
-                      ? n.color.withValues(alpha: 0.1)
-                      : Colors.black.withValues(alpha: 0.2),
-                  blurRadius: 16,
-                  offset: const Offset(0, 5)),
+                color: !n.isRead
+                    ? n.color.withValues(alpha: 0.1)
+                    : Colors.black.withValues(alpha: 0.2),
+                blurRadius: 16,
+                offset: const Offset(0, 5),
+              ),
             ],
           ),
           child: Padding(
@@ -1873,10 +1987,12 @@ class _NotificationsScreenState extends State<NotificationsScreen>
                   width: 46,
                   height: 46,
                   decoration: BoxDecoration(
-                    gradient: LinearGradient(colors: [
-                      n.color.withValues(alpha: 0.2),
-                      n.color.withValues(alpha: 0.08),
-                    ]),
+                    gradient: LinearGradient(
+                      colors: [
+                        n.color.withValues(alpha: 0.2),
+                        n.color.withValues(alpha: 0.08),
+                      ],
+                    ),
                     borderRadius: BorderRadius.circular(14),
                   ),
                   child: Icon(n.icon, color: n.color, size: 22),
@@ -1888,33 +2004,42 @@ class _NotificationsScreenState extends State<NotificationsScreen>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(children: [
-                        Expanded(
-                          child: Text(n.title,
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              n.title,
                               style: GoogleFonts.poppins(
-                                  fontSize: 14,
-                                  fontWeight: !n.isRead
-                                      ? FontWeight.w700
-                                      : FontWeight.w500,
-                                  color: AppColors.textPrimary)),
-                        ),
-                        // Unread dot
-                        if (!n.isRead)
-                          Container(
-                            width: 8,
-                            height: 8,
-                            decoration: BoxDecoration(
-                              color: n.color,
-                              shape: BoxShape.circle,
+                                fontSize: 14,
+                                fontWeight: !n.isRead
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                                color: AppColors.textPrimary,
+                              ),
                             ),
                           ),
-                      ]),
+                          // Unread dot
+                          if (!n.isRead)
+                            Container(
+                              width: 8,
+                              height: 8,
+                              decoration: BoxDecoration(
+                                color: n.color,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                        ],
+                      ),
                       const SizedBox(height: 4),
-                      Text(n.message,
-                          style: GoogleFonts.poppins(
-                              fontSize: 12, color: AppColors.textMuted),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis),
+                      Text(
+                        n.message,
+                        style: GoogleFonts.poppins(
+                          fontSize: 12,
+                          color: AppColors.textMuted,
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
 
                       // ── Extra info (quote amount, driver name etc) ──
                       if (n.extra.isNotEmpty) ...[
@@ -1923,31 +2048,42 @@ class _NotificationsScreenState extends State<NotificationsScreen>
                       ],
 
                       const SizedBox(height: 8),
-                      Row(children: [
-                        Icon(Icons.access_time_rounded,
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.access_time_rounded,
                             size: 11,
-                            color: AppColors.textMuted.withValues(alpha: 0.6)),
-                        const SizedBox(width: 4),
-                        Text(n.timeAgo,
-                            style: GoogleFonts.poppins(
-                                fontSize: 10,
-                                color:
-                                    AppColors.textMuted.withValues(alpha: 0.6))),
-                        const SizedBox(width: 10),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 7, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: n.color.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(8),
+                            color: AppColors.textMuted.withValues(alpha: 0.6),
                           ),
-                          child: Text(n.typeLabel,
+                          const SizedBox(width: 4),
+                          Text(
+                            n.timeAgo,
+                            style: GoogleFonts.poppins(
+                              fontSize: 10,
+                              color: AppColors.textMuted.withValues(alpha: 0.6),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: n.color.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              n.typeLabel,
                               style: GoogleFonts.poppins(
-                                  fontSize: 9,
-                                  color: n.color,
-                                  fontWeight: FontWeight.w700)),
-                        ),
-                      ]),
+                                fontSize: 9,
+                                color: n.color,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ],
                   ),
                 ),
@@ -1973,16 +2109,24 @@ class _NotificationsScreenState extends State<NotificationsScreen>
           borderRadius: BorderRadius.circular(10),
           border: Border.all(color: Colors.green.withValues(alpha: 0.2)),
         ),
-        child: Row(children: [
-          const Icon(Icons.receipt_long_rounded,
-              size: 13, color: Colors.green),
-          const SizedBox(width: 6),
-          Text('Quote: £$amount',
+        child: Row(
+          children: [
+            const Icon(
+              Icons.receipt_long_rounded,
+              size: 13,
+              color: Colors.green,
+            ),
+            const SizedBox(width: 6),
+            Text(
+              'Quote: £$amount',
               style: GoogleFonts.poppins(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.green)),
-        ]),
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: Colors.green,
+              ),
+            ),
+          ],
+        ),
       );
     }
 
@@ -1995,29 +2139,39 @@ class _NotificationsScreenState extends State<NotificationsScreen>
           borderRadius: BorderRadius.circular(10),
           border: Border.all(color: AppColors.accent.withValues(alpha: 0.2)),
         ),
-        child: Row(children: [
-          if (extra.containsKey('driverName')) ...[
-            const Icon(Icons.person_rounded,
-                size: 13, color: AppColors.accent),
-            const SizedBox(width: 5),
-            Text(extra['driverName'],
+        child: Row(
+          children: [
+            if (extra.containsKey('driverName')) ...[
+              const Icon(
+                Icons.person_rounded,
+                size: 13,
+                color: AppColors.accent,
+              ),
+              const SizedBox(width: 5),
+              Text(
+                extra['driverName'],
                 style: GoogleFonts.poppins(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary)),
-          ],
-          if (extra.containsKey('eta')) ...[
-            const SizedBox(width: 10),
-            const Icon(Icons.timer_rounded,
-                size: 13, color: Colors.orange),
-            const SizedBox(width: 4),
-            Text('${extra['eta']} min',
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+            ],
+            if (extra.containsKey('eta')) ...[
+              const SizedBox(width: 10),
+              const Icon(Icons.timer_rounded, size: 13, color: Colors.orange),
+              const SizedBox(width: 4),
+              Text(
+                '${extra['eta']} min',
                 style: GoogleFonts.poppins(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.orange)),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.orange,
+                ),
+              ),
+            ],
           ],
-        ]),
+        ),
       );
     }
 
@@ -2030,15 +2184,20 @@ class _NotificationsScreenState extends State<NotificationsScreen>
           borderRadius: BorderRadius.circular(10),
           border: Border.all(color: AppColors.blue.withValues(alpha: 0.2)),
         ),
-        child: Row(children: [
-          const Icon(Icons.event_rounded, size: 13, color: AppColors.blue),
-          const SizedBox(width: 6),
-          Text(extra['eventType'],
+        child: Row(
+          children: [
+            const Icon(Icons.event_rounded, size: 13, color: AppColors.blue),
+            const SizedBox(width: 6),
+            Text(
+              extra['eventType'],
               style: GoogleFonts.poppins(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textPrimary)),
-        ]),
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary,
+              ),
+            ),
+          ],
+        ),
       );
     }
 
@@ -2062,14 +2221,18 @@ class _NotificationsScreenState extends State<NotificationsScreen>
                 border: Border.all(color: AppColors.border),
               ),
               child: const Center(
-                  child: Text('🔔', style: TextStyle(fontSize: 32))),
+                child: Text('🔔', style: TextStyle(fontSize: 32)),
+              ),
             ),
             const SizedBox(height: 20),
-            Text('No Notifications',
-                style: GoogleFonts.poppins(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary)),
+            Text(
+              'No Notifications',
+              style: GoogleFonts.poppins(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              ),
+            ),
             const SizedBox(height: 8),
             Text(
               _filter == 'all'
@@ -2077,7 +2240,9 @@ class _NotificationsScreenState extends State<NotificationsScreen>
                   : 'No notifications in this category',
               textAlign: TextAlign.center,
               style: GoogleFonts.poppins(
-                  fontSize: 12, color: AppColors.textMuted),
+                fontSize: 12,
+                color: AppColors.textMuted,
+              ),
             ),
             if (_filter != 'all') ...[
               const SizedBox(height: 16),
@@ -2085,17 +2250,23 @@ class _NotificationsScreenState extends State<NotificationsScreen>
                 onTap: () => setState(() => _filter = 'all'),
                 child: Container(
                   padding: const EdgeInsets.symmetric(
-                      horizontal: 20, vertical: 10),
+                    horizontal: 20,
+                    vertical: 10,
+                  ),
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
-                        colors: [AppColors.accent, AppColors.blue]),
+                      colors: [AppColors.accent, AppColors.blue],
+                    ),
                     borderRadius: BorderRadius.circular(24),
                   ),
-                  child: Text('Show All',
-                      style: GoogleFonts.poppins(
-                          fontSize: 12,
-                          color: Colors.white,
-                          fontWeight: FontWeight.w600)),
+                  child: Text(
+                    'Show All',
+                    style: GoogleFonts.poppins(
+                      fontSize: 12,
+                      color: Colors.white,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -2113,9 +2284,13 @@ class _NotificationsScreenState extends State<NotificationsScreen>
         children: [
           const CircularProgressIndicator(color: AppColors.accent),
           const SizedBox(height: 14),
-          Text('Loading notifications...',
-              style: GoogleFonts.poppins(
-                  fontSize: 13, color: AppColors.textMuted)),
+          Text(
+            'Loading notifications...',
+            style: GoogleFonts.poppins(
+              fontSize: 13,
+              color: AppColors.textMuted,
+            ),
+          ),
         ],
       ),
     );
@@ -2133,44 +2308,63 @@ class _NotificationsScreenState extends State<NotificationsScreen>
               width: 70,
               height: 70,
               decoration: BoxDecoration(
-                  color: Colors.red.withValues(alpha: 0.1),
-                  shape: BoxShape.circle,
-                  border:
-                      Border.all(color: Colors.red.withValues(alpha: 0.3))),
-              child: const Icon(Icons.error_outline,
-                  color: Colors.red, size: 32),
+                color: Colors.red.withValues(alpha: 0.1),
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.red.withValues(alpha: 0.3)),
+              ),
+              child: const Icon(
+                Icons.error_outline,
+                color: Colors.red,
+                size: 32,
+              ),
             ),
             const SizedBox(height: 16),
-            Text('Something Went Wrong',
-                style: GoogleFonts.poppins(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary)),
+            Text(
+              'Something Went Wrong',
+              style: GoogleFonts.poppins(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              ),
+            ),
             const SizedBox(height: 6),
-            Text(_error ?? '',
-                textAlign: TextAlign.center,
-                style: GoogleFonts.poppins(
-                    fontSize: 10, color: AppColors.textMuted)),
+            Text(
+              _error ?? '',
+              textAlign: TextAlign.center,
+              style: GoogleFonts.poppins(
+                fontSize: 10,
+                color: AppColors.textMuted,
+              ),
+            ),
             const SizedBox(height: 16),
             GestureDetector(
               onTap: () {
-                setState(() { _isLoading = true; _error = null; });
+                setState(() {
+                  _isLoading = true;
+                  _error = null;
+                });
                 _sub?.cancel();
                 _listen();
               },
               child: Container(
                 padding: const EdgeInsets.symmetric(
-                    horizontal: 20, vertical: 10),
+                  horizontal: 20,
+                  vertical: 10,
+                ),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
-                      colors: [AppColors.accent, AppColors.blue]),
+                    colors: [AppColors.accent, AppColors.blue],
+                  ),
                   borderRadius: BorderRadius.circular(24),
                 ),
-                child: Text('Try Again',
-                    style: GoogleFonts.poppins(
-                        fontSize: 12,
-                        color: Colors.white,
-                        fontWeight: FontWeight.w600)),
+                child: Text(
+                  'Try Again',
+                  style: GoogleFonts.poppins(
+                    fontSize: 12,
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ),
             ),
           ],
@@ -2179,12 +2373,22 @@ class _NotificationsScreenState extends State<NotificationsScreen>
     );
   }
 
-  Widget _glow({double? top, double? bottom, double? left, double? right,
-      required Color color, required double size}) {
+  Widget _glow({
+    double? top,
+    double? bottom,
+    double? left,
+    double? right,
+    required Color color,
+    required double size,
+  }) {
     return Positioned(
-      top: top, bottom: bottom, left: left, right: right,
+      top: top,
+      bottom: bottom,
+      left: left,
+      right: right,
       child: Container(
-        width: size, height: size,
+        width: size,
+        height: size,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           gradient: RadialGradient(colors: [color, Colors.transparent]),

@@ -6,7 +6,6 @@ import 'package:whippy_bois/utlis/location_consent_service.dart';
 // import 'package:whippy_bois/customer_app/home.dart';
 // import 'package:whippy_bois/utlis/app_theme.dart';
 
-
 // class RegisterScreen extends StatefulWidget {
 //   const RegisterScreen({super.key});
 
@@ -552,8 +551,9 @@ import 'package:whippy_bois/utlis/location_consent_service.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:whippy_bois/auth/role_login.dart';
-import 'package:whippy_bois/customer_app/cus_main_screen.dart'; 
+import 'package:whippy_bois/customer_app/cus_main_screen.dart';
 import 'package:whippy_bois/customer_app/home.dart';
+import 'package:whippy_bois/loyalty/loyalty_service.dart';
 import 'package:whippy_bois/utlis/app_theme.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -581,6 +581,7 @@ class _RegisterScreenState extends State<RegisterScreen>
   final _cityController = TextEditingController();
   final _postalCodeController = TextEditingController();
   final _locationController = TextEditingController();
+  final _referralController = TextEditingController();
   double? _capturedLat;
   double? _capturedLng;
 
@@ -597,9 +598,10 @@ class _RegisterScreenState extends State<RegisterScreen>
       vsync: this,
       duration: const Duration(milliseconds: 600),
     );
-    _fadeAnim = Tween<double>(begin: 0, end: 1).animate(
-      CurvedAnimation(parent: _animController, curve: Curves.easeOut),
-    );
+    _fadeAnim = Tween<double>(
+      begin: 0,
+      end: 1,
+    ).animate(CurvedAnimation(parent: _animController, curve: Curves.easeOut));
     _animController.forward();
     // Auto-capture GPS once the screen is up so Firestore location is a real
     // GeoPoint (used by driver's 100m proximity check).
@@ -618,6 +620,7 @@ class _RegisterScreenState extends State<RegisterScreen>
     _cityController.dispose();
     _postalCodeController.dispose();
     _locationController.dispose();
+    _referralController.dispose();
     super.dispose();
   }
 
@@ -633,7 +636,9 @@ class _RegisterScreenState extends State<RegisterScreen>
           ),
           backgroundColor: AppColors.accentDark,
           behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
         ),
       );
       return;
@@ -643,10 +648,11 @@ class _RegisterScreenState extends State<RegisterScreen>
 
     try {
       // 🔥 Step 1: Create user in Firebase Auth
-      UserCredential userCredential = await _auth.createUserWithEmailAndPassword(
-        email: _emailController.text.trim(),
-        password: _passwordController.text,
-      );
+      UserCredential userCredential = await _auth
+          .createUserWithEmailAndPassword(
+            email: _emailController.text.trim(),
+            password: _passwordController.text,
+          );
 
       User? user = userCredential.user;
 
@@ -665,14 +671,35 @@ class _RegisterScreenState extends State<RegisterScreen>
               : _streetController.text.trim(),
           'postalCode': _postalCodeController.text,
           // Real GPS point — driver's 100m proximity check reads this
-          'location':
-              _capturedLat != null && _capturedLng != null
-                  ? GeoPoint(_capturedLat!, _capturedLng!)
-                  : null,
+          'location': _capturedLat != null && _capturedLng != null
+              ? GeoPoint(_capturedLat!, _capturedLng!)
+              : null,
           'createdAt': FieldValue.serverTimestamp(),
           'updatedAt': FieldValue.serverTimestamp(),
           'isActive': true,
         });
+
+        // Referral: link this account to whoever invited them, and make sure
+        // the new account has its own code to share with friends. Never let
+        // referral plumbing block account creation.
+        try {
+          final enteredReferral = _referralController.text.trim().toUpperCase();
+          if (enteredReferral.isNotEmpty) {
+            final referrerId = await LoyaltyService.resolveReferralCode(
+              enteredReferral,
+            );
+            if (referrerId != null && referrerId != user.uid) {
+              await _firestore.collection('customers').doc(user.uid).update({
+                'referredByCustomerId': referrerId,
+                'referredByCode': enteredReferral,
+                'referralRewardApplied': false,
+              });
+            }
+          }
+          await LoyaltyService.ensureReferralCode(user.uid);
+        } catch (e) {
+          debugPrint('Referral setup skipped: $e');
+        }
 
         // 🔥 Step 3: Show success message
         if (mounted) {
@@ -696,7 +723,7 @@ class _RegisterScreenState extends State<RegisterScreen>
       }
     } on FirebaseAuthException catch (e) {
       setState(() => _isLoading = false);
-      
+
       String errorMessage = 'Registration failed';
       if (e.code == 'email-already-in-use') {
         errorMessage = 'Email already in use';
@@ -705,7 +732,7 @@ class _RegisterScreenState extends State<RegisterScreen>
       } else if (e.code == 'invalid-email') {
         errorMessage = 'Invalid email address';
       }
-      
+
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(errorMessage),
@@ -745,7 +772,9 @@ class _RegisterScreenState extends State<RegisterScreen>
             .requestPermissionsWithDisclosure(context: context);
         if (!ok) {
           _locationController.text = '';
-          debugPrint('Location access denied by user — skipping registration location capture');
+          debugPrint(
+            'Location access denied by user — skipping registration location capture',
+          );
           return;
         }
       }
@@ -803,8 +832,16 @@ class _RegisterScreenState extends State<RegisterScreen>
         ),
         child: Stack(
           children: [
-            _buildBgGlow(top: -100, right: -100, color: AppColors.blue.withValues(alpha: 0.08)),
-            _buildBgGlow(bottom: -100, left: -80, color: AppColors.accent.withValues(alpha: 0.08)),
+            _buildBgGlow(
+              top: -100,
+              right: -100,
+              color: AppColors.blue.withValues(alpha: 0.08),
+            ),
+            _buildBgGlow(
+              bottom: -100,
+              left: -80,
+              color: AppColors.accent.withValues(alpha: 0.08),
+            ),
             SafeArea(
               child: FadeTransition(
                 opacity: _fadeAnim,
@@ -934,7 +971,10 @@ class _RegisterScreenState extends State<RegisterScreen>
           const SizedBox(height: 4),
           Text(
             'Get notified when our van is nearby!',
-            style: GoogleFonts.poppins(fontSize: 13, color: AppColors.textMuted),
+            style: GoogleFonts.poppins(
+              fontSize: 13,
+              color: AppColors.textMuted,
+            ),
           ),
           const SizedBox(height: 24),
 
@@ -1024,7 +1064,28 @@ class _RegisterScreenState extends State<RegisterScreen>
           const SizedBox(height: 4),
           Text(
             'Use letters, numbers & symbols for a stronger password',
-            style: GoogleFonts.poppins(fontSize: 11, color: AppColors.textMuted),
+            style: GoogleFonts.poppins(
+              fontSize: 11,
+              color: AppColors.textMuted,
+            ),
+          ),
+
+          // ── Referral ───────────────────────────────────────────
+          const SizedBox(height: 20),
+          VanGoTextField(
+            label: 'Referral Code (Optional)',
+            hint: "Enter a friend's code",
+            prefixIcon: Icons.card_giftcard_rounded,
+            controller: _referralController,
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Got a code from a friend? Add it here: you start with 2 visits '
+            'on your first scan, and your friend earns a bonus visit.',
+            style: GoogleFonts.poppins(
+              fontSize: 11,
+              color: AppColors.textMuted,
+            ),
           ),
 
           // ── Address Info ───────────────────────────────────────
@@ -1122,8 +1183,11 @@ class _RegisterScreenState extends State<RegisterScreen>
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.my_location_rounded,
-                          color: AppColors.accent, size: 20),
+                      const Icon(
+                        Icons.my_location_rounded,
+                        color: AppColors.accent,
+                        size: 20,
+                      ),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
@@ -1138,8 +1202,11 @@ class _RegisterScreenState extends State<RegisterScreen>
                           ),
                         ),
                       ),
-                      const Icon(Icons.gps_fixed_rounded,
-                          color: AppColors.textMuted, size: 16),
+                      const Icon(
+                        Icons.gps_fixed_rounded,
+                        color: AppColors.textMuted,
+                        size: 16,
+                      ),
                     ],
                   ),
                 ),
@@ -1173,7 +1240,9 @@ class _RegisterScreenState extends State<RegisterScreen>
                   child: RichText(
                     text: TextSpan(
                       style: GoogleFonts.poppins(
-                          fontSize: 12, color: AppColors.textMuted),
+                        fontSize: 12,
+                        color: AppColors.textMuted,
+                      ),
                       children: [
                         const TextSpan(text: 'I agree to the '),
                         TextSpan(

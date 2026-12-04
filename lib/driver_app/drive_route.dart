@@ -2992,16 +2992,21 @@ class DriverLocationService {
       return false;
     }
     try {
-      bool serviceEnabled = await Geolocator.isLocationServiceEnabled()
-          .timeout(const Duration(seconds: 5), onTimeout: () => false);
+      bool serviceEnabled = await Geolocator.isLocationServiceEnabled().timeout(
+        const Duration(seconds: 5),
+        onTimeout: () => false,
+      );
       if (!serviceEnabled) return false;
       LocationPermission permission = await Geolocator.checkPermission()
-          .timeout(const Duration(seconds: 5),
-              onTimeout: () => LocationPermission.denied);
+          .timeout(
+            const Duration(seconds: 5),
+            onTimeout: () => LocationPermission.denied,
+          );
       if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission()
-            .timeout(const Duration(seconds: 30),
-                onTimeout: () => LocationPermission.denied);
+        permission = await Geolocator.requestPermission().timeout(
+          const Duration(seconds: 30),
+          onTimeout: () => LocationPermission.denied,
+        );
         if (permission == LocationPermission.denied) return false;
       }
       if (permission == LocationPermission.deniedForever) return false;
@@ -3088,6 +3093,9 @@ class RouteFirebaseService {
 
   static Future<ActiveRoute> startRoute({
     required List<StreetModel> selectedStreets,
+    required String windowStart,
+    required String windowEnd,
+    required String dateKey,
   }) async {
     final user = _auth.currentUser;
     if (user == null) throw Exception('Not authenticated');
@@ -3108,6 +3116,9 @@ class RouteFirebaseService {
       'selectedAreas': selectedStreets.map((s) => s.area).toSet().toList(),
       'completedStreetIds': [],
       'status': 'active',
+      'timeWindowStart': windowStart,
+      'timeWindowEnd': windowEnd,
+      'dateKey': dateKey,
       'totalNotificationsSent': 0,
       'totalResponses': 0,
       'startedAt': FieldValue.serverTimestamp(),
@@ -3134,20 +3145,25 @@ class RouteFirebaseService {
     final itemsText = itemNames.isNotEmpty
         ? itemNames.take(4).join(', ')
         : 'Fresh items';
+    final windowLabel = _windowLabel(windowStart, windowEnd);
 
     int notifCount = 0;
     for (final street in selectedStreets) {
+      final title = '🚚 Driver coming to ${street.area}';
+      final body =
+          '$driverName will be on ${street.name} today between $windowLabel.\n🛒 In the van: $itemsText';
       final success = await FcmV1Service.sendToTopic(
         topic: 'street_${street.id}',
-        title: '🚚 Driver is heading to ${street.area}!',
-        body:
-            '$driverName is coming to ${street.name} today.\n🛒 In the van: $itemsText',
+        title: title,
+        body: body,
         data: {
           'type': 'driver_notification',
           'routeId': routeRef.id,
           'streetId': street.id,
           'driverName': driverName,
           'streetName': street.name,
+          'windowStart': windowStart,
+          'windowEnd': windowEnd,
           'vanItems': itemNames.join(','),
           'action': 'show_response_screen',
         },
@@ -3165,9 +3181,10 @@ class RouteFirebaseService {
         streetArea: street.area,
         routeId: routeRef.id,
         driverName: driverName,
-        title: '🚚 Driver is heading to ${street.area}!',
-        body:
-            '$driverName is coming to ${street.name} today.\n🛒 In the van: $itemsText',
+        title: title,
+        body: body,
+        windowStart: windowStart,
+        windowEnd: windowEnd,
       );
       notifCount += fanOut;
 
@@ -3178,11 +3195,13 @@ class RouteFirebaseService {
         'area': street.area,
         'senderDriverId': user.uid,
         'driverName': driverName,
-        'message': '🚚 $driverName is coming to ${street.name} today!',
-        'title': '🚚 Driver is heading to ${street.area}!',
-        'body':
-            '$driverName is coming to ${street.name} today.\n🛒 In the van: $itemsText',
+        'message':
+            '🚚 $driverName is coming to ${street.name} today between $windowLabel.',
+        'title': title,
+        'body': body,
         'type': 'driver_coming',
+        'windowStart': windowStart,
+        'windowEnd': windowEnd,
         'audience': 'customer',
         'forCustomer': true,
         'forDriver': false,
@@ -3218,10 +3237,14 @@ class RouteFirebaseService {
     required String driverName,
     required String title,
     required String body,
+    required String windowStart,
+    required String windowEnd,
   }) async {
     try {
-      final customersSnap =
-          await _db.collection('customers').where('isActive', isEqualTo: true).get();
+      final customersSnap = await _db
+          .collection('customers')
+          .where('isActive', isEqualTo: true)
+          .get();
 
       final data = <String, String>{
         'type': 'driver_notification',
@@ -3229,6 +3252,8 @@ class RouteFirebaseService {
         'streetId': streetId,
         'streetName': streetName,
         'driverName': driverName,
+        'windowStart': windowStart,
+        'windowEnd': windowEnd,
         'action': 'show_response_screen',
       };
 
@@ -3238,12 +3263,17 @@ class RouteFirebaseService {
 
       for (final doc in customersSnap.docs) {
         final d = doc.data();
-        final custArea =
-            (d['area'] ?? d['city'] ?? '').toString().toLowerCase().trim();
-        final custStreet =
-            (d['street'] ?? d['streetName'] ?? '').toString().toLowerCase().trim();
+        final custArea = (d['area'] ?? d['city'] ?? '')
+            .toString()
+            .toLowerCase()
+            .trim();
+        final custStreet = (d['street'] ?? d['streetName'] ?? '')
+            .toString()
+            .toLowerCase()
+            .trim();
 
-        final onThisStreet = (areaLower.isNotEmpty && custArea == areaLower) ||
+        final onThisStreet =
+            (areaLower.isNotEmpty && custArea == areaLower) ||
             (nameLower.isNotEmpty && custStreet == nameLower);
         if (!onThisStreet) continue;
 
@@ -3328,6 +3358,20 @@ class RouteFirebaseService {
               : ActiveRoute.fromFirestore(snap.docs.first),
         );
   }
+
+  static String _windowLabel(String start, String end) {
+    return '${_prettyTime(start)} to ${_prettyTime(end)}';
+  }
+
+  static String _prettyTime(String value) {
+    final parts = value.split(':');
+    if (parts.length != 2) return value;
+    final hour = int.tryParse(parts[0]);
+    final minute = int.tryParse(parts[1]);
+    if (hour == null || minute == null) return value;
+    final displayHour = hour % 12 == 0 ? 12 : hour % 12;
+    return '$displayHour:${minute.toString().padLeft(2, '0')} ${hour >= 12 ? 'PM' : 'AM'}';
+  }
 }
 
 // ============================================================
@@ -3355,6 +3399,9 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
   bool _isEndingRoute = false;
   bool _locationPermissionGranted = false;
   String? _streetsError;
+
+  TimeOfDay _windowStart = const TimeOfDay(hour: 14, minute: 0);
+  TimeOfDay _windowEnd = const TimeOfDay(hour: 14, minute: 30);
 
   List<StreetModel> _streets = [];
   final Set<String> _selectedStreetIds = {};
@@ -3609,10 +3656,19 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
       _showSnack('Please select at least one street', isError: true);
       return;
     }
+    final startMinutes = _windowStart.hour * 60 + _windowStart.minute;
+    final endMinutes = _windowEnd.hour * 60 + _windowEnd.minute;
+    if (endMinutes <= startMinutes) {
+      _showSnack('End time must be after start time', isError: true);
+      return;
+    }
     setState(() => _isStartingRoute = true);
     try {
       final route = await RouteFirebaseService.startRoute(
         selectedStreets: selected,
+        windowStart: _timeToStorage(_windowStart),
+        windowEnd: _timeToStorage(_windowEnd),
+        dateKey: _dateKey(DateTime.now()),
       );
 
       if (_driverPosition != null) {
@@ -3632,7 +3688,7 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
           _selectedTab = 1;
         });
         _showSnack(
-          '✅ Route started! ${route.totalNotificationsSent} customers notified.',
+          '✅ Route started! ${route.totalNotificationsSent} customers notified. (${_windowStart.format(context)} - ${_windowEnd.format(context)})',
         );
         _listenToCustomers(route.id);
         if (selected.isNotEmpty) {
@@ -3740,8 +3796,7 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
                   child: Column(
                     children: [
                       _buildHeader(),
-                      if (!_locationPermissionGranted)
-                        _buildLocationHint(),
+                      if (!_locationPermissionGranted) _buildLocationHint(),
                       if (_activeRoute != null) _buildActiveBanner(),
                       _buildTabBar(),
                       const SizedBox(height: 4),
@@ -3828,8 +3883,11 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             child: Row(
               children: [
-                const Icon(Icons.location_off_rounded,
-                    color: Colors.orange, size: 18),
+                const Icon(
+                  Icons.location_off_rounded,
+                  color: Colors.orange,
+                  size: 18,
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -3858,7 +3916,10 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: [Colors.green.withValues(alpha: 0.2), Colors.teal.withValues(alpha: 0.1)],
+          colors: [
+            Colors.green.withValues(alpha: 0.2),
+            Colors.teal.withValues(alpha: 0.1),
+          ],
         ),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: Colors.green.withValues(alpha: 0.4)),
@@ -3977,6 +4038,8 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
           const SizedBox(height: 16),
           _buildStreetSelector(),
           const SizedBox(height: 16),
+          _buildTimingCard(),
+          const SizedBox(height: 16),
           if (_vanMenuItems.isNotEmpty || _isLoadingMenuItems)
             _buildVanItemsCard(),
           if (_vanMenuItems.isNotEmpty || _isLoadingMenuItems)
@@ -3988,6 +4051,143 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
         ],
       ),
     );
+  }
+
+  Widget _buildTimingCard() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.schedule_rounded,
+                color: AppColors.accent,
+                size: 18,
+              ),
+              const SizedBox(width: 8),
+              Text(
+                'Arrival time window',
+                style: GoogleFonts.poppins(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Customers on the selected streets will see and receive this time.',
+            style: GoogleFonts.poppins(
+              fontSize: 11,
+              color: AppColors.textMuted,
+            ),
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: _timeButton(
+                  label: 'From',
+                  time: _windowStart,
+                  onTap: () => _pickWindowTime(isStart: true),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _timeButton(
+                  label: 'To',
+                  time: _windowEnd,
+                  onTap: () => _pickWindowTime(isStart: false),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _timeButton({
+    required String label,
+    required TimeOfDay time,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.03),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              label,
+              style: GoogleFonts.poppins(
+                fontSize: 10,
+                color: AppColors.textMuted,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                const Icon(
+                  Icons.access_time_rounded,
+                  size: 16,
+                  color: AppColors.accent,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  time.format(context),
+                  style: GoogleFonts.poppins(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _pickWindowTime({required bool isStart}) async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: isStart ? _windowStart : _windowEnd,
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      if (isStart) {
+        _windowStart = picked;
+      } else {
+        _windowEnd = picked;
+      }
+    });
+  }
+
+  String _timeToStorage(TimeOfDay time) {
+    return '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
+  }
+
+  String _dateKey(DateTime date) {
+    final y = date.year.toString().padLeft(4, '0');
+    final m = date.month.toString().padLeft(2, '0');
+    final d = date.day.toString().padLeft(2, '0');
+    return '$y-$m-$d';
   }
 
   Widget _buildVanItemsCard() {
@@ -4105,7 +4305,9 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
               decoration: BoxDecoration(
                 color: Colors.orange.withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.orange.withValues(alpha: 0.25)),
+                border: Border.all(
+                  color: Colors.orange.withValues(alpha: 0.25),
+                ),
               ),
               child: Row(
                 children: [
@@ -4910,7 +5112,9 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
               decoration: BoxDecoration(
                 color: AppColors.blue.withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppColors.blue.withValues(alpha: 0.3)),
+                border: Border.all(
+                  color: AppColors.blue.withValues(alpha: 0.3),
+                ),
               ),
               child: Center(
                 child: Row(
@@ -5124,7 +5328,9 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
                               radius: 100,
                               useRadiusInMeter: true,
                               color: AppColors.accent.withValues(alpha: 0.12),
-                              borderColor: AppColors.accent.withValues(alpha: 0.4),
+                              borderColor: AppColors.accent.withValues(
+                                alpha: 0.4,
+                              ),
                               borderStrokeWidth: 1.5,
                             ),
                           ],
@@ -5212,7 +5418,9 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
         border: Border.all(color: Colors.white, width: 2),
         boxShadow: [
           BoxShadow(
-            color: (isConf ? Colors.green : Colors.orange).withValues(alpha: 0.5),
+            color: (isConf ? Colors.green : Colors.orange).withValues(
+              alpha: 0.5,
+            ),
             blurRadius: 6,
           ),
         ],
@@ -5806,8 +6014,11 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.cloud_off_rounded,
-                size: 48, color: AppColors.textMuted.withValues(alpha: 0.6)),
+            Icon(
+              Icons.cloud_off_rounded,
+              size: 48,
+              color: AppColors.textMuted.withValues(alpha: 0.6),
+            ),
             const SizedBox(height: 14),
             Text(
               'Couldn’t load routes',
@@ -5832,8 +6043,10 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.accent,
                 foregroundColor: Colors.white,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 12,
+                ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -5860,7 +6073,9 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
       decoration: BoxDecoration(
         color: AppColors.card,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: color?.withValues(alpha: 0.4) ?? AppColors.border),
+        border: Border.all(
+          color: color?.withValues(alpha: 0.4) ?? AppColors.border,
+        ),
       ),
       child: isLoading
           ? const SizedBox(

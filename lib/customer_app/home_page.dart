@@ -6316,6 +6316,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:whippy_bois/auth/notifications.dart';
+import 'package:whippy_bois/loyalty/voucher_qr_screen.dart';
 import 'package:whippy_bois/customer_app/event_booking.dart';
 import 'package:whippy_bois/customer_app/order_screen.dart';
 import 'package:whippy_bois/utlis/app_theme.dart';
@@ -6482,7 +6483,8 @@ class CustomerProximityService {
     GeoPoint? locPoint;
     if (location != null) {
       locPoint = GeoPoint(location.latitude, location.longitude);
-    } else if (userDoc.exists && userDoc.data()?['currentLocation'] is GeoPoint) {
+    } else if (userDoc.exists &&
+        userDoc.data()?['currentLocation'] is GeoPoint) {
       locPoint = userDoc.data()?['currentLocation'] as GeoPoint;
     } else if (userDoc.exists && userDoc.data()?['location'] is GeoPoint) {
       locPoint = userDoc.data()?['location'] as GeoPoint;
@@ -6553,8 +6555,7 @@ class CustomerProximityService {
       // Subscribe to area topic used by admin ("area_north_side" style)
       if (area.isNotEmpty) {
         try {
-          final topic =
-              'area_${area.toLowerCase().replaceAll(' ', '_')}';
+          final topic = 'area_${area.toLowerCase().replaceAll(' ', '_')}';
           await FirebaseMessaging.instance.subscribeToTopic(topic);
           debugPrint('Customer subscribed to $topic');
         } catch (e) {
@@ -6851,13 +6852,10 @@ class _HomeScreenState extends State<HomeScreen>
     try {
       final uid = FirebaseAuth.instance.currentUser?.uid;
       if (uid == null) return;
-      await FirebaseFirestore.instance
-          .collection('customers')
-          .doc(uid)
-          .set({
-            'currentLocation': GeoPoint(lat, lng),
-            'lastSeen': FieldValue.serverTimestamp(),
-          }, SetOptions(merge: true));
+      await FirebaseFirestore.instance.collection('customers').doc(uid).set({
+        'currentLocation': GeoPoint(lat, lng),
+        'lastSeen': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
       debugPrint('Customer live location pushed: $lat, $lng');
     } catch (e) {
       debugPrint('pushLiveLocation error: $e');
@@ -6873,9 +6871,7 @@ class _HomeScreenState extends State<HomeScreen>
     try {
       final uid = FirebaseAuth.instance.currentUser?.uid;
       if (uid == null) return;
-      final ref = FirebaseFirestore.instance
-          .collection('customers')
-          .doc(uid);
+      final ref = FirebaseFirestore.instance.collection('customers').doc(uid);
       final doc = await ref.get();
       if (!doc.exists) return;
       if (doc.data()?['currentLocation'] is GeoPoint) return;
@@ -6919,7 +6915,8 @@ class _HomeScreenState extends State<HomeScreen>
     _fcmMessageSub?.cancel();
     _fcmMessageSub = FirebaseMessaging.onMessage.listen((message) {
       final data = message.data;
-      final title = message.notification?.title ?? data['title'] ?? 'Notification';
+      final title =
+          message.notification?.title ?? data['title'] ?? 'Notification';
       final body = message.notification?.body ?? data['body'] ?? '';
 
       if (data['type'] == 'proximity_notification' ||
@@ -6942,14 +6939,13 @@ class _HomeScreenState extends State<HomeScreen>
                 : null,
           );
         }
-      } else if (mounted && (title.toString().isNotEmpty || body.toString().isNotEmpty)) {
+      } else if (mounted &&
+          (title.toString().isNotEmpty || body.toString().isNotEmpty)) {
         // Show admin / general pushes while app is open
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              body.toString().isNotEmpty
-                  ? '$title\n$body'
-                  : title.toString(),
+              body.toString().isNotEmpty ? '$title\n$body' : title.toString(),
               style: GoogleFonts.poppins(fontSize: 13),
             ),
             backgroundColor: AppColors.card,
@@ -6962,12 +6958,25 @@ class _HomeScreenState extends State<HomeScreen>
 
     FirebaseMessaging.onMessageOpenedApp.listen((message) {
       if (message.data['type'] != null) _checkNearbyDrivers();
+      _openVoucherFromPush(message.data);
     });
 
     FirebaseMessaging.instance.getInitialMessage().then((message) {
-      if (message != null && message.data['type'] != null) {
-        _checkNearbyDrivers();
-      }
+      if (message == null) return;
+      if (message.data['type'] != null) _checkNearbyDrivers();
+      _openVoucherFromPush(message.data);
+    });
+  }
+
+  void _openVoucherFromPush(Map<String, dynamic> data) {
+    final code = (data['code'] ?? '').toString().trim();
+    if (code.isEmpty) return;
+    if (!mounted) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => VoucherQrScreen(code: code)),
+      );
     });
   }
 
@@ -7143,7 +7152,9 @@ class _HomeScreenState extends State<HomeScreen>
                 decoration: BoxDecoration(
                   color: Colors.green.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: Colors.green.withValues(alpha: 0.4)),
+                  border: Border.all(
+                    color: Colors.green.withValues(alpha: 0.4),
+                  ),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -7476,7 +7487,9 @@ class _HomeScreenState extends State<HomeScreen>
                   decoration: BoxDecoration(
                     color: AppColors.blue.withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: AppColors.blue.withValues(alpha: 0.2)),
+                    border: Border.all(
+                      color: AppColors.blue.withValues(alpha: 0.2),
+                    ),
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -7666,7 +7679,9 @@ class _HomeScreenState extends State<HomeScreen>
                   decoration: BoxDecoration(
                     color: Colors.red.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: Colors.red.withValues(alpha: 0.4)),
+                    border: Border.all(
+                      color: Colors.red.withValues(alpha: 0.4),
+                    ),
                   ),
                   child: Center(
                     child: Row(
@@ -7903,7 +7918,9 @@ class _HomeScreenState extends State<HomeScreen>
                 decoration: BoxDecoration(
                   color: AppColors.accent.withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: AppColors.accent.withValues(alpha: 0.3)),
+                  border: Border.all(
+                    color: AppColors.accent.withValues(alpha: 0.3),
+                  ),
                 ),
                 child: Row(
                   children: [
