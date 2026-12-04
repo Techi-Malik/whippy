@@ -4,6 +4,12 @@
 <dict>
     <key>NSLocationWhenInUseUsageDescription</key>
     <string>Whippy Bois needs your location to plan routes, show nearby streets, and notify customers when the driver is nearby.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>Whippy Bois uses your location in the background to keep route tracking active and notify customers when the driver is nearby.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Drivers use the camera to scan customer loyalty cards and vouchers.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Whippy Bois uses photo library access when you choose an image for your profile or order.</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
