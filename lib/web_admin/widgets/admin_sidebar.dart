@@ -5,6 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:whippy_bois/utlis/app_theme.dart';
 import 'package:whippy_bois/web_admin/Admin_notification_screen.dart';
 import 'package:whippy_bois/web_admin/admin_dashboard.dart';
+import 'package:whippy_bois/web_admin/admin_loyalty_screen.dart';
 import 'package:whippy_bois/auth/role_login.dart';
 import 'package:whippy_bois/web_admin/admin_streets.dart';
 import 'package:whippy_bois/web_admin/customer_req.dart';
@@ -247,6 +248,11 @@ class _AdminSidebarState extends State<AdminSidebar> {
             MaterialPageRoute(
                 builder: (_) => const AdminCustomerRequestsScreen()));
         break;
+      case 7:
+        Navigator.pushReplacement(context,
+            MaterialPageRoute(
+                builder: (_) => const AdminLoyaltyScreen()));
+        break;
     }
   }
 
@@ -322,6 +328,7 @@ class _AdminSidebarState extends State<AdminSidebar> {
                 _buildMenuItem(
                     5, Icons.notifications_rounded, 'Notifications'),
                 _buildMenuItem(6, Icons.inbox_rounded, 'Requests'),
+                _buildMenuItem(7, Icons.workspace_premium_rounded, 'Loyalty'),
               ],
             ),
           ),

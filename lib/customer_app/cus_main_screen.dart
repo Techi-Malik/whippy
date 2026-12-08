@@ -6,10 +6,17 @@ import 'package:whippy_bois/customer_app/customer_profile.dart';
 import 'package:whippy_bois/customer_app/home_page.dart';
 import 'package:whippy_bois/customer_app/event_booking.dart';
 import 'package:whippy_bois/customer_app/order_screen.dart';
+import 'package:whippy_bois/loyalty/customer_rewards_screen.dart';
 import 'package:whippy_bois/utlis/app_theme.dart';
 
 class CustomerMainScreen extends StatefulWidget {
   const CustomerMainScreen({super.key});
+
+  static void goToTab(BuildContext context, int index) {
+    context
+        .findAncestorStateOfType<_CustomerMainScreenState>()
+        ?.setTab(index);
+  }
 
   @override
   State<CustomerMainScreen> createState() => _CustomerMainScreenState();
@@ -26,6 +33,7 @@ class _CustomerMainScreenState extends State<CustomerMainScreen> {
   final List<Widget> _screens = const [
     HomeScreen(),
     EventBookingScreen(),
+    CustomerRewardsScreen(),
     OrdersScreen(),
     NotificationsScreen(),
     CustomerProfileScreen(),
@@ -66,6 +74,11 @@ class _CustomerMainScreenState extends State<CustomerMainScreen> {
         setState(() => _alertBadge = 0);
       },
     );
+  }
+
+  void setTab(int index) {
+    if (index < 0 || index >= _screens.length) return;
+    setState(() => _currentIndex = index);
   }
 
   @override
@@ -134,18 +147,23 @@ class _CustomerMainScreenState extends State<CustomerMainScreen> {
           ),
           _buildNavItem(
             index: 2,
+            icon: Icons.workspace_premium_rounded,
+            label: 'Rewards',
+          ),
+          _buildNavItem(
+            index: 3,
             icon: Icons.shopping_bag_rounded,
             label: 'Orders',
             badgeCount: _orderBadge,
           ),
           _buildNavItem(
-            index: 3,
+            index: 4,
             icon: Icons.notifications_rounded,
             label: 'Alerts',
             badgeCount: _alertBadge,
           ),
           _buildNavItem(
-            index: 4,
+            index: 5,
             icon: Icons.person_rounded,
             label: 'Profile',
           ),

@@ -7,6 +7,8 @@ import 'package:whippy_bois/driver_app/drive_home.dart';
 import 'package:whippy_bois/driver_app/drive_route.dart';
 import 'package:whippy_bois/driver_app/driver_profile.dart';
 import 'package:whippy_bois/driver_app/notifications.dart';
+import 'package:whippy_bois/loyalty/driver_route_slot_screen.dart';
+import 'package:whippy_bois/loyalty/driver_scan_screen.dart';
 import 'package:whippy_bois/utlis/app_theme.dart';
 import 'package:whippy_bois/utlis/fcm_bootstrap.dart';
 
@@ -29,12 +31,14 @@ class _DriverMainScreenState extends State<DriverMainScreen> {
   int _unreadCount = 0;
   StreamSubscription<int>? _unreadSub;
 
-  final List<Widget> _screens = const [
-    DriverDashboardScreen(),
-    RoutePlanningScreen(),
-    DriverNotificationsScreen(),
-    DriverProfileScreen(),
-  ];
+  List<Widget> get _screens => [
+        const DriverDashboardScreen(),
+        const RoutePlanningScreen(),
+        DriverScanScreen(active: _currentIndex == 2),
+        const DriverRouteSlotScreen(),
+        const DriverNotificationsScreen(),
+        const DriverProfileScreen(),
+      ];
 
   @override
   void initState() {
@@ -158,12 +162,22 @@ class _DriverMainScreenState extends State<DriverMainScreen> {
           ),
           _buildNavItem(
             index: 2,
+            icon: Icons.qr_code_scanner_rounded,
+            label: 'Scan',
+          ),
+          _buildNavItem(
+            index: 3,
+            icon: Icons.schedule_rounded,
+            label: 'Schedule',
+          ),
+          _buildNavItem(
+            index: 4,
             icon: Icons.notifications_rounded,
             label: 'Alerts',
             badgeCount: _unreadCount,
           ),
           _buildNavItem(
-            index: 3,
+            index: 5,
             icon: Icons.person_rounded,
             label: 'Profile',
           ),
@@ -178,7 +192,7 @@ class _DriverMainScreenState extends State<DriverMainScreen> {
     required String label,
     int badgeCount = 0,
   }) {
-    final showBadge = badgeCount > 0 && index == 2;
+    final showBadge = badgeCount > 0 && index == 4;
     final badgeLabel = badgeCount > 9 ? '9+' : '$badgeCount';
 
     return BottomNavigationBarItem(
