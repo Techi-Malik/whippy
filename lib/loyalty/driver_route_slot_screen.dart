@@ -30,6 +30,7 @@ class _DriverRouteSlotScreenState extends State<DriverRouteSlotScreen> {
   TimeOfDay _start = const TimeOfDay(hour: 14, minute: 0);
   TimeOfDay _end = const TimeOfDay(hour: 14, minute: 30);
   bool _saving = false;
+  late final Future<List<StreetChoice>> _streetsFuture = _loadStreets();
 
   @override
   Widget build(BuildContext context) {
@@ -87,7 +88,7 @@ class _DriverRouteSlotScreenState extends State<DriverRouteSlotScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           FutureBuilder<List<StreetChoice>>(
-            future: _loadStreets(),
+            future: _streetsFuture,
             builder: (context, snap) {
               if (snap.connectionState != ConnectionState.done) {
                 return const Padding(
