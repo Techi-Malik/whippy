@@ -1,0 +1,13 @@
+{
+  "name": "whippy-bois-migration",
+  "description": "One-off migration of Supabase quote requests into the shared Firebase eventBookings collection",
+  "private": true,
+  "main": "index.js",
+  "scripts": {
+    "migrate": "node index.js",
+    "dry-run": "node index.js --dry-run"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.0.0"
+  }
+}

@@ -1,0 +1,208 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isAllowlistedAdmin() {
+      return signedIn()
+        && request.auth.token.email is string
+        && (
+          request.auth.token.email.lower() == 'admin@whippybois.com'
+          || request.auth.token.email.lower() == 'superadmin@whippybois.com'
+          || request.auth.token.email.lower() == 'owner@whippybois.com'
+          || request.auth.token.email.lower() == 'whippy@gmail.com'
+          || request.auth.token.email.lower() == 'whippybois@gmail.com'
+          || request.auth.token.email.lower() == 'hunainhalder5555@gmail.com'
+          || request.auth.token.email.lower() == 'fahadsiddiqui590@gmail.com'
+        );
+    }
+
+    function isAdmin() {
+      return signedIn()
+        && (
+          isAllowlistedAdmin()
+          || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        );
+    }
+
+    function ownsBooking(data) {
+      return signedIn()
+        && (
+          data.userId == request.auth.uid
+          || (
+            data.userEmail is string
+            && request.auth.token.email is string
+            && data.userEmail.lower() == request.auth.token.email.lower()
+          )
+        );
+    }
+
+    function responseKeys() {
+      return [
+        'responseTokenCheck',
+        'quoteResponse',
+        'status',
+        'customerRespondedAt',
+        'respondedAt',
+        'rejectionReason',
+        'revisionNote',
+        'adminQuote',
+        'updatedAt'
+      ];
+    }
+
+    function isPublicAdminAlert(data) {
+      return data.forAdmin == true
+        && data.read == false
+        && data.quoteId is string
+        && data.quoteId.size() > 0
+        && (
+          (
+            data.type == 'new_quote_request'
+            && get(/databases/$(database)/documents/eventBookings/$(data.quoteId)).data.status == 'pending'
+          )
+          || (
+            data.type == 'quote_accepted'
+            && get(/databases/$(database)/documents/eventBookings/$(data.quoteId)).data.quoteResponse == 'accepted'
+          )
+          || (
+            data.type == 'quote_rejected'
+            && get(/databases/$(database)/documents/eventBookings/$(data.quoteId)).data.quoteResponse == 'rejected'
+          )
+        );
+    }
+
+    match /eventBookings/{bookingId} {
+      allow create: if
+        request.resource.data.status == 'pending'
+        && request.resource.data.get('quoteResponse', 'none') == 'none'
+        && request.resource.data.get('adminQuote', null) == null
+        && request.resource.data.keys().hasAll([
+          'userId', 'userEmail', 'userName', 'eventType', 'eventDate', 'location', 'status'
+        ])
+        && (request.resource.data.get('userId', null) == null || request.resource.data.userId is string)
+        && request.resource.data.userEmail is string
+        && request.resource.data.userEmail.size() > 0
+        && request.resource.data.userName is string
+        && request.resource.data.eventType is string
+        && (request.resource.data.get('eventDate', null) == null || request.resource.data.eventDate is timestamp)
+        && request.resource.data.location is map
+        && request.resource.data.location.address is string;
+
+      allow read: if isAdmin() || ownsBooking(resource.data);
+
+      allow update: if
+        isAdmin()
+        || (
+          ownsBooking(resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(responseKeys())
+        )
+        || (
+          resource.data.status == 'quoted'
+          && resource.data.get('responseToken', '') is string
+          && resource.data.get('responseToken', '').size() > 0
+          && request.resource.data.get('responseTokenCheck', '') == resource.data.get('responseToken', '')
+          && (request.resource.data.status == 'completed' || request.resource.data.status == 'cancelled')
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(responseKeys())
+        );
+
+      allow delete: if isAdmin();
+    }
+
+    match /quote_status_history/{entryId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin();
+      allow update, delete: if isAdmin();
+    }
+
+    match /notifications/{notificationId} {
+      allow create: if signedIn() || isPublicAdminAlert(request.resource.data);
+
+      allow read: if
+        isAdmin()
+        || (
+          signedIn()
+          && resource.data.get('forAdmin', false) != true
+          && resource.data.get('audience', '') != 'admin'
+        );
+
+      allow update: if
+        isAdmin()
+        || (
+          signedIn()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read', 'isRead', 'readAt', 'updatedAt'])
+        );
+
+      allow delete: if
+        isAdmin()
+        || (
+          signedIn()
+          && (
+            resource.data.userId == request.auth.uid
+            || resource.data.customerId == request.auth.uid
+            || resource.data.driverId == request.auth.uid
+          )
+        );
+    }
+
+    match /users/{userId} {
+      allow read: if signedIn();
+      allow write: if isAdmin() || (signedIn() && request.auth.uid == userId);
+
+      match /bookings/{bookingId} {
+        allow read, write: if isAdmin() || (signedIn() && request.auth.uid == userId);
+      }
+    }
+
+    match /customers/{customerId} {
+      allow read: if signedIn();
+      allow write: if isAdmin() || (signedIn() && request.auth.uid == customerId);
+    }
+
+    match /drivers/{driverId} {
+      allow read: if signedIn();
+      allow write: if isAdmin() || (signedIn() && request.auth.uid == driverId);
+    }
+
+    match /admins/{adminId} {
+      allow read: if isAdmin() || isAllowlistedAdmin() || (signedIn() && request.auth.uid == adminId);
+      allow create: if isAllowlistedAdmin() && request.auth.uid == adminId;
+      allow update, delete: if isAdmin();
+    }
+
+    match /settings/{settingId} {
+      allow read: if isAdmin() || (signedIn() && settingId != 'smtp');
+      allow write: if isAdmin();
+    }
+
+    match /menu_items/{itemId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /{collection}/{documentId} {
+      allow read, write: if signedIn()
+        && (
+          collection == 'active_routes'
+          || collection == 'bookings'
+          || collection == 'customer_requests'
+          || collection == 'events'
+          || collection == 'fcm_dispatch'
+          || collection == 'loyalty_activity'
+          || collection == 'loyalty_rewards'
+          || collection == 'loyalty_visits'
+          || collection == 'orders'
+          || collection == 'referral_codes'
+          || collection == 'route_responses'
+          || collection == 'route_time_slots'
+          || collection == 'streets'
+          || collection == 'voucher_definitions'
+          || collection == 'voucher_issues'
+        );
+    }
+  }
+}
