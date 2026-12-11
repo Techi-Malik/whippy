@@ -2933,6 +2933,7 @@ class ActiveRoute {
   final int totalNotificationsSent;
   final int totalResponses;
   final DateTime startedAt;
+  final Map<String, Map<String, String>> streetWindows;
 
   ActiveRoute({
     required this.id,
@@ -2945,6 +2946,7 @@ class ActiveRoute {
     required this.totalNotificationsSent,
     required this.totalResponses,
     required this.startedAt,
+    this.streetWindows = const {},
   });
 
   factory ActiveRoute.fromFirestore(DocumentSnapshot doc) {
@@ -2962,7 +2964,23 @@ class ActiveRoute {
       startedAt: d['startedAt'] != null
           ? (d['startedAt'] as Timestamp).toDate()
           : DateTime.now(),
+      streetWindows: _parseStreetWindows(d['streetWindows']),
     );
+  }
+
+  static Map<String, Map<String, String>> _parseStreetWindows(dynamic raw) {
+    final result = <String, Map<String, String>>{};
+    if (raw is Map) {
+      raw.forEach((key, value) {
+        if (value is Map) {
+          result[key.toString()] = {
+            'start': value['start']?.toString() ?? '',
+            'end': value['end']?.toString() ?? '',
+          };
+        }
+      });
+    }
+    return result;
   }
 }
 
@@ -3093,8 +3111,7 @@ class RouteFirebaseService {
 
   static Future<ActiveRoute> startRoute({
     required List<StreetModel> selectedStreets,
-    required String windowStart,
-    required String windowEnd,
+    required Map<String, Map<String, String>> streetWindows,
     required String dateKey,
   }) async {
     final user = _auth.currentUser;
@@ -3104,6 +3121,19 @@ class RouteFirebaseService {
     final driverName = driverDoc.exists
         ? (driverDoc.data()?['name'] ?? user.displayName ?? 'Driver')
         : (user.displayName ?? 'Driver');
+
+    final sortedStarts = streetWindows.values
+        .map((w) => w['start'] ?? '')
+        .where((v) => v.isNotEmpty)
+        .toList()
+      ..sort();
+    final sortedEnds = streetWindows.values
+        .map((w) => w['end'] ?? '')
+        .where((v) => v.isNotEmpty)
+        .toList()
+      ..sort();
+    final windowStart = sortedStarts.isNotEmpty ? sortedStarts.first : '00:00';
+    final windowEnd = sortedEnds.isNotEmpty ? sortedEnds.last : '00:00';
 
     final routeRef = _db.collection('active_routes').doc();
     final batch = _db.batch();
@@ -3118,6 +3148,7 @@ class RouteFirebaseService {
       'status': 'active',
       'timeWindowStart': windowStart,
       'timeWindowEnd': windowEnd,
+      'streetWindows': streetWindows,
       'dateKey': dateKey,
       'totalNotificationsSent': 0,
       'totalResponses': 0,
@@ -3145,10 +3176,15 @@ class RouteFirebaseService {
     final itemsText = itemNames.isNotEmpty
         ? itemNames.take(4).join(', ')
         : 'Fresh items';
-    final windowLabel = _windowLabel(windowStart, windowEnd);
 
     int notifCount = 0;
     for (final street in selectedStreets) {
+      final streetWindow =
+          streetWindows[street.id] ??
+          {'start': windowStart, 'end': windowEnd};
+      final streetStart = streetWindow['start'] ?? windowStart;
+      final streetEnd = streetWindow['end'] ?? windowEnd;
+      final windowLabel = _windowLabel(streetStart, streetEnd);
       final title = '🚚 Driver coming to ${street.area}';
       final body =
           '$driverName will be on ${street.name} today between $windowLabel.\n🛒 In the van: $itemsText';
@@ -3162,8 +3198,8 @@ class RouteFirebaseService {
           'streetId': street.id,
           'driverName': driverName,
           'streetName': street.name,
-          'windowStart': windowStart,
-          'windowEnd': windowEnd,
+          'windowStart': streetStart,
+          'windowEnd': streetEnd,
           'vanItems': itemNames.join(','),
           'action': 'show_response_screen',
         },
@@ -3183,8 +3219,8 @@ class RouteFirebaseService {
         driverName: driverName,
         title: title,
         body: body,
-        windowStart: windowStart,
-        windowEnd: windowEnd,
+        windowStart: streetStart,
+        windowEnd: streetEnd,
       );
       notifCount += fanOut;
 
@@ -3200,8 +3236,8 @@ class RouteFirebaseService {
         'title': title,
         'body': body,
         'type': 'driver_coming',
-        'windowStart': windowStart,
-        'windowEnd': windowEnd,
+        'windowStart': streetStart,
+        'windowEnd': streetEnd,
         'audience': 'customer',
         'forCustomer': true,
         'forDriver': false,
@@ -3400,8 +3436,10 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
   bool _locationPermissionGranted = false;
   String? _streetsError;
 
-  TimeOfDay _windowStart = const TimeOfDay(hour: 14, minute: 0);
-  TimeOfDay _windowEnd = const TimeOfDay(hour: 14, minute: 30);
+  final TimeOfDay _windowStart = const TimeOfDay(hour: 14, minute: 0);
+  final TimeOfDay _windowEnd = const TimeOfDay(hour: 14, minute: 30);
+  final Map<String, TimeOfDay> _streetStarts = {};
+  final Map<String, TimeOfDay> _streetEnds = {};
 
   List<StreetModel> _streets = [];
   final Set<String> _selectedStreetIds = {};
@@ -3609,6 +3647,18 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
             _completedStreetIds = Set<String>.from(route.completedStreetIds);
             _selectedStreetIds.clear();
             _selectedStreetIds.addAll(route.selectedStreetIds);
+            _streetStarts.clear();
+            _streetEnds.clear();
+            route.streetWindows.forEach((streetId, window) {
+              final start = _parseTimeOfDay(window['start']);
+              final end = _parseTimeOfDay(window['end']);
+              if (start != null) _streetStarts[streetId] = start;
+              if (end != null) _streetEnds[streetId] = end;
+            });
+            for (final streetId in route.selectedStreetIds) {
+              _streetStarts.putIfAbsent(streetId, () => _windowStart);
+              _streetEnds.putIfAbsent(streetId, () => _windowEnd);
+            }
           }
         });
         if (route != null) {
@@ -3623,6 +3673,8 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
             _completedStreetIds = {};
             _vanMenuItems = [];
             _visitedStreets.clear();
+            _streetStarts.clear();
+            _streetEnds.clear();
           });
         }
       },
@@ -3656,18 +3708,29 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
       _showSnack('Please select at least one street', isError: true);
       return;
     }
-    final startMinutes = _windowStart.hour * 60 + _windowStart.minute;
-    final endMinutes = _windowEnd.hour * 60 + _windowEnd.minute;
-    if (endMinutes <= startMinutes) {
-      _showSnack('End time must be after start time', isError: true);
-      return;
+
+    final streetWindows = <String, Map<String, String>>{};
+    for (final street in selected) {
+      final start = _streetStarts[street.id] ?? _windowStart;
+      final end = _streetEnds[street.id] ?? _windowEnd;
+      if (_minutesOf(end) <= _minutesOf(start)) {
+        _showSnack(
+          '${street.name}: end time must be after start time',
+          isError: true,
+        );
+        return;
+      }
+      streetWindows[street.id] = {
+        'start': _timeToStorage(start),
+        'end': _timeToStorage(end),
+      };
     }
+
     setState(() => _isStartingRoute = true);
     try {
       final route = await RouteFirebaseService.startRoute(
         selectedStreets: selected,
-        windowStart: _timeToStorage(_windowStart),
-        windowEnd: _timeToStorage(_windowEnd),
+        streetWindows: streetWindows,
         dateKey: _dateKey(DateTime.now()),
       );
 
@@ -3688,7 +3751,7 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
           _selectedTab = 1;
         });
         _showSnack(
-          '✅ Route started! ${route.totalNotificationsSent} customers notified. (${_windowStart.format(context)} - ${_windowEnd.format(context)})',
+          '✅ Route started! ${route.totalNotificationsSent} customers notified.',
         );
         _listenToCustomers(route.id);
         if (selected.isNotEmpty) {
@@ -3720,6 +3783,8 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
           _completedStreetIds = {};
           _vanMenuItems = [];
           _visitedStreets.clear();
+          _streetStarts.clear();
+          _streetEnds.clear();
         });
         _showSnack('Route completed successfully!');
       }
@@ -3734,12 +3799,31 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
   void _toggleStreet(String streetId) {
     if (_activeRoute != null) return;
     setState(() {
-      _selectedStreetIds.contains(streetId)
-          ? _selectedStreetIds.remove(streetId)
-          : _selectedStreetIds.add(streetId);
+      if (_selectedStreetIds.contains(streetId)) {
+        _selectedStreetIds.remove(streetId);
+        _streetStarts.remove(streetId);
+        _streetEnds.remove(streetId);
+      } else {
+        _selectedStreetIds.add(streetId);
+        _streetStarts[streetId] = _windowStart;
+        _streetEnds[streetId] = _windowEnd;
+      }
     });
     _fetchMenuItemsForSelectedStreets();
   }
+
+  TimeOfDay? _parseTimeOfDay(String? value) {
+    if (value == null) return null;
+    final parts = value.split(':');
+    if (parts.length != 2) return null;
+    final hour = int.tryParse(parts[0]);
+    final minute = int.tryParse(parts[1]);
+    if (hour == null || minute == null) return null;
+    if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return null;
+    return TimeOfDay(hour: hour, minute: minute);
+  }
+
+  int _minutesOf(TimeOfDay time) => time.hour * 60 + time.minute;
 
   void _showSnack(String msg, {bool isError = false}) {
     if (!mounted) return;
@@ -4054,6 +4138,7 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
   }
 
   Widget _buildTimingCard() {
+    final selected = _selectedStreets;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -4073,7 +4158,7 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
               ),
               const SizedBox(width: 8),
               Text(
-                'Arrival time window',
+                'Arrival time per street',
                 style: GoogleFonts.poppins(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
@@ -4084,32 +4169,138 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
           ),
           const SizedBox(height: 6),
           Text(
-            'Customers on the selected streets will see and receive this time.',
+            "Set a separate time window for each street. Customers get their own street's time.",
             style: GoogleFonts.poppins(
               fontSize: 11,
               color: AppColors.textMuted,
             ),
           ),
-          const SizedBox(height: 14),
+          if (selected.isEmpty)
+            Container(
+              margin: const EdgeInsets.only(top: 12),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.18),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.touch_app_rounded,
+                    size: 14,
+                    color: AppColors.textMuted,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Select streets above to set their individual times.',
+                      style: GoogleFonts.poppins(
+                        fontSize: 11,
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else
+            ...selected.map(_buildStreetTimeRow),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStreetTimeRow(StreetModel street) {
+    final start = _streetStarts[street.id] ?? _windowStart;
+    final end = _streetEnds[street.id] ?? _windowEnd;
+    final invalid = _minutesOf(end) <= _minutesOf(start);
+
+    return Container(
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.18),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: invalid ? Colors.red.withValues(alpha: 0.45) : AppColors.border,
+        ),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.location_on_rounded,
+                size: 15,
+                color: AppColors.accent,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  street.name,
+                  style: GoogleFonts.poppins(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              if (street.area.isNotEmpty)
+                Text(
+                  street.area,
+                  style: GoogleFonts.poppins(
+                    fontSize: 10,
+                    color: AppColors.textMuted,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
           Row(
             children: [
               Expanded(
                 child: _timeButton(
                   label: 'From',
-                  time: _windowStart,
-                  onTap: () => _pickWindowTime(isStart: true),
+                  time: start,
+                  onTap: () => _pickStreetTime(street.id, isStart: true),
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 10),
               Expanded(
                 child: _timeButton(
                   label: 'To',
-                  time: _windowEnd,
-                  onTap: () => _pickWindowTime(isStart: false),
+                  time: end,
+                  onTap: () => _pickStreetTime(street.id, isStart: false),
                 ),
               ),
             ],
           ),
+          if (invalid)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.error_outline_rounded,
+                    size: 13,
+                    color: Colors.red,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    'End time must be after start time',
+                    style: GoogleFonts.poppins(
+                      fontSize: 10,
+                      color: Colors.red,
+                    ),
+                  ),
+                ],
+              ),
+            ),
         ],
       ),
     );
@@ -4164,17 +4355,23 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
     );
   }
 
-  Future<void> _pickWindowTime({required bool isStart}) async {
+  Future<void> _pickStreetTime(
+    String streetId, {
+    required bool isStart,
+  }) async {
+    if (_activeRoute != null) return;
+    final start = _streetStarts[streetId] ?? _windowStart;
+    final end = _streetEnds[streetId] ?? _windowEnd;
     final picked = await showTimePicker(
       context: context,
-      initialTime: isStart ? _windowStart : _windowEnd,
+      initialTime: isStart ? start : end,
     );
     if (picked == null || !mounted) return;
     setState(() {
       if (isStart) {
-        _windowStart = picked;
+        _streetStarts[streetId] = picked;
       } else {
-        _windowEnd = picked;
+        _streetEnds[streetId] = picked;
       }
     });
   }
@@ -4741,8 +4938,17 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
                   setState(() {
                     if (_selectedStreetIds.length == _streets.length) {
                       _selectedStreetIds.clear();
+                      _streetStarts.clear();
+                      _streetEnds.clear();
                     } else {
-                      _selectedStreetIds.addAll(_streets.map((s) => s.id));
+                      for (final street in _streets) {
+                        _selectedStreetIds.add(street.id);
+                        _streetStarts.putIfAbsent(
+                          street.id,
+                          () => _windowStart,
+                        );
+                        _streetEnds.putIfAbsent(street.id, () => _windowEnd);
+                      }
                     }
                   });
                   _fetchMenuItemsForSelectedStreets();

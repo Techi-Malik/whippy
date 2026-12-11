@@ -3683,6 +3683,11 @@ class _AdminStreetsAndRoutesScreenState
       _showDropdown = false;
       _nominatimResults = [];
     });
+
+    _showMapPickerDialog(
+      setDialogState,
+      initial: LatLng(result.lat, result.lng),
+    );
   }
 
   // ==================== FIREBASE: STREETS ====================
@@ -6370,9 +6375,20 @@ class _AdminStreetsAndRoutesScreenState
   //  MAP PICKER DIALOG
   // ══════════════════════════════════════════════════════
 
-  void _showMapPickerDialog(StateSetter setDialogState) {
-    LatLng pickedLocation = const LatLng(24.8607, 67.0011);
-    String pickedAddress = '';
+  void _showMapPickerDialog(StateSetter setDialogState,
+      {LatLng? initial}) {
+    final existingLat = double.tryParse(_latController.text.trim());
+    final existingLng = double.tryParse(_lngController.text.trim());
+    final saved = (existingLat != null &&
+            existingLng != null &&
+            existingLat != 0 &&
+            existingLng != 0)
+        ? LatLng(existingLat, existingLng)
+        : null;
+    LatLng pickedLocation =
+        initial ?? saved ?? const LatLng(24.8607, 67.0011);
+    String pickedAddress =
+        initial != null ? _locationSearchController.text.trim() : '';
     bool isFetchingAddress = false;
     final MapController mapController = MapController();
 
@@ -6641,26 +6657,32 @@ class _AdminStreetsAndRoutesScreenState
                             : () {
                                 final parts = pickedAddress.split(',');
                                 setDialogState(() {
-                                  _locationSearchController.text =
-                                      pickedAddress;
-                                  _streetNameController.text =
-                                      parts.isNotEmpty
-                                          ? parts[0].trim()
-                                          : '';
-                                  _areaController.text =
-                                      parts.length > 1
-                                          ? parts[1].trim()
-                                          : '';
-                                  _cityController.text =
-                                      parts.length > 2
-                                          ? parts[2].trim()
-                                          : '';
-                                  _latController.text = pickedLocation
-                                      .latitude
-                                      .toStringAsFixed(6);
-                                  _lngController.text = pickedLocation
-                                      .longitude
-                                      .toStringAsFixed(6);
+                                  if (pickedAddress.isNotEmpty) {
+                                    _locationSearchController.text =
+                                        pickedAddress;
+                                  }
+                                  if (_streetNameController.text.trim().isEmpty) {
+                                    _streetNameController.text =
+                                        parts.isNotEmpty
+                                            ? parts[0].trim()
+                                            : '';
+                                  }
+                                  if (_areaController.text.trim().isEmpty) {
+                                    _areaController.text =
+                                        parts.length > 1
+                                            ? parts[1].trim()
+                                            : '';
+                                  }
+                                  if (_cityController.text.trim().isEmpty) {
+                                    _cityController.text =
+                                        parts.length > 2
+                                            ? parts[2].trim()
+                                            : '';
+                                  }
+                                  _latController.text = pickedLocation.latitude
+                                      .toStringAsFixed(7);
+                                  _lngController.text = pickedLocation.longitude
+                                      .toStringAsFixed(7);
                                   _showDropdown = false;
                                   _nominatimResults = [];
                                 });
