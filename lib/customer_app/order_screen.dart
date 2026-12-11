@@ -1736,6 +1736,11 @@ class EventOrder {
       return fallback ?? DateTime.now();
     }
 
+    final storedStatus = (d['status'] ?? 'pending')
+        .toString()
+        .trim()
+        .toLowerCase();
+
     return EventOrder(
       id: doc.id,
       eventType: d['eventType']?.toString() ?? 'Event',
@@ -1744,7 +1749,11 @@ class EventOrder {
       guestCount: (d['numberOfPeople'] is num)
           ? (d['numberOfPeople'] as num).toInt()
           : int.tryParse('${d['numberOfPeople'] ?? 0}') ?? 0,
-      status: (d['status'] ?? 'pending').toString().trim().toLowerCase(),
+      status: storedStatus == 'quoted'
+          ? 'approved'
+          : storedStatus == 'rejected'
+          ? 'cancelled'
+          : storedStatus,
       adminQuote: d['adminQuote'] != null
           ? (d['adminQuote'] as num).toDouble()
           : null,
@@ -2373,7 +2382,9 @@ class _OrdersScreenState extends State<OrdersScreen>
                     decoration: BoxDecoration(
                       color: statusColor.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: statusColor.withValues(alpha: 0.3)),
+                      border: Border.all(
+                        color: statusColor.withValues(alpha: 0.3),
+                      ),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -2492,7 +2503,9 @@ class _OrdersScreenState extends State<OrdersScreen>
                     decoration: BoxDecoration(
                       color: Colors.red.withValues(alpha: 0.08),
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: Colors.red.withValues(alpha: 0.3)),
+                      border: Border.all(
+                        color: Colors.red.withValues(alpha: 0.3),
+                      ),
                     ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -2901,7 +2914,9 @@ class _OrdersScreenState extends State<OrdersScreen>
                     decoration: BoxDecoration(
                       color: statusColor.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: statusColor.withValues(alpha: 0.4)),
+                      border: Border.all(
+                        color: statusColor.withValues(alpha: 0.4),
+                      ),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -3077,12 +3092,16 @@ class _OrdersScreenState extends State<OrdersScreen>
                                           vertical: 14,
                                         ),
                                         decoration: BoxDecoration(
-                                          color: Colors.red.withValues(alpha: 0.12),
+                                          color: Colors.red.withValues(
+                                            alpha: 0.12,
+                                          ),
                                           borderRadius: BorderRadius.circular(
                                             12,
                                           ),
                                           border: Border.all(
-                                            color: Colors.red.withValues(alpha: 0.4),
+                                            color: Colors.red.withValues(
+                                              alpha: 0.4,
+                                            ),
                                           ),
                                         ),
                                         child: Column(
@@ -3187,10 +3206,14 @@ class _OrdersScreenState extends State<OrdersScreen>
                                     vertical: 14,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: Colors.purple.withValues(alpha: 0.12),
+                                    color: Colors.purple.withValues(
+                                      alpha: 0.12,
+                                    ),
                                     borderRadius: BorderRadius.circular(12),
                                     border: Border.all(
-                                      color: Colors.purple.withValues(alpha: 0.4),
+                                      color: Colors.purple.withValues(
+                                        alpha: 0.4,
+                                      ),
                                     ),
                                   ),
                                   child: Column(
@@ -3219,7 +3242,9 @@ class _OrdersScreenState extends State<OrdersScreen>
                                         '📝 Ask admin to revise the quote',
                                         style: GoogleFonts.poppins(
                                           fontSize: 10,
-                                          color: Colors.purple.withValues(alpha: 0.7),
+                                          color: Colors.purple.withValues(
+                                            alpha: 0.7,
+                                          ),
                                         ),
                                       ),
                                     ],
@@ -3362,7 +3387,9 @@ class _OrdersScreenState extends State<OrdersScreen>
                   decoration: BoxDecoration(
                     color: Colors.orange.withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: Colors.orange.withValues(alpha: 0.25)),
+                    border: Border.all(
+                      color: Colors.orange.withValues(alpha: 0.25),
+                    ),
                   ),
                   child: Row(
                     children: [
@@ -3641,7 +3668,9 @@ class _OrdersScreenState extends State<OrdersScreen>
                 decoration: BoxDecoration(
                   color: AppColors.card,
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: Colors.purple.withValues(alpha: 0.4)),
+                  border: Border.all(
+                    color: Colors.purple.withValues(alpha: 0.4),
+                  ),
                 ),
                 child: TextField(
                   controller: controller,

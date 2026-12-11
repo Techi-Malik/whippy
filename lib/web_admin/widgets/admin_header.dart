@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:whippy_bois/utlis/app_theme.dart';
@@ -18,9 +19,7 @@ class AdminHeader extends StatelessWidget {
   void _openNotifications(BuildContext context) {
     Navigator.pushReplacement(
       context,
-      MaterialPageRoute(
-        builder: (_) => const AdminNotificationControlScreen(),
-      ),
+      MaterialPageRoute(builder: (_) => const AdminNotificationControlScreen()),
     );
   }
 
@@ -36,9 +35,7 @@ class AdminHeader extends StatelessWidget {
       ),
       decoration: BoxDecoration(
         color: AppColors.card,
-        border: Border(
-          bottom: BorderSide(color: AppColors.border, width: 1),
-        ),
+        border: Border(bottom: BorderSide(color: AppColors.border, width: 1)),
       ),
       child: SafeArea(
         bottom: false,
@@ -47,8 +44,10 @@ class AdminHeader extends StatelessWidget {
             if (showMenuButton) ...[
               IconButton(
                 onPressed: () => Scaffold.of(context).openDrawer(),
-                icon: const Icon(Icons.menu_rounded,
-                    color: AppColors.textPrimary),
+                icon: const Icon(
+                  Icons.menu_rounded,
+                  color: AppColors.textPrimary,
+                ),
               ),
             ],
             Expanded(
@@ -91,8 +90,7 @@ class AdminHeader extends StatelessWidget {
                         size: 18,
                       ),
                       border: InputBorder.none,
-                      contentPadding:
-                          const EdgeInsets.symmetric(vertical: 10),
+                      contentPadding: const EdgeInsets.symmetric(vertical: 10),
                     ),
                   ),
                 ),
@@ -121,15 +119,44 @@ class AdminHeader extends StatelessWidget {
                       ),
                     ),
                     Positioned(
-                      top: 6,
-                      right: 6,
-                      child: Container(
-                        width: 8,
-                        height: 8,
-                        decoration: const BoxDecoration(
-                          color: Colors.red,
-                          shape: BoxShape.circle,
-                        ),
+                      top: 5,
+                      right: 5,
+                      child: StreamBuilder<QuerySnapshot>(
+                        stream: FirebaseFirestore.instance
+                            .collection('notifications')
+                            .where('forAdmin', isEqualTo: true)
+                            .limit(30)
+                            .snapshots(),
+                        builder: (context, snapshot) {
+                          final unread =
+                              snapshot.data?.docs.where((doc) {
+                                final data = doc.data() as Map<String, dynamic>;
+                                return data['read'] != true;
+                              }).length ??
+                              0;
+                          if (unread == 0) {
+                            return const SizedBox.shrink();
+                          }
+                          return Container(
+                            constraints: const BoxConstraints(minWidth: 14),
+                            height: 14,
+                            padding: const EdgeInsets.symmetric(horizontal: 3),
+                            decoration: const BoxDecoration(
+                              color: Colors.red,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Center(
+                              child: Text(
+                                unread > 9 ? '9+' : '$unread',
+                                style: GoogleFonts.poppins(
+                                  color: Colors.white,
+                                  fontSize: 8,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          );
+                        },
                       ),
                     ),
                   ],

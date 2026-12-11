@@ -6,6 +6,8 @@ import 'package:whippy_bois/utlis/app_theme.dart';
 import 'package:whippy_bois/web_admin/Admin_notification_screen.dart';
 import 'package:whippy_bois/web_admin/admin_dashboard.dart';
 import 'package:whippy_bois/web_admin/admin_loyalty_screen.dart';
+import 'package:whippy_bois/web_admin/admin_settings_screen.dart';
+import 'package:whippy_bois/web_admin/admin_users_screen.dart';
 import 'package:whippy_bois/auth/role_login.dart';
 import 'package:whippy_bois/web_admin/admin_streets.dart';
 import 'package:whippy_bois/web_admin/customer_req.dart';
@@ -63,14 +65,14 @@ class _AdminSidebarState extends State<AdminSidebar> {
 
     // Then try to get richer info from Firestore 'admins' collection
     try {
-      final adminDoc =
-          await _firestore.collection('admins').doc(user.uid).get();
+      final adminDoc = await _firestore
+          .collection('admins')
+          .doc(user.uid)
+          .get();
       if (adminDoc.exists && mounted) {
         final data = adminDoc.data() as Map<String, dynamic>;
         setState(() {
-          _displayName = data['name'] ??
-              data['displayName'] ??
-              _displayName;
+          _displayName = data['name'] ?? data['displayName'] ?? _displayName;
           _role = data['role'] ?? 'Administrator';
           _initials = _getInitials(_displayName);
         });
@@ -80,14 +82,11 @@ class _AdminSidebarState extends State<AdminSidebar> {
 
     // Fallback: try 'users' collection
     try {
-      final userDoc =
-          await _firestore.collection('users').doc(user.uid).get();
+      final userDoc = await _firestore.collection('users').doc(user.uid).get();
       if (userDoc.exists && mounted) {
         final data = userDoc.data() as Map<String, dynamic>;
         setState(() {
-          _displayName = data['name'] ??
-              data['displayName'] ??
-              _displayName;
+          _displayName = data['name'] ?? data['displayName'] ?? _displayName;
           _role = data['role'] ?? 'Administrator';
           _initials = _getInitials(_displayName);
         });
@@ -110,8 +109,7 @@ class _AdminSidebarState extends State<AdminSidebar> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.card,
-        shape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Row(
           children: [
             Container(
@@ -120,16 +118,20 @@ class _AdminSidebarState extends State<AdminSidebar> {
                 color: Colors.red.withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: const Icon(Icons.logout_rounded,
-                  color: Colors.red, size: 18),
+              child: const Icon(
+                Icons.logout_rounded,
+                color: Colors.red,
+                size: 18,
+              ),
             ),
             const SizedBox(width: 12),
             Text(
               'Logout',
               style: GoogleFonts.poppins(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary),
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              ),
             ),
           ],
         ),
@@ -140,21 +142,27 @@ class _AdminSidebarState extends State<AdminSidebar> {
             Text(
               'Are you sure you want to logout?',
               style: GoogleFonts.poppins(
-                  fontSize: 14, color: AppColors.textPrimary),
+                fontSize: 14,
+                color: AppColors.textPrimary,
+              ),
             ),
             const SizedBox(height: 6),
             Text(
               _email,
               style: GoogleFonts.poppins(
-                  fontSize: 12, color: AppColors.textMuted),
+                fontSize: 12,
+                color: AppColors.textMuted,
+              ),
             ),
           ],
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: Text('Cancel',
-                style: GoogleFonts.poppins(color: AppColors.textMuted)),
+            child: Text(
+              'Cancel',
+              style: GoogleFonts.poppins(color: AppColors.textMuted),
+            ),
           ),
           Container(
             decoration: BoxDecoration(
@@ -166,7 +174,9 @@ class _AdminSidebarState extends State<AdminSidebar> {
               child: Text(
                 'Logout',
                 style: GoogleFonts.poppins(
-                    color: Colors.white, fontWeight: FontWeight.w600),
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ),
@@ -182,8 +192,7 @@ class _AdminSidebarState extends State<AdminSidebar> {
         Navigator.pushAndRemoveUntil(
           context,
           MaterialPageRoute(
-            builder: (_) =>
-                const RoleLoginScreen(initialRole: LoginRole.admin),
+            builder: (_) => const RoleLoginScreen(initialRole: LoginRole.admin),
           ),
           (route) => false,
         );
@@ -192,12 +201,15 @@ class _AdminSidebarState extends State<AdminSidebar> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Logout failed: $e',
-                style: GoogleFonts.poppins(fontSize: 13)),
+            content: Text(
+              'Logout failed: $e',
+              style: GoogleFonts.poppins(fontSize: 13),
+            ),
             backgroundColor: Colors.red,
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12)),
+              borderRadius: BorderRadius.circular(12),
+            ),
           ),
         );
       }
@@ -217,41 +229,70 @@ class _AdminSidebarState extends State<AdminSidebar> {
 
     switch (index) {
       case 0:
-        Navigator.pushReplacement(context,
-            MaterialPageRoute(builder: (_) => const AdminDashboardScreen()));
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => const AdminDashboardScreen()),
+        );
         break;
       case 1:
-        Navigator.pushReplacement(context,
-            MaterialPageRoute(builder: (_) => const AdminDriversScreen()));
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => const AdminDriversScreen()),
+        );
         break;
       case 2:
-        Navigator.pushReplacement(context,
-            MaterialPageRoute(builder: (_) => const AdminCustomersScreen()));
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => const AdminCustomersScreen()),
+        );
         break;
       case 3:
-        Navigator.pushReplacement(context,
-            MaterialPageRoute(
-                builder: (_) => const AdminEventRequestsScreen()));
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => const AdminEventRequestsScreen()),
+        );
         break;
       case 4:
-        Navigator.pushReplacement(context,
-            MaterialPageRoute(
-                builder: (_) => const AdminStreetsAndRoutesScreen()));
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (_) => const AdminStreetsAndRoutesScreen(),
+          ),
+        );
         break;
       case 5:
-        Navigator.pushReplacement(context,
-            MaterialPageRoute(
-                builder: (_) => const AdminNotificationControlScreen()));
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (_) => const AdminNotificationControlScreen(),
+          ),
+        );
         break;
       case 6:
-        Navigator.pushReplacement(context,
-            MaterialPageRoute(
-                builder: (_) => const AdminCustomerRequestsScreen()));
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (_) => const AdminCustomerRequestsScreen(),
+          ),
+        );
         break;
       case 7:
-        Navigator.pushReplacement(context,
-            MaterialPageRoute(
-                builder: (_) => const AdminLoyaltyScreen()));
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => const AdminLoyaltyScreen()),
+        );
+        break;
+      case 8:
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => const AdminUsersScreen()),
+        );
+        break;
+      case 9:
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => const AdminSettingsScreen()),
+        );
         break;
     }
   }
@@ -262,9 +303,7 @@ class _AdminSidebarState extends State<AdminSidebar> {
       width: 280,
       decoration: BoxDecoration(
         color: AppColors.card,
-        border: Border(
-          right: BorderSide(color: AppColors.border, width: 1),
-        ),
+        border: Border(right: BorderSide(color: AppColors.border, width: 1)),
       ),
       child: Column(
         children: [
@@ -325,10 +364,11 @@ class _AdminSidebarState extends State<AdminSidebar> {
                 _buildMenuItem(2, Icons.people_rounded, 'Customers'),
                 _buildMenuItem(3, Icons.event_rounded, 'Events'),
                 _buildMenuItem(4, Icons.route_rounded, 'Routes'),
-                _buildMenuItem(
-                    5, Icons.notifications_rounded, 'Notifications'),
+                _buildMenuItem(5, Icons.notifications_rounded, 'Notifications'),
                 _buildMenuItem(6, Icons.inbox_rounded, 'Requests'),
                 _buildMenuItem(7, Icons.workspace_premium_rounded, 'Loyalty'),
+                _buildMenuItem(8, Icons.manage_accounts_rounded, 'Users'),
+                _buildMenuItem(9, Icons.settings_rounded, 'Settings'),
               ],
             ),
           ),
@@ -393,7 +433,9 @@ class _AdminSidebarState extends State<AdminSidebar> {
                             Container(
                               margin: const EdgeInsets.only(top: 3),
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 6, vertical: 1),
+                                horizontal: 6,
+                                vertical: 1,
+                              ),
                               decoration: BoxDecoration(
                                 color: AppColors.accent.withValues(alpha: 0.12),
                                 borderRadius: BorderRadius.circular(6),
@@ -436,8 +478,7 @@ class _AdminSidebarState extends State<AdminSidebar> {
       margin: const EdgeInsets.only(bottom: 4),
       decoration: BoxDecoration(
         gradient: isSelected
-            ? const LinearGradient(
-                colors: [AppColors.accent, AppColors.blue])
+            ? const LinearGradient(colors: [AppColors.accent, AppColors.blue])
             : null,
         borderRadius: BorderRadius.circular(12),
       ),
@@ -447,8 +488,7 @@ class _AdminSidebarState extends State<AdminSidebar> {
           onTap: () => _navigateTo(index, context),
           borderRadius: BorderRadius.circular(12),
           child: Container(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             child: Row(
               children: [
                 Icon(
@@ -465,9 +505,7 @@ class _AdminSidebarState extends State<AdminSidebar> {
                       fontWeight: isSelected
                           ? FontWeight.w600
                           : FontWeight.w400,
-                      color: isSelected
-                          ? Colors.white
-                          : AppColors.textMuted,
+                      color: isSelected ? Colors.white : AppColors.textMuted,
                     ),
                   ),
                 ),
@@ -479,12 +517,13 @@ class _AdminSidebarState extends State<AdminSidebar> {
                         .where('status', whereIn: ['on_route', 'online'])
                         .snapshots(),
                     builder: (ctx, snap) {
-                      final count =
-                          snap.hasData ? snap.data!.docs.length : 0;
+                      final count = snap.hasData ? snap.data!.docs.length : 0;
                       if (count == 0) return const SizedBox.shrink();
                       return Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 6, vertical: 2),
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
                         decoration: BoxDecoration(
                           color: isSelected
                               ? Colors.white.withValues(alpha: 0.25)
@@ -496,9 +535,7 @@ class _AdminSidebarState extends State<AdminSidebar> {
                           style: GoogleFonts.poppins(
                             fontSize: 10,
                             fontWeight: FontWeight.w700,
-                            color: isSelected
-                                ? Colors.white
-                                : Colors.green,
+                            color: isSelected ? Colors.white : Colors.green,
                           ),
                         ),
                       );
@@ -512,12 +549,13 @@ class _AdminSidebarState extends State<AdminSidebar> {
                         .where('status', isEqualTo: 'pending')
                         .snapshots(),
                     builder: (ctx, snap) {
-                      final count =
-                          snap.hasData ? snap.data!.docs.length : 0;
+                      final count = snap.hasData ? snap.data!.docs.length : 0;
                       if (count == 0) return const SizedBox.shrink();
                       return Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 6, vertical: 2),
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
                         decoration: BoxDecoration(
                           color: isSelected
                               ? Colors.white.withValues(alpha: 0.25)
@@ -529,9 +567,7 @@ class _AdminSidebarState extends State<AdminSidebar> {
                           style: GoogleFonts.poppins(
                             fontSize: 10,
                             fontWeight: FontWeight.w700,
-                            color: isSelected
-                                ? Colors.white
-                                : Colors.orange,
+                            color: isSelected ? Colors.white : Colors.orange,
                           ),
                         ),
                       );

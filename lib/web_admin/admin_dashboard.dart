@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:intl/intl.dart';
 import 'package:whippy_bois/utlis/app_theme.dart';
 import 'package:whippy_bois/web_admin/widgets/admin_shell.dart';
 import 'package:whippy_bois/web_admin/drivers_managment.dart';
@@ -21,7 +22,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final FirebaseAuth _auth = FirebaseAuth.instance;
 
-  // ── Real-time stream subscriptions ──
+  // â”€â”€ Real-time stream subscriptions â”€â”€
   StreamSubscription<QuerySnapshot>? _driversSub;
   StreamSubscription<QuerySnapshot>? _customersSub;
   StreamSubscription<QuerySnapshot>? _ordersSub;
@@ -29,8 +30,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   StreamSubscription<QuerySnapshot>? _activitySub;
   StreamSubscription<QuerySnapshot>? _requestsSub;
   StreamSubscription<QuerySnapshot>? _notifsSub;
+  StreamSubscription<QuerySnapshot>? _bookingsSub;
+  StreamSubscription<QuerySnapshot>? _quoteHistorySub;
+  StreamSubscription<QuerySnapshot>? _routesSub;
 
-  // ── Stats ──
+  // â”€â”€ Stats â”€â”€
   int _totalDrivers = 0;
   int _onlineDrivers = 0;
   int _totalCustomers = 0;
@@ -43,12 +47,21 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   int _notificationsSentToday = 0;
   int _activeRoutes = 0;
 
-  // ── Recent activity ──
+  // â”€â”€ Recent activity â”€â”€
   List<_ActivityItem> _recentActivity = [];
+
+  // â”€â”€ Quote dashboard parity â”€â”€
+  int _totalQuotes = 0;
+  int _pendingQuotes = 0;
+  int _acceptedQuotes = 0;
+  int _rejectedQuotes = 0;
+  int _todayQuotes = 0;
+  List<Map<String, dynamic>> _latestQuotes = [];
+  List<Map<String, dynamic>> _quoteActivity = [];
 
   bool _isLoading = true;
 
-  // ── Admin name ──
+  // â”€â”€ Admin name â”€â”€
   String _adminName = 'Admin';
 
   @override
@@ -67,6 +80,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     _activitySub?.cancel();
     _requestsSub?.cancel();
     _notifsSub?.cancel();
+    _bookingsSub?.cancel();
+    _quoteHistorySub?.cancel();
+    _routesSub?.cancel();
     super.dispose();
   }
 
@@ -74,16 +90,17 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     final user = _auth.currentUser;
     if (user != null) {
       setState(() {
-        _adminName = user.displayName?.split(' ').first ??
+        _adminName =
+            user.displayName?.split(' ').first ??
             user.email?.split('@').first ??
             'Admin';
       });
     }
   }
 
-  // ══════════════════════════════════════════════════════
+  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
   //  REAL-TIME LISTENERS
-  // ══════════════════════════════════════════════════════
+  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
   void _startListeners() {
     _listenDrivers();
@@ -93,19 +110,21 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     _listenRequests();
     _listenNotifications();
     _listenActivity();
+    _listenQuotes();
+    _listenQuoteHistory();
+    _listenActiveRoutes();
   }
 
   // 1. Drivers
   void _listenDrivers() {
-    _driversSub = _firestore
-        .collection('drivers')
-        .snapshots()
-        .listen((snap) {
+    _driversSub = _firestore.collection('drivers').snapshots().listen((snap) {
       if (!mounted) return;
       final online = snap.docs
-          .where((d) =>
-              (d.data() as Map)['status'] == 'on_route' ||
-              (d.data() as Map)['status'] == 'online')
+          .where(
+            (d) =>
+                (d.data() as Map)['status'] == 'on_route' ||
+                (d.data() as Map)['status'] == 'online',
+          )
           .length;
       setState(() {
         _totalDrivers = snap.docs.length;
@@ -120,45 +139,48 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     _customersSub = _firestore
         .collection('users')
         .snapshots()
-        .listen((snap) {
-      if (!mounted) return;
-      final oneWeekAgo =
-          DateTime.now().subtract(const Duration(days: 7));
-      final newThisWeek = snap.docs.where((d) {
-        final data = d.data();
-        final createdAt = data['createdAt'];
-        if (createdAt is Timestamp) {
-          return createdAt.toDate().isAfter(oneWeekAgo);
-        }
-        return false;
-      }).length;
+        .listen(
+          (snap) {
+            if (!mounted) return;
+            final oneWeekAgo = DateTime.now().subtract(const Duration(days: 7));
+            final newThisWeek = snap.docs.where((d) {
+              final data = d.data();
+              final createdAt = data['createdAt'];
+              if (createdAt is Timestamp) {
+                return createdAt.toDate().isAfter(oneWeekAgo);
+              }
+              return false;
+            }).length;
 
-      setState(() {
-        _totalCustomers = snap.docs.length;
-        _newCustomersThisWeek = newThisWeek;
-        _checkLoading();
-      });
-    }, onError: (_) {
-      // Fallback: try 'customers' collection
-      _firestore.collection('customers').snapshots().listen((snap) {
-        if (!mounted) return;
-        final oneWeekAgo =
-            DateTime.now().subtract(const Duration(days: 7));
-        final newThisWeek = snap.docs.where((d) {
-          final data = d.data();
-          final createdAt = data['createdAt'];
-          if (createdAt is Timestamp) {
-            return createdAt.toDate().isAfter(oneWeekAgo);
-          }
-          return false;
-        }).length;
-        setState(() {
-          _totalCustomers = snap.docs.length;
-          _newCustomersThisWeek = newThisWeek;
-          _checkLoading();
-        });
-      });
-    });
+            setState(() {
+              _totalCustomers = snap.docs.length;
+              _newCustomersThisWeek = newThisWeek;
+              _checkLoading();
+            });
+          },
+          onError: (_) {
+            // Fallback: try 'customers' collection
+            _firestore.collection('customers').snapshots().listen((snap) {
+              if (!mounted) return;
+              final oneWeekAgo = DateTime.now().subtract(
+                const Duration(days: 7),
+              );
+              final newThisWeek = snap.docs.where((d) {
+                final data = d.data();
+                final createdAt = data['createdAt'];
+                if (createdAt is Timestamp) {
+                  return createdAt.toDate().isAfter(oneWeekAgo);
+                }
+                return false;
+              }).length;
+              setState(() {
+                _totalCustomers = snap.docs.length;
+                _newCustomersThisWeek = newThisWeek;
+                _checkLoading();
+              });
+            });
+          },
+        );
   }
 
   // 3. Orders
@@ -166,27 +188,32 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     _ordersSub = _firestore
         .collection('orders')
         .snapshots()
-        .listen((snap) {
-      if (!mounted) return;
-      final active = snap.docs
-          .where((d) =>
-              (d.data() as Map)['status'] == 'active' ||
-              (d.data() as Map)['status'] == 'in_progress')
-          .length;
-      final pending = snap.docs
-          .where((d) => (d.data() as Map)['status'] == 'pending')
-          .length;
-      setState(() {
-        _activeOrders = active + pending;
-        _pendingOrders = pending;
-        _checkLoading();
-      });
-    }, onError: (_) {
-      // Try customer_requests as fallback for "orders"
-      _requestsSub?.cancel();
-      _listenRequests();
-      setState(() => _checkLoading());
-    });
+        .listen(
+          (snap) {
+            if (!mounted) return;
+            final active = snap.docs
+                .where(
+                  (d) =>
+                      (d.data() as Map)['status'] == 'active' ||
+                      (d.data() as Map)['status'] == 'in_progress',
+                )
+                .length;
+            final pending = snap.docs
+                .where((d) => (d.data() as Map)['status'] == 'pending')
+                .length;
+            setState(() {
+              _activeOrders = active + pending;
+              _pendingOrders = pending;
+              _checkLoading();
+            });
+          },
+          onError: (_) {
+            // Try customer_requests as fallback for "orders"
+            _requestsSub?.cancel();
+            _listenRequests();
+            setState(() => _checkLoading());
+          },
+        );
   }
 
   // 4. Events
@@ -194,26 +221,28 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     _eventsSub = _firestore
         .collection('events')
         .snapshots()
-        .listen((snap) {
-      if (!mounted) return;
-      final oneWeekAgo =
-          DateTime.now().subtract(const Duration(days: 7));
-      final newThisWeek = snap.docs.where((d) {
-        final data = d.data();
-        final createdAt = data['createdAt'];
-        if (createdAt is Timestamp) {
-          return createdAt.toDate().isAfter(oneWeekAgo);
-        }
-        return false;
-      }).length;
-      setState(() {
-        _totalEvents = snap.docs.length;
-        _newEventsThisWeek = newThisWeek;
-        _checkLoading();
-      });
-    }, onError: (_) {
-      setState(() => _checkLoading());
-    });
+        .listen(
+          (snap) {
+            if (!mounted) return;
+            final oneWeekAgo = DateTime.now().subtract(const Duration(days: 7));
+            final newThisWeek = snap.docs.where((d) {
+              final data = d.data();
+              final createdAt = data['createdAt'];
+              if (createdAt is Timestamp) {
+                return createdAt.toDate().isAfter(oneWeekAgo);
+              }
+              return false;
+            }).length;
+            setState(() {
+              _totalEvents = snap.docs.length;
+              _newEventsThisWeek = newThisWeek;
+              _checkLoading();
+            });
+          },
+          onError: (_) {
+            setState(() => _checkLoading());
+          },
+        );
   }
 
   // 5. Customer requests (pending)
@@ -222,59 +251,67 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         .collection('customer_requests')
         .where('status', isEqualTo: 'pending')
         .snapshots()
-        .listen((snap) {
-      if (!mounted) return;
-      setState(() {
-        _pendingRequests = snap.docs.length;
+        .listen(
+          (snap) {
+            if (!mounted) return;
+            setState(() {
+              _pendingRequests = snap.docs.length;
 
-        // Also use as "active orders" if orders collection doesn't exist
-        if (_activeOrders == 0 && snap.docs.isNotEmpty) {
-          _activeOrders = snap.docs.length;
-          _pendingOrders = snap.docs.length;
-        }
-        _checkLoading();
-      });
-    }, onError: (_) {
-      // Fallback: route_responses
-      _firestore
-          .collection('route_responses')
-          .where('status', isEqualTo: 'interested')
-          .snapshots()
-          .listen((snap) {
-        if (!mounted) return;
-        setState(() {
-          _pendingRequests = snap.docs.length;
-          _checkLoading();
-        });
-      });
-    });
+              // Also use as "active orders" if orders collection doesn't exist
+              if (_activeOrders == 0 && snap.docs.isNotEmpty) {
+                _activeOrders = snap.docs.length;
+                _pendingOrders = snap.docs.length;
+              }
+              _checkLoading();
+            });
+          },
+          onError: (_) {
+            // Fallback: route_responses
+            _firestore
+                .collection('route_responses')
+                .where('status', isEqualTo: 'interested')
+                .snapshots()
+                .listen((snap) {
+                  if (!mounted) return;
+                  setState(() {
+                    _pendingRequests = snap.docs.length;
+                    _checkLoading();
+                  });
+                });
+          },
+        );
   }
 
   // 6. Notifications sent today
   void _listenNotifications() {
     final todayStart = DateTime(
-        DateTime.now().year, DateTime.now().month, DateTime.now().day);
+      DateTime.now().year,
+      DateTime.now().month,
+      DateTime.now().day,
+    );
     _notifsSub = _firestore
         .collection('notifications')
-        .where('sentAt',
-            isGreaterThanOrEqualTo: Timestamp.fromDate(todayStart))
+        .where('sentAt', isGreaterThanOrEqualTo: Timestamp.fromDate(todayStart))
         .snapshots()
-        .listen((snap) {
-      if (!mounted) return;
-      setState(() {
-        // Count only admin-sent notifications, not customer/driver alerts
-        _notificationsSentToday = snap.docs.where((doc) {
-          final d = doc.data();
-          return d['source'] == 'admin_notification_control';
-        }).length;
-        _checkLoading();
-      });
-    }, onError: (_) {
-      setState(() => _checkLoading());
-    });
+        .listen(
+          (snap) {
+            if (!mounted) return;
+            setState(() {
+              // Count only admin-sent notifications, not customer/driver alerts
+              _notificationsSentToday = snap.docs.where((doc) {
+                final d = doc.data();
+                return d['source'] == 'admin_notification_control';
+              }).length;
+              _checkLoading();
+            });
+          },
+          onError: (_) {
+            setState(() => _checkLoading());
+          },
+        );
   }
 
-  // 7. Recent activity — combine multiple sources
+  // 7. Recent activity â€” combine multiple sources
   void _listenActivity() {
     // Listen to notifications for activity feed
     _activitySub = _firestore
@@ -282,124 +319,254 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         .orderBy('sentAt', descending: true)
         .limit(10)
         .snapshots()
-        .listen((notifSnap) async {
-      if (!mounted) return;
+        .listen(
+          (notifSnap) async {
+            if (!mounted) return;
 
-      // Only admin-relevant notifications in admin's activity feed
-      final adminDocs = notifSnap.docs.where((doc) {
-        final d = doc.data();
-        final isSentByAdmin = d['source'] == 'admin_notification_control';
-        final isForAdmin = d['forAdmin'] == true || d['type'] == 'new_booking';
-        return isSentByAdmin || isForAdmin;
-      }).take(3).toList();
+            // Only admin-relevant notifications in admin's activity feed
+            final adminDocs = notifSnap.docs
+                .where((doc) {
+                  final d = doc.data();
+                  final isSentByAdmin =
+                      d['source'] == 'admin_notification_control';
+                  final isForAdmin =
+                      d['forAdmin'] == true || d['type'] == 'new_booking';
+                  return isSentByAdmin || isForAdmin;
+                })
+                .take(3)
+                .toList();
 
-      List<_ActivityItem> activities = [];
+            List<_ActivityItem> activities = [];
 
-      // From notifications
-      for (final doc in adminDocs) {
-        final d = doc.data();
-        activities.add(_ActivityItem(
-          title: 'Notification sent',
-          subtitle: '${d['targetName'] ?? d['streetName'] ?? 'Area'} — ${d['recipientCount'] ?? 0} customers',
-          time: d['sentAt'] is Timestamp
-              ? (d['sentAt'] as Timestamp).toDate()
-              : DateTime.now(),
-          icon: Icons.notifications_rounded,
-          color: AppColors.accent,
-        ));
-      }
+            // From notifications
+            for (final doc in adminDocs) {
+              final d = doc.data();
+              activities.add(
+                _ActivityItem(
+                  title: 'Notification sent',
+                  subtitle:
+                      '${d['targetName'] ?? d['streetName'] ?? 'Area'} â€” ${d['recipientCount'] ?? 0} customers',
+                  time: d['sentAt'] is Timestamp
+                      ? (d['sentAt'] as Timestamp).toDate()
+                      : DateTime.now(),
+                  icon: Icons.notifications_rounded,
+                  color: AppColors.accent,
+                ),
+              );
+            }
 
-      // From drivers — recently online
-      try {
-        final driverSnap = await _firestore
-            .collection('drivers')
-            .orderBy('updatedAt', descending: true)
-            .limit(2)
-            .get();
-        for (final doc in driverSnap.docs) {
-          final d = doc.data();
-          final status = d['status'] ?? 'offline';
-          activities.add(_ActivityItem(
-            title: status == 'on_route'
-                ? 'Driver started route'
-                : 'Driver status update',
-            subtitle: d['name'] ?? 'Driver',
-            time: d['updatedAt'] is Timestamp
-                ? (d['updatedAt'] as Timestamp).toDate()
-                : DateTime.now(),
-            icon: Icons.local_shipping_rounded,
-            color: status == 'on_route' ? Colors.green : Colors.blue,
-          ));
-        }
-      } catch (_) {}
+            // From drivers â€” recently online
+            try {
+              final driverSnap = await _firestore
+                  .collection('drivers')
+                  .orderBy('updatedAt', descending: true)
+                  .limit(2)
+                  .get();
+              for (final doc in driverSnap.docs) {
+                final d = doc.data();
+                final status = d['status'] ?? 'offline';
+                activities.add(
+                  _ActivityItem(
+                    title: status == 'on_route'
+                        ? 'Driver started route'
+                        : 'Driver status update',
+                    subtitle: d['name'] ?? 'Driver',
+                    time: d['updatedAt'] is Timestamp
+                        ? (d['updatedAt'] as Timestamp).toDate()
+                        : DateTime.now(),
+                    icon: Icons.local_shipping_rounded,
+                    color: status == 'on_route' ? Colors.green : Colors.blue,
+                  ),
+                );
+              }
+            } catch (_) {}
 
-      // From customer_requests — recently added
-      try {
-        final reqSnap = await _firestore
-            .collection('customer_requests')
-            .orderBy('createdAt', descending: true)
-            .limit(2)
-            .get();
-        for (final doc in reqSnap.docs) {
-          final d = doc.data();
-          activities.add(_ActivityItem(
-            title: 'New customer request',
-            subtitle:
-                '${d['customerName'] ?? 'Customer'} — ${d['area'] ?? ''}',
-            time: d['createdAt'] is Timestamp
-                ? (d['createdAt'] as Timestamp).toDate()
-                : DateTime.now(),
-            icon: Icons.person_rounded,
-            color: Colors.orange,
-          ));
-        }
-      } catch (_) {
-        // try route_responses
-        try {
-          final rrSnap = await _firestore
-              .collection('route_responses')
-              .orderBy('respondedAt', descending: true)
-              .limit(2)
-              .get();
-          for (final doc in rrSnap.docs) {
-            final d = doc.data();
-            activities.add(_ActivityItem(
-              title: 'Customer responded',
-              subtitle:
-                  '${d['customerName'] ?? 'Customer'} — ${d['area'] ?? ''}',
-              time: d['respondedAt'] is Timestamp
-                  ? (d['respondedAt'] as Timestamp).toDate()
-                  : DateTime.now(),
-              icon: Icons.person_rounded,
-              color: Colors.orange,
-            ));
-          }
-        } catch (_) {}
-      }
+            // From customer_requests â€” recently added
+            try {
+              final reqSnap = await _firestore
+                  .collection('customer_requests')
+                  .orderBy('createdAt', descending: true)
+                  .limit(2)
+                  .get();
+              for (final doc in reqSnap.docs) {
+                final d = doc.data();
+                activities.add(
+                  _ActivityItem(
+                    title: 'New customer request',
+                    subtitle:
+                        '${d['customerName'] ?? 'Customer'} â€” ${d['area'] ?? ''}',
+                    time: d['createdAt'] is Timestamp
+                        ? (d['createdAt'] as Timestamp).toDate()
+                        : DateTime.now(),
+                    icon: Icons.person_rounded,
+                    color: Colors.orange,
+                  ),
+                );
+              }
+            } catch (_) {
+              // try route_responses
+              try {
+                final rrSnap = await _firestore
+                    .collection('route_responses')
+                    .orderBy('respondedAt', descending: true)
+                    .limit(2)
+                    .get();
+                for (final doc in rrSnap.docs) {
+                  final d = doc.data();
+                  activities.add(
+                    _ActivityItem(
+                      title: 'Customer responded',
+                      subtitle:
+                          '${d['customerName'] ?? 'Customer'} â€” ${d['area'] ?? ''}',
+                      time: d['respondedAt'] is Timestamp
+                          ? (d['respondedAt'] as Timestamp).toDate()
+                          : DateTime.now(),
+                      icon: Icons.person_rounded,
+                      color: Colors.orange,
+                    ),
+                  );
+                }
+              } catch (_) {}
+            }
 
-      activities.sort((a, b) => b.time.compareTo(a.time));
+            activities.sort((a, b) => b.time.compareTo(a.time));
 
-      if (mounted) {
-        setState(() {
-          _recentActivity = activities.take(5).toList();
-          _checkLoading();
-        });
-      }
-    }, onError: (_) {
-      setState(() => _checkLoading());
-    });
+            if (mounted) {
+              setState(() {
+                _recentActivity = activities.take(5).toList();
+                _checkLoading();
+              });
+            }
+          },
+          onError: (_) {
+            setState(() => _checkLoading());
+          },
+        );
   }
 
-  // Also listen to active_routes count
+  String _quoteStatus(Map<String, dynamic> data) {
+    final response = (data['quoteResponse'] ?? data['quote_response'] ?? 'none')
+        .toString()
+        .toLowerCase();
+    switch (data['status']) {
+      case 'pending':
+        return 'pending';
+      case 'quoted':
+      case 'approved':
+        return 'quote_sent';
+      case 'completed':
+        return 'accepted';
+      case 'cancelled':
+        return response == 'accepted' ? 'accepted' : 'rejected';
+      case 'rejected':
+        return 'rejected';
+      default:
+        return 'pending';
+    }
+  }
+
+  // 8. Quote requests â€” web dashboard parity
+  void _listenQuotes() {
+    _bookingsSub = _firestore
+        .collection('eventBookings')
+        .orderBy('createdAt', descending: true)
+        .limit(1000)
+        .snapshots()
+        .listen(
+          (snap) {
+            if (!mounted) return;
+            final now = DateTime.now();
+            var pending = 0;
+            var accepted = 0;
+            var rejected = 0;
+            var today = 0;
+            final latest = <Map<String, dynamic>>[];
+
+            for (final doc in snap.docs) {
+              final data = doc.data();
+              data['id'] = doc.id;
+              if (latest.length < 5) latest.add(data);
+
+              switch (_quoteStatus(data)) {
+                case 'pending':
+                  pending++;
+                  break;
+                case 'accepted':
+                  accepted++;
+                  break;
+                case 'rejected':
+                  rejected++;
+                  break;
+              }
+
+              final createdAt = data['createdAt'];
+              if (createdAt is Timestamp) {
+                final date = createdAt.toDate();
+                if (date.year == now.year &&
+                    date.month == now.month &&
+                    date.day == now.day) {
+                  today++;
+                }
+              }
+            }
+
+            setState(() {
+              _totalQuotes = snap.docs.length;
+              _pendingQuotes = pending;
+              _acceptedQuotes = accepted;
+              _rejectedQuotes = rejected;
+              _todayQuotes = today;
+              _latestQuotes = latest;
+              _checkLoading();
+            });
+          },
+          onError: (_) {
+            setState(() => _checkLoading());
+          },
+        );
+  }
+
+  // 9. Quote status history
+  void _listenQuoteHistory() {
+    _quoteHistorySub = _firestore
+        .collection('quote_status_history')
+        .orderBy('createdAt', descending: true)
+        .limit(8)
+        .snapshots()
+        .listen(
+          (snap) {
+            if (!mounted) return;
+            setState(() {
+              _quoteActivity = snap.docs
+                  .map((doc) => <String, dynamic>{...doc.data(), 'id': doc.id})
+                  .toList();
+              _checkLoading();
+            });
+          },
+          onError: (_) {
+            setState(() => _checkLoading());
+          },
+        );
+  }
+
+  // 10. Active routes
   void _listenActiveRoutes() {
-    _firestore
+    _routesSub = _firestore
         .collection('active_routes')
         .where('status', isEqualTo: 'active')
         .snapshots()
-        .listen((snap) {
-      if (!mounted) return;
-      setState(() => _activeRoutes = snap.docs.length);
-    });
+        .listen(
+          (snap) {
+            if (!mounted) return;
+            setState(() {
+              _activeRoutes = snap.docs.length;
+              _checkLoading();
+            });
+          },
+          onError: (_) {
+            setState(() => _checkLoading());
+          },
+        );
   }
 
   void _checkLoading() {
@@ -420,9 +587,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     return n.toString();
   }
 
-  // ══════════════════════════════════════════════════════
+  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
   //  BUILD
-  // ══════════════════════════════════════════════════════
+  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
   @override
   Widget build(BuildContext context) {
@@ -436,6 +603,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _buildWelcomeRow(),
+            const SizedBox(height: 24),
+            _buildQuoteOverview(),
+            const SizedBox(height: 20),
+            _buildQuotePanels(),
             const SizedBox(height: 28),
             _buildStatCards(),
             const SizedBox(height: 28),
@@ -449,14 +620,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     );
   }
 
-  // ── WELCOME ROW ──
+  // â”€â”€ WELCOME ROW â”€â”€
 
   Widget _buildWelcomeRow() {
     return LayoutBuilder(
       builder: (context, constraints) {
         final isNarrow = constraints.maxWidth < 520;
         final title = Text(
-          'Welcome back, $_adminName! 👋',
+          'Welcome back, $_adminName! ðŸ‘‹',
           style: GoogleFonts.poppins(
             fontSize: isNarrow ? 20 : 26,
             fontWeight: FontWeight.w700,
@@ -465,22 +636,23 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         );
         final subtitle = Text(
           "Here's what's happening with your business today.",
-          style: GoogleFonts.poppins(
-            fontSize: 14,
-            color: AppColors.textMuted,
-          ),
+          style: GoogleFonts.poppins(fontSize: 14, color: AppColors.textMuted),
         );
         final actions = Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             if (_onlineDrivers > 0)
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
                   color: Colors.green.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(30),
-                  border: Border.all(color: Colors.green.withValues(alpha: 0.35)),
+                  border: Border.all(
+                    color: Colors.green.withValues(alpha: 0.35),
+                  ),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -489,7 +661,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       width: 8,
                       height: 8,
                       decoration: const BoxDecoration(
-                          color: Colors.green, shape: BoxShape.circle),
+                        color: Colors.green,
+                        shape: BoxShape.circle,
+                      ),
                     ),
                     const SizedBox(width: 7),
                     Text(
@@ -514,6 +688,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 _activitySub?.cancel();
                 _requestsSub?.cancel();
                 _notifsSub?.cancel();
+                _bookingsSub?.cancel();
+                _quoteHistorySub?.cancel();
+                _routesSub?.cancel();
                 _startListeners();
               },
               child: Container(
@@ -524,8 +701,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: AppColors.border),
                 ),
-                child: const Icon(Icons.refresh_rounded,
-                    color: AppColors.textMuted, size: 18),
+                child: const Icon(
+                  Icons.refresh_rounded,
+                  color: AppColors.textMuted,
+                  size: 18,
+                ),
               ),
             ),
           ],
@@ -560,7 +740,633 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     );
   }
 
-  // ── MAIN STAT CARDS ──
+  // â”€â”€ QUOTE OVERVIEW (WEB DASHBOARD PARITY) â”€â”€
+
+  Widget _buildQuoteOverview() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Quote Overview',
+          style: GoogleFonts.poppins(
+            fontSize: 18,
+            fontWeight: FontWeight.w600,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'A snapshot of quote requests and customer responses.',
+          style: GoogleFonts.poppins(fontSize: 12, color: AppColors.textMuted),
+        ),
+        const SizedBox(height: 14),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final maxW = constraints.maxWidth;
+            final columns = maxW >= 1100
+                ? 5
+                : maxW >= 760
+                ? 3
+                : maxW < 380
+                ? 1
+                : 2;
+            const spacing = 12.0;
+            final width = (maxW - spacing * (columns - 1)) / columns;
+            final cards = [
+              _buildQuoteStatCard(
+                title: 'Total Quotes',
+                value: '$_totalQuotes',
+                footnote: 'All-time requests',
+                icon: Icons.description_rounded,
+                color: AppColors.blue,
+                width: width,
+              ),
+              _buildQuoteStatCard(
+                title: 'Pending',
+                value: '$_pendingQuotes',
+                footnote: 'Awaiting review',
+                icon: Icons.schedule_rounded,
+                color: Colors.orange,
+                width: width,
+              ),
+              _buildQuoteStatCard(
+                title: 'Accepted',
+                value: '$_acceptedQuotes',
+                footnote: 'Confirmed bookings',
+                icon: Icons.check_circle_rounded,
+                color: Colors.green,
+                width: width,
+              ),
+              _buildQuoteStatCard(
+                title: 'Rejected',
+                value: '$_rejectedQuotes',
+                footnote: 'Declined requests',
+                icon: Icons.cancel_rounded,
+                color: Colors.red,
+                width: width,
+              ),
+              _buildQuoteStatCard(
+                title: "Today's Quotes",
+                value: '$_todayQuotes',
+                footnote: 'Received today',
+                icon: Icons.calendar_month_rounded,
+                color: Colors.purple,
+                width: width,
+              ),
+            ];
+            return Wrap(spacing: spacing, runSpacing: spacing, children: cards);
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildQuoteStatCard({
+    required String title,
+    required String value,
+    required String footnote,
+    required IconData icon,
+    required Color color,
+    required double width,
+  }) {
+    return Container(
+      width: width,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: color.withValues(alpha: 0.22)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(icon, color: color, size: 18),
+              ),
+              const Spacer(),
+            ],
+          ),
+          const SizedBox(height: 12),
+          _isLoading
+              ? _shimmerBox(width: 50, height: 26)
+              : Text(
+                  value,
+                  style: GoogleFonts.poppins(
+                    fontSize: 25,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+          const SizedBox(height: 2),
+          Text(
+            title,
+            style: GoogleFonts.poppins(
+              fontSize: 11,
+              color: AppColors.textMuted,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            footnote,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.poppins(
+              fontSize: 9,
+              color: color.withValues(alpha: 0.85),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildQuotePanels() {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final latest = _buildLatestRequestsCard();
+        final activity = _buildQuoteActivityCard();
+        if (constraints.maxWidth < 900) {
+          return Column(
+            children: [latest, const SizedBox(height: 16), activity],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(flex: 3, child: latest),
+            const SizedBox(width: 16),
+            Expanded(flex: 2, child: activity),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildPanelShell({
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required Widget child,
+    Widget? trailing,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, color: AppColors.accent, size: 18),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: GoogleFonts.poppins(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    Text(
+                      subtitle,
+                      style: GoogleFonts.poppins(
+                        fontSize: 10,
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (trailing != null) trailing,
+            ],
+          ),
+          const SizedBox(height: 14),
+          child,
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLatestRequestsCard() {
+    return _buildPanelShell(
+      title: 'Latest Requests',
+      subtitle: 'Most recent quote requests',
+      icon: Icons.receipt_long_rounded,
+      trailing: TextButton(
+        onPressed: () => Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => const AdminEventRequestsScreen()),
+        ),
+        child: Text(
+          'View all',
+          style: GoogleFonts.poppins(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            color: AppColors.accent,
+          ),
+        ),
+      ),
+      child: _isLoading
+          ? Column(
+              children: List.generate(
+                4,
+                (_) => Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: _shimmerBox(width: double.infinity, height: 44),
+                ),
+              ),
+            )
+          : _latestQuotes.isEmpty
+          ? _buildQuoteEmpty(
+              'No quote requests yet',
+              'New requests will appear here as soon as they are submitted.',
+            )
+          : Column(
+              children: _latestQuotes.asMap().entries.map((entry) {
+                final quote = entry.value;
+                return Column(
+                  children: [
+                    _buildLatestQuoteRow(quote),
+                    if (entry.key != _latestQuotes.length - 1)
+                      const Divider(color: AppColors.border, height: 14),
+                  ],
+                );
+              }).toList(),
+            ),
+    );
+  }
+
+  Widget _buildLatestQuoteRow(Map<String, dynamic> quote) {
+    final name = quote['userName']?.toString() ?? 'Customer';
+    final initial = name.trim().isEmpty ? '?' : name.trim()[0].toUpperCase();
+    final reference =
+        (quote['referenceId'] ?? quote['reference_id'] ?? quote['id'] ?? '')
+            .toString();
+    final eventType = quote['eventType']?.toString() ?? 'Event';
+    final status = _quoteStatus(quote);
+    final statusColor = _quoteStatusColor(status);
+    final createdAt = quote['createdAt'];
+
+    return InkWell(
+      onTap: () => Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => const AdminEventRequestsScreen()),
+      ),
+      borderRadius: BorderRadius.circular(10),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: AppColors.blue.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Center(
+                child: Text(
+                  initial,
+                  style: GoogleFonts.poppins(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.blue,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.poppins(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  Text(
+                    '$reference â€¢ $eventType',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.poppins(
+                      fontSize: 10,
+                      color: AppColors.textMuted,
+                    ),
+                  ),
+                  if (createdAt is Timestamp)
+                    Text(
+                      DateFormat(
+                        'dd MMM yyyy, HH:mm',
+                      ).format(createdAt.toDate()),
+                      style: GoogleFonts.poppins(
+                        fontSize: 9,
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  _formatQuoteMoney(quote),
+                  style: GoogleFonts.poppins(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: statusColor.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    _quoteStatusLabel(status),
+                    style: GoogleFonts.poppins(
+                      fontSize: 8,
+                      fontWeight: FontWeight.w600,
+                      color: statusColor,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildQuoteActivityCard() {
+    return _buildPanelShell(
+      title: 'Recent Activity',
+      subtitle: 'Latest quote status changes',
+      icon: Icons.history_rounded,
+      trailing: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+        decoration: BoxDecoration(
+          color: AppColors.accent.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 5,
+              height: 5,
+              decoration: const BoxDecoration(
+                color: AppColors.accent,
+                shape: BoxShape.circle,
+              ),
+            ),
+            const SizedBox(width: 4),
+            Text(
+              'Live',
+              style: GoogleFonts.poppins(
+                fontSize: 8,
+                fontWeight: FontWeight.w700,
+                color: AppColors.accent,
+              ),
+            ),
+          ],
+        ),
+      ),
+      child: _isLoading
+          ? Column(
+              children: List.generate(
+                3,
+                (_) => Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: _shimmerBox(width: double.infinity, height: 34),
+                ),
+              ),
+            )
+          : _quoteActivity.isEmpty
+          ? _buildQuoteEmpty(
+              'No activity yet',
+              'Quote status changes will appear here.',
+            )
+          : Column(
+              children: _quoteActivity.asMap().entries.map((entry) {
+                final item = entry.value;
+                final status = (item['toStatus'] ?? 'pending')
+                    .toString()
+                    .toLowerCase();
+                final color = _quoteStatusColor(
+                  status == 'completed'
+                      ? 'accepted'
+                      : status == 'cancelled'
+                      ? 'rejected'
+                      : status == 'quoted' || status == 'quote_sent'
+                      ? 'quote_sent'
+                      : status,
+                );
+                final createdAt = item['createdAt'];
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            color: color,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text.rich(
+                              TextSpan(
+                                children: [
+                                  TextSpan(
+                                    text: (item['customerName'] ?? 'A customer')
+                                        .toString(),
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.textPrimary,
+                                    ),
+                                  ),
+                                  TextSpan(
+                                    text: ' ${_quoteActivityLabel(status)}',
+                                    style: const TextStyle(
+                                      color: AppColors.textMuted,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              style: GoogleFonts.poppins(fontSize: 11),
+                            ),
+                            if ((item['referenceId'] ?? '')
+                                .toString()
+                                .isNotEmpty)
+                              Text(
+                                item['referenceId'].toString(),
+                                style: GoogleFonts.poppins(
+                                  fontSize: 9,
+                                  color: AppColors.blue,
+                                ),
+                              ),
+                            if (createdAt is Timestamp)
+                              Text(
+                                _timeAgo(createdAt.toDate()),
+                                style: GoogleFonts.poppins(
+                                  fontSize: 9,
+                                  color: AppColors.textMuted,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }).toList(),
+            ),
+    );
+  }
+
+  Widget _buildQuoteEmpty(String title, String subtitle) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 20),
+      child: Center(
+        child: Column(
+          children: [
+            Icon(
+              Icons.inbox_rounded,
+              size: 34,
+              color: AppColors.textMuted.withValues(alpha: 0.35),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              title,
+              style: GoogleFonts.poppins(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            Text(
+              subtitle,
+              textAlign: TextAlign.center,
+              style: GoogleFonts.poppins(
+                fontSize: 10,
+                color: AppColors.textMuted,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _formatQuoteMoney(Map<String, dynamic> quote) {
+    final candidates = [
+      quote['adminQuote'],
+      quote['budget'],
+      quote['budgetMax'],
+      quote['budget_max'],
+      quote['estimatedPrice'],
+    ];
+    for (final candidate in candidates) {
+      if (candidate is num) {
+        return 'Â£${candidate.toStringAsFixed(candidate % 1 == 0 ? 0 : 2)}';
+      }
+      if (candidate is String) {
+        final cleaned = candidate.replaceAll(RegExp(r'[^0-9.]'), '').trim();
+        final value = num.tryParse(cleaned);
+        if (value != null) {
+          return 'Â£${value.toStringAsFixed(value % 1 == 0 ? 0 : 2)}';
+        }
+      }
+    }
+    return 'Â£0';
+  }
+
+  Color _quoteStatusColor(String status) {
+    switch (status) {
+      case 'pending':
+        return Colors.orange;
+      case 'quote_sent':
+        return AppColors.blue;
+      case 'accepted':
+        return Colors.green;
+      case 'rejected':
+        return Colors.red;
+      default:
+        return AppColors.textMuted;
+    }
+  }
+
+  String _quoteStatusLabel(String status) {
+    switch (status) {
+      case 'pending':
+        return 'PENDING';
+      case 'quote_sent':
+        return 'AWAITING';
+      case 'accepted':
+        return 'ACCEPTED';
+      case 'rejected':
+        return 'REJECTED';
+      default:
+        return status.toUpperCase();
+    }
+  }
+
+  String _quoteActivityLabel(String status) {
+    switch (status) {
+      case 'pending':
+        return 'submitted a new quote request';
+      case 'quoted':
+      case 'quote_sent':
+        return 'received a quote';
+      case 'completed':
+      case 'accepted':
+        return 'accepted their quote';
+      case 'cancelled':
+      case 'rejected':
+        return 'rejected their quote';
+      default:
+        return 'updated a quote';
+    }
+  }
+
+  // â”€â”€ MAIN STAT CARDS â”€â”€
 
   Widget _buildStatCards() {
     return LayoutBuilder(
@@ -588,8 +1394,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               changeBadge: _onlineDrivers > 0
                   ? '$_onlineDrivers online now'
                   : 'All offline',
-              badgeColor:
-                  _onlineDrivers > 0 ? Colors.green : Colors.grey,
+              badgeColor: _onlineDrivers > 0 ? Colors.green : Colors.grey,
               width: cardWidth,
               isLoading: _isLoading,
             ),
@@ -615,8 +1420,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               changeBadge: _pendingOrders > 0
                   ? '$_pendingOrders pending'
                   : 'All handled',
-              badgeColor:
-                  _pendingOrders > 0 ? Colors.orange : Colors.green,
+              badgeColor: _pendingOrders > 0 ? Colors.orange : Colors.green,
               width: cardWidth,
               isLoading: _isLoading,
             ),
@@ -628,9 +1432,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               changeBadge: _newEventsThisWeek > 0
                   ? '+$_newEventsThisWeek this week'
                   : 'No new this week',
-              badgeColor: _newEventsThisWeek > 0
-                  ? Colors.purple
-                  : Colors.grey,
+              badgeColor: _newEventsThisWeek > 0 ? Colors.purple : Colors.grey,
               width: cardWidth,
               isLoading: _isLoading,
             ),
@@ -685,7 +1487,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   width: 8,
                   height: 8,
                   decoration: const BoxDecoration(
-                      color: Colors.green, shape: BoxShape.circle),
+                    color: Colors.green,
+                    shape: BoxShape.circle,
+                  ),
                 ),
             ],
           ),
@@ -713,7 +1517,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               ? _shimmerBox(width: 90, height: 20)
               : Container(
                   padding: const EdgeInsets.symmetric(
-                      horizontal: 8, vertical: 3),
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
                   decoration: BoxDecoration(
                     color: badgeColor.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(20),
@@ -734,7 +1540,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     );
   }
 
-  // ── SECONDARY STATS ROW ──
+  // â”€â”€ SECONDARY STATS ROW â”€â”€
 
   Widget _buildSecondaryStats() {
     return LayoutBuilder(
@@ -747,28 +1553,28 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           _buildSecondaryCard(
             icon: Icons.notifications_rounded,
             label: 'Notifications Today',
-            value: _isLoading ? '—' : '$_notificationsSentToday',
+            value: _isLoading ? 'â€”' : '$_notificationsSentToday',
             color: AppColors.accent,
             width: cardWidth,
           ),
           _buildSecondaryCard(
             icon: Icons.hourglass_empty_rounded,
             label: 'Pending Requests',
-            value: _isLoading ? '—' : '$_pendingRequests',
+            value: _isLoading ? 'â€”' : '$_pendingRequests',
             color: Colors.orange,
             width: cardWidth,
           ),
           _buildSecondaryCard(
             icon: Icons.route_rounded,
             label: 'Active Routes',
-            value: _isLoading ? '—' : '$_activeRoutes',
+            value: _isLoading ? 'â€”' : '$_activeRoutes',
             color: Colors.green,
             width: cardWidth,
           ),
           _buildSecondaryCard(
             icon: Icons.streetview_rounded,
             label: 'Streets Managed',
-            value: '—',
+            value: 'â€”',
             color: AppColors.blue,
             width: cardWidth,
             useStream: _firestore
@@ -777,11 +1583,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 .snapshots(),
           ),
         ];
-        return Wrap(
-          spacing: spacing,
-          runSpacing: spacing,
-          children: cards,
-        );
+        return Wrap(spacing: spacing, runSpacing: spacing, children: cards);
       },
     );
   }
@@ -797,71 +1599,71 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     return SizedBox(
       width: width,
       child: Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: color.withValues(alpha: 0.2)),
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(9),
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(12),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: AppColors.card,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: color.withValues(alpha: 0.2)),
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(9),
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(icon, color: color, size: 18),
             ),
-            child: Icon(icon, color: color, size: 18),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                useStream != null
-                    ? StreamBuilder<QuerySnapshot>(
-                        stream: useStream,
-                        builder: (ctx, snap) {
-                          final count = snap.hasData
-                              ? snap.data!.docs.length
-                              : 0;
-                          return Text(
-                            '$count',
-                            style: GoogleFonts.poppins(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w800,
-                              color: color,
-                            ),
-                          );
-                        },
-                      )
-                    : Text(
-                        value,
-                        style: GoogleFonts.poppins(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w800,
-                          color: color,
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  useStream != null
+                      ? StreamBuilder<QuerySnapshot>(
+                          stream: useStream,
+                          builder: (ctx, snap) {
+                            final count = snap.hasData
+                                ? snap.data!.docs.length
+                                : 0;
+                            return Text(
+                              '$count',
+                              style: GoogleFonts.poppins(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w800,
+                                color: color,
+                              ),
+                            );
+                          },
+                        )
+                      : Text(
+                          value,
+                          style: GoogleFonts.poppins(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w800,
+                            color: color,
+                          ),
                         ),
-                      ),
-                Text(
-                  label,
-                  style: GoogleFonts.poppins(
-                    fontSize: 10,
-                    color: AppColors.textMuted,
+                  Text(
+                    label,
+                    style: GoogleFonts.poppins(
+                      fontSize: 10,
+                      color: AppColors.textMuted,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
-    ),
     );
   }
 
-  // ── ACTIVITY + QUICK ACTIONS ──
+  // â”€â”€ ACTIVITY + QUICK ACTIONS â”€â”€
 
   Widget _buildActivityAndQuickActions() {
     final activity = Column(
@@ -890,14 +1692,19 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     width: 6,
                     height: 6,
                     decoration: const BoxDecoration(
-                        color: AppColors.accent, shape: BoxShape.circle),
+                      color: AppColors.accent,
+                      shape: BoxShape.circle,
+                    ),
                   ),
                   const SizedBox(width: 4),
-                  Text('Live',
-                      style: GoogleFonts.poppins(
-                          fontSize: 9,
-                          color: AppColors.accent,
-                          fontWeight: FontWeight.w700)),
+                  Text(
+                    'Live',
+                    style: GoogleFonts.poppins(
+                      fontSize: 9,
+                      color: AppColors.accent,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -915,40 +1722,43 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           child: _isLoading
               ? Column(
                   children: List.generate(
-                      3,
-                      (i) => Padding(
-                            padding: const EdgeInsets.only(bottom: 16),
-                            child: _shimmerActivityRow(),
-                          )),
+                    3,
+                    (i) => Padding(
+                      padding: const EdgeInsets.only(bottom: 16),
+                      child: _shimmerActivityRow(),
+                    ),
+                  ),
                 )
               : _recentActivity.isEmpty
-                  ? Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: Center(
-                        child: Text(
-                          'No recent activity yet',
-                          style: GoogleFonts.poppins(
-                              fontSize: 13, color: AppColors.textMuted),
-                        ),
+              ? Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Center(
+                    child: Text(
+                      'No recent activity yet',
+                      style: GoogleFonts.poppins(
+                        fontSize: 13,
+                        color: AppColors.textMuted,
                       ),
-                    )
-                  : Column(
-                      children: _recentActivity.asMap().entries.map((entry) {
-                        final i = entry.key;
-                        final item = entry.value;
-                        final isLast = i == _recentActivity.length - 1;
-                        return Column(
-                          children: [
-                            _buildActivityRow(item),
-                            if (!isLast)
-                              const Padding(
-                                padding: EdgeInsets.symmetric(vertical: 8),
-                                child: Divider(color: AppColors.border, height: 1),
-                              ),
-                          ],
-                        );
-                      }).toList(),
                     ),
+                  ),
+                )
+              : Column(
+                  children: _recentActivity.asMap().entries.map((entry) {
+                    final i = entry.key;
+                    final item = entry.value;
+                    final isLast = i == _recentActivity.length - 1;
+                    return Column(
+                      children: [
+                        _buildActivityRow(item),
+                        if (!isLast)
+                          const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 8),
+                            child: Divider(color: AppColors.border, height: 1),
+                          ),
+                      ],
+                    );
+                  }).toList(),
+                ),
         ),
       ],
     );
@@ -966,46 +1776,48 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         ),
         const SizedBox(height: 14),
         _buildQuickAction(
-            'Manage Drivers',
-            Icons.local_shipping_rounded,
-            Colors.green,
-            () => Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute(
-                      builder: (_) => const AdminDriversScreen()),
-                )),
+          'Manage Drivers',
+          Icons.local_shipping_rounded,
+          Colors.green,
+          () => Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(builder: (_) => const AdminDriversScreen()),
+          ),
+        ),
         const SizedBox(height: 8),
         _buildQuickAction(
-            'View Events',
-            Icons.event_rounded,
-            AppColors.accent,
-            () => Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute(
-                      builder: (_) => const AdminEventRequestsScreen()),
-                )),
+          'View Events',
+          Icons.event_rounded,
+          AppColors.accent,
+          () => Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(builder: (_) => const AdminEventRequestsScreen()),
+          ),
+        ),
         const SizedBox(height: 8),
         _buildQuickAction(
-            'Send Notification',
-            Icons.notifications_rounded,
-            AppColors.blue,
-            () => Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute(
-                      builder: (_) =>
-                          const AdminNotificationControlScreen()),
-                )),
+          'Send Notification',
+          Icons.notifications_rounded,
+          AppColors.blue,
+          () => Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(
+              builder: (_) => const AdminNotificationControlScreen(),
+            ),
+          ),
+        ),
         const SizedBox(height: 8),
         _buildQuickAction(
-            'Customer Requests',
-            Icons.inbox_rounded,
-            Colors.orange,
-            () => Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute(
-                      builder: (_) =>
-                          const AdminCustomerRequestsScreen()),
-                )),
+          'Customer Requests',
+          Icons.inbox_rounded,
+          Colors.orange,
+          () => Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(
+              builder: (_) => const AdminCustomerRequestsScreen(),
+            ),
+          ),
+        ),
         const SizedBox(height: 20),
         if (_pendingRequests > 0)
           Material(
@@ -1014,51 +1826,60 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               onTap: () => Navigator.pushReplacement(
                 context,
                 MaterialPageRoute(
-                    builder: (_) => const AdminCustomerRequestsScreen()),
+                  builder: (_) => const AdminCustomerRequestsScreen(),
+                ),
               ),
               borderRadius: BorderRadius.circular(14),
               child: Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: Colors.orange.withValues(alpha: 0.07),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: Colors.orange.withValues(alpha: 0.3)),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: Colors.orange.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(Icons.warning_amber_rounded,
-                      color: Colors.orange, size: 18),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '$_pendingRequests Pending Request${_pendingRequests > 1 ? 's' : ''}',
-                        style: GoogleFonts.poppins(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.orange),
-                      ),
-                      Text(
-                        'Customers waiting for assignment',
-                        style: GoogleFonts.poppins(
-                            fontSize: 10, color: AppColors.textMuted),
-                      ),
-                    ],
+                width: double.infinity,
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: Colors.orange.withValues(alpha: 0.07),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: Colors.orange.withValues(alpha: 0.3),
                   ),
                 ),
-              ],
-            ),
-          ),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: Colors.orange.withValues(alpha: 0.2),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Icon(
+                        Icons.warning_amber_rounded,
+                        color: Colors.orange,
+                        size: 18,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '$_pendingRequests Pending Request${_pendingRequests > 1 ? 's' : ''}',
+                            style: GoogleFonts.poppins(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.orange,
+                            ),
+                          ),
+                          Text(
+                            'Customers waiting for assignment',
+                            style: GoogleFonts.poppins(
+                              fontSize: 10,
+                              color: AppColors.textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
       ],
@@ -1069,11 +1890,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         if (constraints.maxWidth < 700) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              activity,
-              const SizedBox(height: 24),
-              quickActions,
-            ],
+            children: [activity, const SizedBox(height: 24), quickActions],
           );
         }
         return Row(
@@ -1117,7 +1934,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               Text(
                 activity.subtitle,
                 style: GoogleFonts.poppins(
-                    fontSize: 11, color: AppColors.textMuted),
+                  fontSize: 11,
+                  color: AppColors.textMuted,
+                ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -1126,8 +1945,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         ),
         const SizedBox(width: 10),
         Container(
-          padding:
-              const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
           decoration: BoxDecoration(
             color: Colors.black.withValues(alpha: 0.2),
             borderRadius: BorderRadius.circular(10),
@@ -1136,7 +1954,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           child: Text(
             _timeAgo(activity.time),
             style: GoogleFonts.poppins(
-                fontSize: 10, color: AppColors.textMuted),
+              fontSize: 10,
+              color: AppColors.textMuted,
+            ),
           ),
         ),
       ],
@@ -1144,7 +1964,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   Widget _buildQuickAction(
-      String label, IconData icon, Color color, VoidCallback onTap) {
+    String label,
+    IconData icon,
+    Color color,
+    VoidCallback onTap,
+  ) {
     return Container(
       height: 46,
       decoration: BoxDecoration(
@@ -1173,8 +1997,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     ),
                   ),
                 ),
-                Icon(Icons.arrow_forward_ios_rounded,
-                    color: color.withValues(alpha: 0.5), size: 12),
+                Icon(
+                  Icons.arrow_forward_ios_rounded,
+                  color: color.withValues(alpha: 0.5),
+                  size: 12,
+                ),
               ],
             ),
           ),
@@ -1183,7 +2010,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     );
   }
 
-  // ── SHIMMER / LOADING PLACEHOLDERS ──
+  // â”€â”€ SHIMMER / LOADING PLACEHOLDERS â”€â”€
 
   Widget _shimmerBox({required double width, required double height}) {
     return Container(
@@ -1224,7 +2051,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 }
 
-// ── ACTIVITY ITEM MODEL ──
+// â”€â”€ ACTIVITY ITEM MODEL â”€â”€
 
 class _ActivityItem {
   final String title;

@@ -8294,10 +8294,15 @@ class _HomeScreenState extends State<HomeScreen>
         else
           Column(
             children: _todayOrders.map((data) {
-              final rawStatus = (data['status'] ?? 'pending')
+              final storedStatus = (data['status'] ?? 'pending')
                   .toString()
                   .trim()
                   .toLowerCase();
+              final rawStatus = storedStatus == 'quoted'
+                  ? 'approved'
+                  : storedStatus == 'rejected'
+                  ? 'cancelled'
+                  : storedStatus;
               final eventType = data['eventType'] ?? 'Event';
               final adminQuote = data['adminQuote'] != null
                   ? (data['adminQuote'] as num).toDouble()
