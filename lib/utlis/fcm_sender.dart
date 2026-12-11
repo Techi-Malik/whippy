@@ -78,12 +78,22 @@ class FcmSender {
         },
       };
 
-  static const Map<String, dynamic> _apnsBlock = {
-    'headers': {'apns-priority': '10'},
-    'payload': {
-      'aps': {'sound': 'default', 'badge': 1, 'content-available': 1},
-    },
-  };
+  /// Custom apns.payload overrides FCM's default alert mapping on iOS.
+  /// Without `aps.alert`, iOS often shows no banner (especially with
+  /// content-available). Always include title/body here.
+  static Map<String, dynamic> _apnsBlock(String title, String body) => {
+        'headers': {
+          'apns-priority': '10',
+          'apns-push-type': 'alert',
+        },
+        'payload': {
+          'aps': {
+            'alert': {'title': title, 'body': body},
+            'sound': 'default',
+            'badge': 1,
+          },
+        },
+      };
 
   /// Remove a dead token from Firestore so we stop retrying it.
   /// Called only on permanent FCM failures (unregistered / wrong platform);
@@ -131,7 +141,7 @@ class FcmSender {
             'notification': {'title': title, 'body': body},
             'data': data,
             'android': _androidBlock(channelId),
-            'apns': _apnsBlock,
+            'apns': _apnsBlock(title, body),
           },
         }),
       );
@@ -170,18 +180,25 @@ class FcmSender {
             'notification': {'title': title, 'body': body},
             'data': data,
             'android': _androidBlock(channelId),
-            'apns': _apnsBlock,
+            'apns': _apnsBlock(title, body),
           },
         }),
       );
       if (res.statusCode == 200) return true;
       debugPrint('FCM token error ${res.statusCode}: ${res.body}');
-      // Self-heal: dead tokens (uninstalled app) or tokens registered to an
-      // unconfigured platform (iOS without APNs) will never succeed — purge
-      // them so they don't keep blocking delivery to that customer/driver.
-      if (res.body.contains('UNREGISTERED') ||
-          res.body.contains('NOT_FOUND') ||
-          res.body.contains('THIRD_PARTY_AUTH_ERROR')) {
+      // THIRD_PARTY_AUTH_ERROR = Firebase cannot talk to APNs (missing/wrong
+      // APNs Auth Key in Firebase Console). Do NOT purge — the token is fine;
+      // fixing the APNs key restores delivery.
+      if (res.body.contains('THIRD_PARTY_AUTH_ERROR') ||
+          res.body.contains('Auth error from APNS')) {
+        debugPrint(
+          '❌ APNs auth failed. Upload an APNs Auth Key (.p8) in Firebase '
+          'Console → Project Settings → Cloud Messaging for com.whippybois.app',
+        );
+        return false;
+      }
+      // Only purge truly dead device tokens.
+      if (res.body.contains('UNREGISTERED') || res.body.contains('NOT_FOUND')) {
         await _purgeStaleToken(fcmToken);
       }
       return false;

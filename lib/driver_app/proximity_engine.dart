@@ -149,22 +149,51 @@ class DriverProximityEngine {
       'distanceMeters': '${distanceMeters.round()}',
     };
 
-    // FCM push — customer ki app band ho ya khuli, dono me aati hai
+    // FCM push — prefer device token; also hit per-user topic as fallback
+    // (customer_$uid is subscribed in FcmBootstrap._saveToken).
+    var sent = false;
     if (fcmToken.isNotEmpty) {
       try {
-        await FcmSender.sendToToken(
+        sent = await FcmSender.sendToToken(
           fcmToken: fcmToken,
           title: title,
           body: body,
           data: data,
           channelId: FcmSender.customerChannel,
         );
-        debugPrint('✅ Proximity push sent to customer $customerId');
+        debugPrint(
+          sent
+              ? '✅ Proximity push sent to customer $customerId'
+              : '⚠️ Proximity token send failed for $customerId',
+        );
       } catch (e) {
         debugPrint('proximity token send error: $e');
       }
     } else {
       debugPrint('⚠️ Customer $customerId ka fcmToken nahi mila');
+    }
+
+    try {
+      final topicOk = await FcmSender.sendToTopic(
+        topic: 'customer_$customerId',
+        title: title,
+        body: body,
+        data: data,
+        channelId: FcmSender.customerChannel,
+      );
+      if (topicOk) {
+        sent = true;
+        debugPrint('✅ Proximity topic push sent to customer_$customerId');
+      }
+    } catch (e) {
+      debugPrint('proximity topic send error: $e');
+    }
+
+    if (!sent) {
+      debugPrint(
+        '❌ No proximity push delivered for $customerId '
+        '(check FCM token + Firebase APNs Auth Key)',
+      );
     }
 
     await _db.collection('notifications').add({

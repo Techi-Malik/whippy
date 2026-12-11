@@ -9,6 +9,7 @@ import 'package:whippy_bois/customer_app/cus_main_screen.dart';
 import 'package:whippy_bois/customer_app/home.dart';
 import 'package:whippy_bois/driver_app/main_screen.dart';
 import 'package:whippy_bois/utlis/app_theme.dart';
+import 'package:whippy_bois/utlis/fcm_bootstrap.dart';
 import 'package:whippy_bois/utlis/location_consent_service.dart';
 import 'package:whippy_bois/web_admin/admin_dashboard.dart';
 
@@ -191,6 +192,13 @@ class _RoleLoginScreenState extends State<RoleLoginScreen>
           : 'As a customer, your location helps drivers find you and powers '
               'proximity alerts when a van is nearby.',
     );
+    // Always request push permission after login (independent of location).
+    // Without this, iOS never shows proximity / FCM banners.
+    await LocationConsentService().requestNotificationPermission();
+    await FcmBootstrap.syncToken();
+    // iOS often needs a second sync after APNs finishes registering.
+    Future<void>.delayed(const Duration(seconds: 3), FcmBootstrap.syncToken);
+    Future<void>.delayed(const Duration(seconds: 8), FcmBootstrap.syncToken);
   }
 
   void _goTo(Widget screen) {

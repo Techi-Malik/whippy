@@ -165,6 +165,9 @@ class LocationConsentService {
       badge: true,
       sound: true,
     );
+
+    // Give iOS a moment to finish APNs registration after Allow.
+    await Future<void>.delayed(const Duration(seconds: 1));
   }
 
   /// Show the full-screen prominent disclosure BEFORE the Android permission

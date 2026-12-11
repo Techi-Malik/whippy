@@ -6,9 +6,11 @@ import 'package:whippy_bois/customer_app/account_pages.dart';
 import 'package:whippy_bois/utlis/account_deletion.dart';
 import 'package:whippy_bois/utlis/app_theme.dart';
 import 'package:whippy_bois/utlis/fcm_bootstrap.dart';
+import 'package:whippy_bois/utlis/fcm_sender.dart';
 import 'package:image_picker/image_picker.dart';
 import 'dart:io';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 
@@ -415,6 +417,78 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Error updating profile: $e'),
+          backgroundColor: Colors.red,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
+  /// Isolates FCM/APNs from proximity logic: if this fails, Firebase APNs
+  /// key / token setup is wrong. If this works, proximity conditions are wrong.
+  Future<void> _sendTestPush() async {
+    try {
+      await FcmBootstrap.syncToken();
+      final messaging = FirebaseMessaging.instance;
+      final settings = await messaging.getNotificationSettings();
+      final token = await messaging.getToken();
+
+      if (token == null || token.isEmpty) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'No FCM token yet (permission: ${settings.authorizationStatus}). '
+              'Allow notifications, use a physical iPhone, then try again.',
+            ),
+            backgroundColor: Colors.orange,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        return;
+      }
+
+      final ok = await FcmSender.sendToToken(
+        fcmToken: token,
+        title: 'Whippy Bois test',
+        body: 'If you see this, iOS push is working.',
+        data: const {'type': 'test_push'},
+        channelId: FcmSender.customerChannel,
+      );
+
+      // Also try per-user topic
+      final uid = _auth.currentUser?.uid;
+      var topicOk = false;
+      if (uid != null) {
+        topicOk = await FcmSender.sendToTopic(
+          topic: 'customer_$uid',
+          title: 'Whippy Bois test',
+          body: 'Topic push OK — iOS notifications are configured.',
+          data: const {'type': 'test_push'},
+          channelId: FcmSender.customerChannel,
+        );
+      }
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            ok || topicOk
+                ? 'Test sent. Put the app in background — you should get a banner. '
+                    'If not, upload APNs Auth Key (.p8) in Firebase → Cloud Messaging.'
+                : 'Test failed. Check Firebase Console → Cloud Messaging → '
+                    'APNs Authentication Key for com.whippybois.app',
+          ),
+          backgroundColor: ok || topicOk ? Colors.green : Colors.red,
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 6),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Test push error: $e'),
           backgroundColor: Colors.red,
           behavior: SnackBarBehavior.floating,
         ),
@@ -1133,6 +1207,13 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
               context,
               MaterialPageRoute(builder: (_) => const NotificationsScreen()),
             ),
+          ),
+
+          _buildSettingTile(
+            icon: Icons.notification_important_rounded,
+            title: 'Test Push Notification',
+            subtitle: 'Send a test alert to this iPhone',
+            onTap: _sendTestPush,
           ),
 
           _buildSettingTile(

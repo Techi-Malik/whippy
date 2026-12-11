@@ -17,6 +17,12 @@ Future<void> _initLocalNotifications() async {
   _localNotifInit = true;
   const settings = InitializationSettings(
     android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+    iOS: DarwinInitializationSettings(
+      // Permission is requested after login via LocationConsentService.
+      requestAlertPermission: false,
+      requestBadgePermission: false,
+      requestSoundPermission: false,
+    ),
   );
   try {
     await _localNotifications.initialize(settings: settings);
@@ -73,6 +79,11 @@ Future<void> showForegroundNotification(RemoteMessage message) async {
           icon: '@mipmap/ic_launcher',
           enableVibration: true,
         ),
+        iOS: const DarwinNotificationDetails(
+          presentAlert: true,
+          presentBadge: true,
+          presentSound: true,
+        ),
       ),
     );
   } catch (e) {
@@ -107,8 +118,13 @@ class FcmBootstrap {
     FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
 
     // NOTE: Notification permission is NOT requested here.
-    // It is requested AFTER sign-in and location consent, in the app flow.
-    // This ensures the location consent dialog appears FIRST.
+    // It is requested AFTER sign-in (RoleLogin / LocationConsentService).
+    // Still enable iOS foreground presentation so banners show once allowed.
+    await FirebaseMessaging.instance.setForegroundNotificationPresentationOptions(
+      alert: true,
+      badge: true,
+      sound: true,
+    );
 
     await _initLocalNotifications();
 
@@ -139,6 +155,10 @@ class FcmBootstrap {
     });
   }
 
+  /// Once per process: drop any cached sandbox token when running a
+  /// Release/TestFlight build so Firestore gets a production FCM token.
+  static bool _didForceProductionRefresh = false;
+
   /// Fetch the current FCM token and persist it to the signed-in user's
   /// `customers/{uid}` and/or `drivers/{uid}` document. Safe to call any time;
   /// does nothing if no user is signed in yet.
@@ -152,25 +172,55 @@ class FcmBootstrap {
     final isIos = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
 
     try {
+      final settings = await messaging.getNotificationSettings();
+      debugPrint(
+        'FCM auth status: ${settings.authorizationStatus} '
+        'release=$kReleaseMode profile=$kProfileMode',
+      );
+
+      // TestFlight/App Store use production APNs. A token saved from an Xcode
+      // debug/simulator run is sandbox and will NOT deliver to TestFlight.
+      if (isIos &&
+          (kReleaseMode || kProfileMode) &&
+          !_didForceProductionRefresh) {
+        _didForceProductionRefresh = true;
+        try {
+          await messaging.deleteToken();
+          debugPrint(
+            '🔄 Cleared cached FCM token — fetching production token for TestFlight',
+          );
+        } catch (e) {
+          debugPrint('deleteToken (production refresh) error: $e');
+        }
+        await Future<void>.delayed(const Duration(seconds: 1));
+      }
+
       if (isIos) {
         await _waitForApnsToken(messaging);
       }
       final token = await messaging.getToken();
       debugPrint(
-        'FCM token: ${token != null ? '${token.substring(0, 12)}…' : 'null'}',
+        'FCM token: ${token != null ? '${token.substring(0, 20)}…' : 'null'} '
+        '(${kReleaseMode || kProfileMode ? 'production' : 'development'})',
       );
+      if (token == null && isIos) {
+        debugPrint(
+          '❌ iOS FCM token is null. Check: physical device, Push capability, '
+          'and Firebase Cloud Messaging APNs Auth Key (.p8).',
+        );
+      }
       await _saveToken(token);
     } catch (e) {
       debugPrint('FCM getToken error: $e');
       // Retry once after short delay (common on iOS cold start)
       try {
-        await Future<void>.delayed(const Duration(seconds: 2));
+        await Future<void>.delayed(const Duration(seconds: 3));
         if (isIos) {
           await _waitForApnsToken(messaging);
         }
         final token = await messaging.getToken();
         debugPrint(
-          'FCM token retry: ${token != null ? '${token.substring(0, 12)}…' : 'null'}',
+          'FCM token retry: ${token != null ? '${token.substring(0, 20)}…' : 'null'}',
         );
         await _saveToken(token);
       } catch (e2) {
@@ -180,7 +230,8 @@ class FcmBootstrap {
   }
 
   static Future<void> _waitForApnsToken(FirebaseMessaging messaging) async {
-    for (var i = 0; i < 10; i++) {
+    // iOS can take longer after first permission grant
+    for (var i = 0; i < 20; i++) {
       final apns = await messaging.getAPNSToken();
       if (apns != null) {
         debugPrint('APNs token ready');
@@ -201,6 +252,9 @@ class FcmBootstrap {
       'fcmToken': token,
       'fcmUpdatedAt': FieldValue.serverTimestamp(),
       'fcmPlatform': defaultTargetPlatform.name,
+      // Helps diagnose sandbox-vs-production delivery issues
+      'fcmApsEnv':
+          (kReleaseMode || kProfileMode) ? 'production' : 'development',
     };
 
     try {

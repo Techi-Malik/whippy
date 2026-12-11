@@ -720,10 +720,8 @@ class _DriverLoginScreenState extends State<DriverLoginScreen>
     final consentService = LocationConsentService();
     await consentService.requestPermissionsWithDisclosure(context: context);
     if (!mounted) return;
-    // After consent, request notification permission (driver needs alerts).
-    if (consentService.isGrantEnabled) {
-      await LocationConsentService().requestNotificationPermission();
-    }
+    // Always request push permission (do not gate on location consent).
+    await LocationConsentService().requestNotificationPermission();
     if (!mounted) return;
     Navigator.pushReplacement(
       context,

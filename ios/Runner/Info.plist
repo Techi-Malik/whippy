@@ -2,14 +2,20 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>NSLocationWhenInUseUsageDescription</key>
-    <string>Whippy Bois needs your location to plan routes, show nearby streets, and notify customers when the driver is nearby.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Whippy Bois needs your location to plan routes, show nearby streets, and notify customers when the driver is nearby.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>Whippy Bois uses your location in the background to keep route tracking active and notify customers when the driver is nearby.</string>
+	<string>Whippy Bois uses your location in the background so drivers can keep routes accurate while online and customers can receive proximity alerts when a van is nearby, even if the app is not open.</string>
+	<key>NSLocationAlwaysUsageDescription</key>
+	<string>Whippy Bois uses your location in the background so drivers can keep routes accurate while online and customers can receive proximity alerts when a van is nearby, even if the app is not open.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Drivers use the camera to scan customer loyalty cards and vouchers.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Whippy Bois uses photo library access when you choose an image for your profile or order.</string>
+	<key>CADisableMinimumFrameDurationOnPhone</key>
+	<true/>
+	<key>UIApplicationSupportsIndirectInputEvents</key>
+	<true/>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
@@ -30,6 +36,8 @@
 	<string>????</string>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<key>FirebaseAppDelegateProxyEnabled</key>
+	<true/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>
@@ -57,9 +65,9 @@
 	<array>
 		<string>fetch</string>
 		<string>remote-notification</string>
+		<string>location</string>
+		<string>nearby-interaction</string>
 	</array>
-	<key>FirebaseAppDelegateProxyEnabled</key>
-	<true/>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIMainStoryboardFile</key>
@@ -77,9 +85,5 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
-	<key>CADisableMinimumFrameDurationOnPhone</key>
-	<true/>
-	<key>UIApplicationSupportsIndirectInputEvents</key>
-	<true/>
 </dict>
 </plist>
