@@ -1850,6 +1850,8 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
   final TextEditingController _searchController = TextEditingController();
   String _selectedFilter =
       'all'; // all, pending, approved, rejected, quoted, accepted, revision
+  int _currentPage = 1;
+  static const int _pageSize = 10;
   Stream<QuerySnapshot>? _bookingsStream;
 
   static const String _publicSiteUrl = 'https://whippybois.co.uk';
@@ -1993,7 +1995,11 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
   void initState() {
     super.initState();
     _initializeStream();
-    _searchController.addListener(() => setState(() {}));
+    _searchController.addListener(() {
+      if (mounted) {
+        setState(() => _currentPage = 1);
+      }
+    });
   }
 
   @override
@@ -2426,6 +2432,16 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
                 .toList();
           }
 
+          final totalPages = max(
+            1,
+            (filteredBookings.length / _pageSize).ceil(),
+          );
+          final safePage = _currentPage.clamp(1, totalPages).toInt();
+          final pagedBookings = filteredBookings
+              .skip((safePage - 1) * _pageSize)
+              .take(_pageSize)
+              .toList();
+
           return LayoutBuilder(
             builder: (context, outerConstraints) {
               final isNarrow =
@@ -2693,7 +2709,10 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
                             ],
                             onChanged: (value) {
                               if (value != null) {
-                                setState(() => _selectedFilter = value);
+                                setState(() {
+                                  _selectedFilter = value;
+                                  _currentPage = 1;
+                                });
                               }
                             },
                           ),
@@ -2724,7 +2743,9 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
                     Padding(
                       padding: const EdgeInsets.only(left: 4),
                       child: Text(
-                        '${filteredBookings.length} requests found',
+                        filteredBookings.isEmpty
+                            ? '0 requests found'
+                            : 'Showing ${(safePage - 1) * _pageSize + 1}-${min(safePage * _pageSize, filteredBookings.length)} of ${filteredBookings.length} requests',
                         style: GoogleFonts.poppins(
                           fontSize: 13,
                           color: AppColors.textMuted,
@@ -2734,7 +2755,7 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
 
                     const SizedBox(height: 16),
 
-                    ...filteredBookings.map(
+                    ...pagedBookings.map(
                       (booking) => _buildEventRequestCard(booking),
                     ),
 
@@ -2772,6 +2793,9 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
                         ),
                       ),
 
+                    if (filteredBookings.isNotEmpty && totalPages > 1)
+                      _buildPagination(totalPages, safePage),
+
                     const SizedBox(height: 20),
                   ],
                 ),
@@ -2779,6 +2803,104 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
             },
           );
         },
+      ),
+    );
+  }
+
+  Widget _buildPagination(int totalPages, int currentPage) {
+    final items = <int?>[];
+    if (totalPages <= 7) {
+      items.addAll(List<int>.generate(totalPages, (i) => i + 1));
+    } else {
+      items.add(1);
+      if (currentPage > 3) items.add(null);
+      for (
+        var page = max(2, currentPage - 1);
+        page <= min(totalPages - 1, currentPage + 1);
+        page++
+      ) {
+        items.add(page);
+      }
+      if (currentPage < totalPages - 2) items.add(null);
+      items.add(totalPages);
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Wrap(
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 6,
+        runSpacing: 8,
+        children: [
+          _paginationButton(
+            icon: Icons.chevron_left_rounded,
+            onTap: currentPage > 1
+                ? () => setState(() => _currentPage = currentPage - 1)
+                : null,
+          ),
+          for (final item in items)
+            if (item == null)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Text(
+                  '…',
+                  style: GoogleFonts.poppins(color: AppColors.textMuted),
+                ),
+              )
+            else
+              _paginationButton(
+                label: '$item',
+                selected: item == currentPage,
+                onTap: () => setState(() => _currentPage = item),
+              ),
+          _paginationButton(
+            icon: Icons.chevron_right_rounded,
+            onTap: currentPage < totalPages
+                ? () => setState(() => _currentPage = currentPage + 1)
+                : null,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _paginationButton({
+    IconData? icon,
+    String? label,
+    bool selected = false,
+    VoidCallback? onTap,
+  }) {
+    final disabled = onTap == null;
+    final contentColor = disabled
+        ? AppColors.textMuted.withValues(alpha: 0.4)
+        : selected
+        ? Colors.black
+        : AppColors.textPrimary;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        width: 38,
+        height: 38,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: selected ? AppColors.accent : AppColors.card,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: selected ? AppColors.accent : AppColors.border,
+          ),
+        ),
+        child: icon != null
+            ? Icon(icon, size: 20, color: contentColor)
+            : Text(
+                label ?? '',
+                style: GoogleFonts.poppins(
+                  fontSize: 13,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  color: contentColor,
+                ),
+              ),
       ),
     );
   }
