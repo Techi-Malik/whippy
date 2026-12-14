@@ -29,6 +29,11 @@ service cloud.firestore {
         );
     }
 
+    function isDriver() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/drivers/$(request.auth.uid));
+    }
+
     function ownsBooking(data) {
       return signedIn()
         && (
@@ -102,7 +107,7 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(responseKeys())
         )
         || (
-          resource.data.status == 'quoted'
+          (resource.data.status == 'quoted' || resource.data.status == 'approved')
           && resource.data.get('responseToken', '') is string
           && resource.data.get('responseToken', '').size() > 0
           && request.resource.data.get('responseTokenCheck', '') == resource.data.get('responseToken', '')
@@ -119,21 +124,40 @@ service cloud.firestore {
       allow update, delete: if isAdmin();
     }
 
-    match /notifications/{notificationId} {
-      allow create: if signedIn() || isPublicAdminAlert(request.resource.data);
+    function isMyNotification() {
+      return resource.data.get('userId', '') == request.auth.uid
+        || resource.data.get('customerId', '') == request.auth.uid
+        || resource.data.get('driverId', '') == request.auth.uid;
+    }
 
-      allow read: if
+    match /notifications/{notificationId} {
+      allow create: if
         isAdmin()
+        || isDriver()
         || (
           signedIn()
-          && resource.data.get('forAdmin', false) != true
-          && resource.data.get('audience', '') != 'admin'
-        );
+          && request.resource.data.get('forAdmin', false) == true
+          && request.resource.data.get('type', '') == 'new_booking'
+        )
+        || isPublicAdminAlert(request.resource.data);
+
+      // List rules must be provable from the query: every customer alert is
+      // stored as one inbox doc per recipient (userId/customerId == uid).
+      // Direct field comparisons keep the query analyzer happy; the matching
+      // `where` clause guarantees the field exists.
+      allow list: if isAdmin()
+        || (signedIn() && resource.data.userId == request.auth.uid)
+        || (signedIn() && resource.data.customerId == request.auth.uid)
+        || (signedIn() && resource.data.driverId == request.auth.uid);
+
+      // Single-document reads: only the recipient (or admin) may open it.
+      allow get: if isAdmin() || (signedIn() && isMyNotification());
 
       allow update: if
         isAdmin()
         || (
           signedIn()
+          && isMyNotification()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read', 'isRead', 'readAt', 'updatedAt'])
         );
 
@@ -149,6 +173,13 @@ service cloud.firestore {
         );
     }
 
+    match /notification_receipts/{receiptId} {
+      allow read: if signedIn() && resource.data.userId == request.auth.uid;
+      allow create: if signedIn() && request.resource.data.userId == request.auth.uid;
+      allow update: if signedIn() && resource.data.userId == request.auth.uid;
+      allow delete: if signedIn() && resource.data.userId == request.auth.uid;
+    }
+
     match /users/{userId} {
       allow read: if signedIn();
       allow write: if isAdmin() || (signedIn() && request.auth.uid == userId);
@@ -158,9 +189,30 @@ service cloud.firestore {
       }
     }
 
+    // Fields the loyalty scan transaction may update on another customer.
+    function loyaltyCustomerKeys() {
+      return [
+        'loyaltyVisits',
+        'loyaltyCycleVisits',
+        'loyaltyRewardsEarned',
+        'loyaltyLastVisitDate',
+        'loyaltyUpdatedAt',
+        'referralRewardApplied',
+        'referralAppliedAt',
+        'referralsCount'
+      ];
+    }
+
     match /customers/{customerId} {
       allow read: if signedIn();
-      allow write: if isAdmin() || (signedIn() && request.auth.uid == customerId);
+      allow create, delete: if isAdmin() || (signedIn() && request.auth.uid == customerId);
+      allow update: if
+        isAdmin()
+        || (signedIn() && request.auth.uid == customerId)
+        || (
+          isDriver()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(loyaltyCustomerKeys())
+        );
     }
 
     match /drivers/{driverId} {
@@ -184,24 +236,109 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    match /streets/{streetId} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    match /active_routes/{routeId} {
+      allow read: if signedIn();
+      allow create: if isAdmin()
+        || (isDriver() && request.resource.data.driverId == request.auth.uid);
+      allow update: if isAdmin()
+        || (
+          isDriver()
+          && resource.data.driverId == request.auth.uid
+          && request.resource.data.driverId == request.auth.uid
+        );
+      allow delete: if isAdmin();
+    }
+
+    match /route_time_slots/{slotId} {
+      allow read: if signedIn();
+      allow create: if isAdmin()
+        || (isDriver() && request.resource.data.driverId == request.auth.uid);
+      allow update: if isAdmin()
+        || (isDriver() && resource.data.driverId == request.auth.uid);
+      allow delete: if isAdmin();
+    }
+
+    match /route_responses/{responseId} {
+      allow read: if isAdmin()
+        || isDriver()
+        || (signedIn() && resource.data.customerId == request.auth.uid);
+      allow create: if isAdmin()
+        || (signedIn() && request.resource.data.customerId == request.auth.uid);
+      allow update: if isAdmin()
+        || isDriver()
+        || (signedIn() && resource.data.customerId == request.auth.uid);
+      allow delete: if isAdmin()
+        || (signedIn() && resource.data.customerId == request.auth.uid);
+    }
+
+    match /loyalty_config/{configId} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    match /loyalty_visits/{visitId} {
+      allow read: if isAdmin()
+        || isDriver()
+        || (signedIn() && resource.data.customerId == request.auth.uid);
+      allow create: if isAdmin() || isDriver();
+      allow update, delete: if isAdmin();
+    }
+
+    match /loyalty_rewards/{rewardId} {
+      allow read: if isAdmin()
+        || isDriver()
+        || (signedIn() && resource.data.customerId == request.auth.uid);
+      allow create: if isAdmin() || isDriver();
+      allow update: if isAdmin() || isDriver();
+      allow delete: if isAdmin();
+    }
+
+    match /loyalty_activity/{activityId} {
+      allow read: if isAdmin() || isDriver();
+      allow create: if isAdmin() || isDriver();
+      allow update, delete: if isAdmin();
+    }
+
+    match /referral_codes/{code} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.customerId == request.auth.uid;
+      allow update: if signedIn()
+        && resource.data.customerId == request.auth.uid
+        && request.resource.data.customerId == request.auth.uid;
+      allow delete: if isAdmin();
+    }
+
+    match /voucher_definitions/{voucherId} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    match /voucher_issues/{issueId} {
+      allow read: if isAdmin()
+        || isDriver()
+        || (signedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isAdmin() || isDriver();
+      allow update: if isAdmin() || isDriver();
+      allow delete: if isAdmin();
+    }
+
+    match /fcm_dispatch/{dispatchId} {
+      allow read, write: if isAdmin();
+    }
+
     match /{collection}/{documentId} {
       allow read, write: if signedIn()
         && (
-          collection == 'active_routes'
-          || collection == 'bookings'
+          collection == 'bookings'
           || collection == 'customer_requests'
           || collection == 'events'
-          || collection == 'fcm_dispatch'
-          || collection == 'loyalty_activity'
-          || collection == 'loyalty_rewards'
-          || collection == 'loyalty_visits'
           || collection == 'orders'
-          || collection == 'referral_codes'
-          || collection == 'route_responses'
-          || collection == 'route_time_slots'
-          || collection == 'streets'
-          || collection == 'voucher_definitions'
-          || collection == 'voucher_issues'
         );
     }
   }
