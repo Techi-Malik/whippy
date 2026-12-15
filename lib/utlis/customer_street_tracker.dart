@@ -4,13 +4,14 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:firebase_messaging/firebase_messaging.dart';
 
+import 'customer_push_service.dart';
 import 'geocoding_service.dart';
 import 'location_consent_service.dart';
 
 class CustomerStreetTracker {
-  static final CustomerStreetTracker _instance = CustomerStreetTracker._internal();
+  static final CustomerStreetTracker _instance =
+      CustomerStreetTracker._internal();
   factory CustomerStreetTracker() => _instance;
   CustomerStreetTracker._internal();
 
@@ -56,30 +57,36 @@ class CustomerStreetTracker {
     await _loadFallbackStreetName();
     await _doInitialUpdate();
 
-    _positionSubscription = Geolocator.getPositionStream(
-      locationSettings: const LocationSettings(
-        accuracy: LocationAccuracy.high,
-        distanceFilter: _minDistanceFilter,
-      ),
-    ).listen(_onPositionUpdate, onError: (e) {
-      debugPrint('CustomerStreetTracker position stream error: $e');
-    });
+    _positionSubscription =
+        Geolocator.getPositionStream(
+          locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.high,
+            distanceFilter: _minDistanceFilter,
+          ),
+        ).listen(
+          _onPositionUpdate,
+          onError: (e) {
+            debugPrint('CustomerStreetTracker position stream error: $e');
+          },
+        );
 
     _periodicUpdateTimer?.cancel();
     _periodicUpdateTimer = Timer.periodic(_locationUpdateInterval, (_) {
       if (_lastKnownPosition != null) {
-        _onPositionUpdate(Position(
-          latitude: _lastKnownPosition!.latitude,
-          longitude: _lastKnownPosition!.longitude,
-          timestamp: DateTime.now(),
-          accuracy: 0,
-          altitude: 0,
-          altitudeAccuracy: 0,
-          heading: 0,
-          headingAccuracy: 0,
-          speed: 0,
-          speedAccuracy: 0,
-        ));
+        _onPositionUpdate(
+          Position(
+            latitude: _lastKnownPosition!.latitude,
+            longitude: _lastKnownPosition!.longitude,
+            timestamp: DateTime.now(),
+            accuracy: 0,
+            altitude: 0,
+            altitudeAccuracy: 0,
+            heading: 0,
+            headingAccuracy: 0,
+            speed: 0,
+            speedAccuracy: 0,
+          ),
+        );
       }
     });
   }
@@ -124,7 +131,7 @@ class CustomerStreetTracker {
     try {
       final uid = _auth.currentUser?.uid;
       if (uid == null) return;
-      
+
       final doc = await _db.collection('customers').doc(uid).get();
       if (doc.exists) {
         final data = doc.data()!;
@@ -133,7 +140,9 @@ class CustomerStreetTracker {
         if (_fallbackStreetName?.isEmpty ?? true) {
           _fallbackStreetName = data['area']?.toString().trim();
         }
-        debugPrint('CustomerStreetTracker: Fallback street name loaded: $_fallbackStreetName');
+        debugPrint(
+          'CustomerStreetTracker: Fallback street name loaded: $_fallbackStreetName',
+        );
       }
     } catch (e) {
       debugPrint('CustomerStreetTracker: Error loading fallback street: $e');
@@ -151,7 +160,10 @@ class CustomerStreetTracker {
         await prefs.setDouble(_prefsLastLng, _lastKnownPosition!.longitude);
       }
       if (_lastFirebaseUpdate != null) {
-        await prefs.setInt(_prefsLastUpdate, _lastFirebaseUpdate!.millisecondsSinceEpoch);
+        await prefs.setInt(
+          _prefsLastUpdate,
+          _lastFirebaseUpdate!.millisecondsSinceEpoch,
+        );
       }
     } catch (e) {
       debugPrint('CustomerStreetTracker: Error persisting state: $e');
@@ -164,7 +176,11 @@ class CustomerStreetTracker {
         desiredAccuracy: LocationAccuracy.high,
       );
       _lastKnownPosition = GeoPoint(position.latitude, position.longitude);
-      await _updateStreetIfNeeded(position.latitude, position.longitude, force: true);
+      await _updateStreetIfNeeded(
+        position.latitude,
+        position.longitude,
+        force: true,
+      );
     } catch (e) {
       debugPrint('CustomerStreetTracker: Initial position error: $e');
     }
@@ -197,23 +213,34 @@ class CustomerStreetTracker {
     String? newStreetName;
     bool usedFallback = false;
 
-    if (result != null && result.bestStreetName != 'Unknown Location' && result.bestStreetName.isNotEmpty) {
+    if (result != null &&
+        result.bestStreetName != 'Unknown Location' &&
+        result.bestStreetName.isNotEmpty) {
       newStreetName = result.bestStreetName;
-      debugPrint('CustomerStreetTracker: Detected street via geocoding: $newStreetName');
+      debugPrint(
+        'CustomerStreetTracker: Detected street via geocoding: $newStreetName',
+      );
     } else {
       // Fallback to existing predefined street name
       if (_fallbackStreetName != null && _fallbackStreetName!.isNotEmpty) {
         newStreetName = _fallbackStreetName;
         usedFallback = true;
-        debugPrint('CustomerStreetTracker: Using fallback street name: $newStreetName');
+        debugPrint(
+          'CustomerStreetTracker: Using fallback street name: $newStreetName',
+        );
       } else {
-        debugPrint('CustomerStreetTracker: Geocoding returned null and no fallback available, skipping update');
+        debugPrint(
+          'CustomerStreetTracker: Geocoding returned null and no fallback available, skipping update',
+        );
         return;
       }
     }
 
-    if (!force && !_detector.shouldUpdateStreet(newStreetName!, _lastKnownPosition!)) {
-      debugPrint('CustomerStreetTracker: Street unchanged or threshold not met, skipping Firebase update');
+    if (!force &&
+        !_detector.shouldUpdateStreet(newStreetName!, _lastKnownPosition!)) {
+      debugPrint(
+        'CustomerStreetTracker: Street unchanged or threshold not met, skipping Firebase update',
+      );
       return;
     }
 
@@ -224,8 +251,17 @@ class CustomerStreetTracker {
     }
 
     try {
+      final customerRef = _db.collection('customers').doc(uid);
+      final currentSnap = await customerRef.get();
+      final currentData = currentSnap.data() ?? <String, dynamic>{};
+      final registeredStreet = (currentData['street'] ?? '').toString().trim();
+      final registeredArea = (currentData['area'] ?? '').toString().trim();
+      final detectedArea = (result?.neighborhood ?? result?.city ?? '')
+          .toString()
+          .trim();
+
       final updateData = <String, dynamic>{
-        'street': newStreetName,
+        'detectedStreet': newStreetName,
         'currentLocation': _lastKnownPosition,
         'location': _lastKnownPosition,
         'lastLocationUpdate': FieldValue.serverTimestamp(),
@@ -234,21 +270,34 @@ class CustomerStreetTracker {
       };
 
       if (!usedFallback && result != null) {
-        updateData['city'] = result.city ?? '';
-        updateData['area'] = result.neighborhood ?? result.city ?? '';
+        updateData['detectedArea'] = detectedArea;
+        updateData['detectedCity'] = result.city ?? '';
         updateData['postalCode'] = result.postalCode ?? '';
         updateData['formattedAddress'] = result.formattedAddress ?? '';
       }
 
-      await _db.collection('customers').doc(uid).update(updateData);
+      // Never overwrite the address the customer registered with — street
+      // notification targeting relies on it. Only fill in blanks.
+      if (registeredStreet.isEmpty) {
+        updateData['street'] = newStreetName;
+      }
+      if (registeredArea.isEmpty && detectedArea.isNotEmpty) {
+        updateData['area'] = detectedArea;
+      }
+
+      await customerRef.update(updateData);
 
       _lastKnownStreet = newStreetName;
       _lastFirebaseUpdate = DateTime.now();
       _detector.updateState(newStreetName!, _lastKnownPosition!);
       await _persistState();
 
-      debugPrint('CustomerStreetTracker: Updated street to "$newStreetName" for user $uid (fallback: $usedFallback)');
-      await _updateFCMSubscriptions(newStreetName);
+      debugPrint(
+        'CustomerStreetTracker: Updated street to "$newStreetName" for user $uid (fallback: $usedFallback)',
+      );
+      await _updateFCMSubscriptions(
+        registeredStreet.isNotEmpty ? registeredStreet : newStreetName,
+      );
     } catch (e) {
       debugPrint('CustomerStreetTracker: Firebase update error: $e');
     }
@@ -256,28 +305,14 @@ class CustomerStreetTracker {
 
   Future<void> _updateFCMSubscriptions(String streetName) async {
     try {
-      final snap = await _db
-          .collection('streets')
-          .where('name', isEqualTo: streetName)
-          .limit(1)
-          .get();
-
-      if (snap.docs.isNotEmpty) {
-        final streetId = snap.docs.first.id;
-        await _subscribeToStreetTopics(streetId);
-      }
+      final uid = _auth.currentUser?.uid;
+      if (uid == null) return;
+      await CustomerPushService.syncCustomerStreetId(
+        customerId: uid,
+        streetName: streetName,
+      );
     } catch (e) {
       debugPrint('CustomerStreetTracker: FCM subscription update error: $e');
-    }
-  }
-
-  Future<void> _subscribeToStreetTopics(String streetId) async {
-    try {
-      await FirebaseMessaging.instance.subscribeToTopic('street_$streetId');
-      await FirebaseMessaging.instance.subscribeToTopic('street_${streetId}_proximity');
-      debugPrint('CustomerStreetTracker: Subscribed to street topics for $streetId');
-    } catch (e) {
-      debugPrint('CustomerStreetTracker: Street topic subscribe error: $e');
     }
   }
 

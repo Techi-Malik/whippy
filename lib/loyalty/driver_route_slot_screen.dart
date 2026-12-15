@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:whippy_bois/loyalty/loyalty_models.dart';
@@ -290,8 +291,12 @@ class _DriverRouteSlotScreenState extends State<DriverRouteSlotScreen> {
   }
 
   Widget _activeSlots() {
+    final driverId = FirebaseAuth.instance.currentUser?.uid;
     return StreamBuilder<List<RouteTimeSlot>>(
-      stream: LoyaltyService.routeSlotsStream(),
+      stream: LoyaltyService.routeSlotsStream(
+        driverId: driverId,
+        dateKey: dayKeyOf(DateTime.now()),
+      ),
       builder: (context, snap) {
         final slots = snap.data ?? const <RouteTimeSlot>[];
         if (slots.isEmpty) {

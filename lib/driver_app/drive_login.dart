@@ -518,8 +518,7 @@
 // }
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:whippy_bois/driver_app/drive_reg.dart';
-import 'package:whippy_bois/driver_app/drive_home.dart'; // Driver home screen
+// Driver home screen
 import 'package:whippy_bois/driver_app/main_screen.dart';
 import 'package:whippy_bois/utlis/app_theme.dart';
 import 'package:whippy_bois/utlis/location_consent_service.dart';

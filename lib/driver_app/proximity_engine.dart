@@ -149,7 +149,7 @@ class DriverProximityEngine {
       'distanceMeters': '${distanceMeters.round()}',
     };
 
-    // FCM push — prefer device token; also hit per-user topic as fallback
+    // FCM push — device token first; per-user topic only as a fallback
     // (customer_$uid is subscribed in FcmBootstrap._saveToken).
     var sent = false;
     if (fcmToken.isNotEmpty) {
@@ -173,20 +173,22 @@ class DriverProximityEngine {
       debugPrint('⚠️ Customer $customerId ka fcmToken nahi mila');
     }
 
-    try {
-      final topicOk = await FcmSender.sendToTopic(
-        topic: 'customer_$customerId',
-        title: title,
-        body: body,
-        data: data,
-        channelId: FcmSender.customerChannel,
-      );
-      if (topicOk) {
-        sent = true;
-        debugPrint('✅ Proximity topic push sent to customer_$customerId');
+    if (!sent) {
+      try {
+        final topicOk = await FcmSender.sendToTopic(
+          topic: 'customer_$customerId',
+          title: title,
+          body: body,
+          data: data,
+          channelId: FcmSender.customerChannel,
+        );
+        if (topicOk) {
+          sent = true;
+          debugPrint('✅ Proximity topic push sent to customer_$customerId');
+        }
+      } catch (e) {
+        debugPrint('proximity topic send error: $e');
       }
-    } catch (e) {
-      debugPrint('proximity topic send error: $e');
     }
 
     if (!sent) {

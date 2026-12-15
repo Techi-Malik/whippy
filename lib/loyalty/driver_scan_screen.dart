@@ -49,22 +49,33 @@ class _DriverScanScreenState extends State<DriverScanScreen> {
   Future<void> _handleCode(String raw) async {
     if (_processing) return;
     setState(() => _processing = true);
-    String? customerId;
-    ScanOutcome outcome;
-    var canClaimReward = false;
+    try {
+      String? customerId;
+      ScanOutcome outcome;
+      var canClaimReward = false;
 
-    if (_mode == 0) {
-      customerId = LoyaltyService.payloadValue(raw, 'WHIPPY|C|');
-      outcome = await LoyaltyService.scanCustomerQr(raw);
-      if (outcome.isSuccess && customerId != null) {
-        canClaimReward = await LoyaltyService.hasReadyReward(customerId);
+      if (_mode == 0) {
+        customerId = LoyaltyService.payloadValue(raw, 'WHIPPY|C|');
+        outcome = await LoyaltyService.scanCustomerQr(raw);
+        if (outcome.isSuccess && customerId != null) {
+          try {
+            canClaimReward = await LoyaltyService.hasReadyReward(customerId);
+          } catch (_) {
+            canClaimReward = false;
+          }
+        }
+      } else {
+        outcome = await LoyaltyService.scanVoucherQr(raw);
       }
-    } else {
-      outcome = await LoyaltyService.scanVoucherQr(raw);
-    }
 
-    if (!mounted) return;
-    _showOutcome(outcome, customerId: canClaimReward ? customerId : null);
+      if (!mounted) return;
+      await _showOutcome(
+        outcome,
+        customerId: canClaimReward ? customerId : null,
+      );
+    } finally {
+      if (mounted) setState(() => _processing = false);
+    }
   }
 
   Future<void> _submitManual() async {
@@ -401,7 +412,7 @@ class _DriverScanScreenState extends State<DriverScanScreen> {
   Widget _recentActivity() {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     return StreamBuilder<List<LoyaltyActivity>>(
-      stream: LoyaltyService.activityStream(),
+      stream: LoyaltyService.activityStream(driverId: uid),
       builder: (context, snap) {
         final list = (snap.data ?? const <LoyaltyActivity>[])
             .where((item) => item.driverId == uid)
@@ -485,145 +496,137 @@ class _DriverScanScreenState extends State<DriverScanScreen> {
     );
   }
 
-  void _showOutcome(ScanOutcome outcome, {String? customerId}) {
+  Future<void> _showOutcome(ScanOutcome outcome, {String? customerId}) {
     final color = outcome.isSuccess
         ? LoyaltyTheme.mint
         : outcome.status == ScanStatus.duplicate
         ? LoyaltyTheme.gold
         : LoyaltyTheme.rose;
-    showDialog<void>(
+    return showDialog<void>(
       context: context,
-      builder: (dialogContext) => PopScope<void>(
-        canPop: true,
-        onPopInvokedWithResult: (didPop, _) {
-          if (didPop && mounted) setState(() => _processing = false);
-        },
-        child: AlertDialog(
-          backgroundColor: AppColors.card,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(22),
-          ),
-          title: Column(
-            children: [
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: AppColors.card,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        title: Column(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.14),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                outcome.isSuccess ? Icons.check_rounded : Icons.info_rounded,
+                color: color,
+                size: 30,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              outcome.title,
+              textAlign: TextAlign.center,
+              style: GoogleFonts.poppins(
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              ),
+            ),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              outcome.message,
+              textAlign: TextAlign.center,
+              style: GoogleFonts.poppins(
+                fontSize: 13,
+                color: AppColors.textMuted,
+              ),
+            ),
+            if (outcome.unlockedReward) ...[
+              const SizedBox(height: 14),
               Container(
-                padding: const EdgeInsets.all(14),
+                padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.14),
-                  shape: BoxShape.circle,
+                  color: LoyaltyTheme.gold.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(14),
                 ),
-                child: Icon(
-                  outcome.isSuccess ? Icons.check_rounded : Icons.info_rounded,
-                  color: color,
-                  size: 30,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                outcome.title,
-                textAlign: TextAlign.center,
-                style: GoogleFonts.poppins(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-            ],
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                outcome.message,
-                textAlign: TextAlign.center,
-                style: GoogleFonts.poppins(
-                  fontSize: 13,
-                  color: AppColors.textMuted,
-                ),
-              ),
-              if (outcome.unlockedReward) ...[
-                const SizedBox(height: 14),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: LoyaltyTheme.gold.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.card_giftcard_rounded,
-                        color: LoyaltyTheme.gold,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          'Reward: ${outcome.rewardName}',
-                          style: GoogleFonts.poppins(
-                            fontSize: 12,
-                            color: LoyaltyTheme.gold,
-                          ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.card_giftcard_rounded,
+                      color: LoyaltyTheme.gold,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Reward: ${outcome.rewardName}',
+                        style: GoogleFonts.poppins(
+                          fontSize: 12,
+                          color: LoyaltyTheme.gold,
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ],
-          ),
-          actions: [
-            if (customerId != null)
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  onPressed: () async {
-                    final claimed = await LoyaltyService.markRewardClaimed(
-                      customerId,
+          ],
+        ),
+        actions: [
+          if (customerId != null)
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () async {
+                  final claimed = await LoyaltyService.markRewardClaimed(
+                    customerId,
+                  );
+                  if (dialogContext.mounted) Navigator.pop(dialogContext);
+                  if (mounted) {
+                    _snack(
+                      claimed
+                          ? 'Free product marked as given'
+                          : 'No pending reward found',
                     );
-                    if (dialogContext.mounted) Navigator.pop(dialogContext);
-                    if (mounted) {
-                      _snack(
-                        claimed
-                            ? 'Free product marked as given'
-                            : 'No pending reward found',
-                      );
-                    }
-                  },
-                  icon: const Icon(Icons.card_giftcard_rounded, size: 16),
-                  label: const Text('Mark free product given'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: LoyaltyTheme.gold,
-                    side: BorderSide(
-                      color: LoyaltyTheme.gold.withValues(alpha: 0.5),
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
+                  }
+                },
+                icon: const Icon(Icons.card_giftcard_rounded, size: 16),
+                label: const Text('Mark free product given'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: LoyaltyTheme.gold,
+                  side: BorderSide(
+                    color: LoyaltyTheme.gold.withValues(alpha: 0.5),
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
                   ),
                 ),
               ),
-            Center(
-              child: Container(
-                decoration: BoxDecoration(
-                  gradient: LoyaltyTheme.goldGradient,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: TextButton(
-                  onPressed: () => Navigator.pop(dialogContext),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: Text(
-                      'Done',
-                      style: GoogleFonts.poppins(
-                        color: Colors.black,
-                        fontWeight: FontWeight.w700,
-                      ),
+            ),
+          Center(
+            child: Container(
+              decoration: BoxDecoration(
+                gradient: LoyaltyTheme.goldGradient,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: Text(
+                    'Done',
+                    style: GoogleFonts.poppins(
+                      color: Colors.black,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

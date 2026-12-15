@@ -1028,6 +1028,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:intl/intl.dart';
+import 'package:whippy_bois/customer_app/cus_main_screen.dart';
 import 'package:whippy_bois/loyalty/voucher_qr_screen.dart';
 import 'package:whippy_bois/utlis/app_theme.dart';
 
@@ -1129,6 +1130,19 @@ class AppNotification {
   String? get voucherCode {
     final value = extra['code']?.toString().trim() ?? '';
     return value.isEmpty ? null : value;
+  }
+
+  /// Copy of this alert forced to the read state.
+  AppNotification asRead() {
+    return AppNotification(
+      id: id,
+      type: type,
+      title: title,
+      message: message,
+      isRead: true,
+      createdAt: createdAt,
+      extra: extra,
+    );
   }
 
   // ─── Notification types config ───
@@ -1265,6 +1279,19 @@ class NotificationsService {
             if (v.isNotEmpty) ids.add(v);
           }
         }
+        // Resolve the saved free-text street name to its document id so
+        // street-targeted alerts also appear on older profiles.
+        final streetName = (d['street'] ?? d['streetName'] ?? '')
+            .toString()
+            .trim();
+        if (streetName.isNotEmpty) {
+          final snap = await _db
+              .collection('streets')
+              .where('name', isEqualTo: streetName)
+              .limit(1)
+              .get();
+          if (snap.docs.isNotEmpty) ids.add(snap.docs.first.id);
+        }
       }
       final user = await _db.collection('users').doc(uid).get();
       if (user.exists) {
@@ -1281,28 +1308,45 @@ class NotificationsService {
     return ids.toList();
   }
 
+  static String _norm(String value) =>
+      value.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+
+  /// Area names this customer belongs to (profile area/city + street's area).
+  static Future<Set<String>> _getUserAreas(String uid) async {
+    final areas = <String>{};
+    try {
+      final customer = await _db.collection('customers').doc(uid).get();
+      final d = customer.data() ?? <String, dynamic>{};
+      for (final value in [d['area'], d['city'], d['streetArea']]) {
+        final area = _norm((value ?? '').toString());
+        if (area.isNotEmpty) areas.add(area);
+      }
+      final user = await _db.collection('users').doc(uid).get();
+      final u = user.data() ?? <String, dynamic>{};
+      for (final value in [u['area'], u['city']]) {
+        final area = _norm((value ?? '').toString());
+        if (area.isNotEmpty) areas.add(area);
+      }
+    } catch (_) {}
+    return areas;
+  }
+
   /// Only keep alerts that belong to this customer.
-  /// Excludes admin send-history logs and other users' notifications.
+  /// Excludes admin-only logs and other users' notifications.
   static bool _belongsToUser(
     Map<String, dynamic> data,
     String uid,
     Set<String> bookingIds,
     Set<String> streetIds,
+    Set<String> areaNames,
   ) {
     if (data['audience'] == 'driver' || data['forDriver'] == true) {
       return false;
     }
-    // Admin Notification Control history — not a personal customer alert
-    if (data['source'] == 'admin_notification_control') return false;
-
-    // Role separation: admin notifications only show if personally targeted
-    // (via userId/customerId). Street/area broadcasts go via FCM push, not
-    // the customer's personal inbox.
-    if (data['type'] == 'admin_notification' || data['audience'] == 'admin') {
-      final targetUser = data['userId']?.toString();
-      final targetCustomer = data['customerId']?.toString();
-      if (targetUser != uid && targetCustomer != uid) return false;
-    }
+    if (data['audience'] == 'admin') return false;
+    // Admin-only items (e.g. "New Event Booking Request") must never leak
+    // into a customer's inbox through the bookingId query.
+    if (data['forAdmin'] == true) return false;
 
     final userId = data['userId']?.toString();
     final customerId = data['customerId']?.toString();
@@ -1319,11 +1363,21 @@ class NotificationsService {
       return true;
     }
 
+    // Street-targeted alerts are scoped by the streetId query, so a match
+    // here is always for one of this customer's own streets.
     final streetId = data['streetId']?.toString();
     if (streetId != null &&
         streetId.isNotEmpty &&
         streetIds.contains(streetId)) {
       return true;
+    }
+
+    // Admin broadcasts: "all customers" or one of this customer's areas.
+    final targetType = data['targetType']?.toString();
+    if (targetType == 'all' && data['audience'] == 'customer') return true;
+    if (targetType == 'area') {
+      final area = _norm((data['area'] ?? data['targetName'] ?? '').toString());
+      return area.isNotEmpty && areaNames.contains(area);
     }
 
     return false;
@@ -1356,13 +1410,28 @@ class NotificationsService {
     try {
       final bookingIds = (await _getUserBookingIds(uid)).toSet();
       final streetIds = (await _getUserStreetIds(uid)).toSet();
-      final merged = <String, AppNotification>{};
+      final areaNames = await _getUserAreas(uid);
+
+      // Raw docs stay here so per-user read/hidden receipts can re-render the
+      // list without re-querying notifications.
+      final rawById = <String, QueryDocumentSnapshot>{};
       // Keep raw docs per query key so removals from one query don't wipe others
       final byQuery = <String, Set<String>>{};
+      final readIds = <String>{};
+      final hiddenIds = <String>{};
 
       void emit() {
-        final list = merged.values.toList()
-          ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+        final list = <AppNotification>[];
+        for (final doc in rawById.values) {
+          if (hiddenIds.contains(doc.id)) continue;
+          try {
+            final notif = AppNotification.fromGlobalFirestore(doc);
+            list.add(readIds.contains(doc.id) ? notif.asRead() : notif);
+          } catch (_) {
+            // Skip malformed notification docs
+          }
+        }
+        list.sort((a, b) => b.createdAt.compareTo(a.createdAt));
         if (!controller.isClosed) controller.add(list);
       }
 
@@ -1371,13 +1440,11 @@ class NotificationsService {
         for (final doc in docs) {
           final data = doc.data() as Map<String, dynamic>?;
           if (data == null) continue;
-          if (!_belongsToUser(data, uid, bookingIds, streetIds)) continue;
-          try {
-            merged[doc.id] = AppNotification.fromGlobalFirestore(doc);
-            nextIds.add(doc.id);
-          } catch (_) {
-            // Skip malformed notification docs
+          if (!_belongsToUser(data, uid, bookingIds, streetIds, areaNames)) {
+            continue;
           }
+          rawById[doc.id] = doc;
+          nextIds.add(doc.id);
         }
         final prevIds = byQuery[queryKey] ?? <String>{};
         for (final id in prevIds.difference(nextIds)) {
@@ -1385,11 +1452,32 @@ class NotificationsService {
           final stillUsed = byQuery.entries.any(
             (e) => e.key != queryKey && e.value.contains(id),
           );
-          if (!stillUsed) merged.remove(id);
+          if (!stillUsed) rawById.remove(id);
         }
         byQuery[queryKey] = nextIds;
         emit();
       }
+
+      // Per-user read/hide state — shared broadcast documents must not change
+      // state for every other customer on the street.
+      subs.add(
+        _db
+            .collection('notification_receipts')
+            .where('userId', isEqualTo: uid)
+            .snapshots()
+            .listen((snap) {
+              readIds.clear();
+              hiddenIds.clear();
+              for (final doc in snap.docs) {
+                final data = doc.data();
+                final notifId = data['notificationId']?.toString() ?? '';
+                if (notifId.isEmpty) continue;
+                if (data['hidden'] == true) hiddenIds.add(notifId);
+                if (data['read'] == true) readIds.add(notifId);
+              }
+              emit();
+            }, onError: (_) {}),
+      );
 
       void listenQuery(String key, Query query) {
         subs.add(
@@ -1397,7 +1485,7 @@ class NotificationsService {
             (snap) => upsertQuery(key, snap.docs),
             onError: (_) {
               // Don't fail the whole feed if one query is denied/missing index
-              if (merged.isEmpty && !controller.isClosed) emit();
+              if (rawById.isEmpty && !controller.isClosed) emit();
             },
           ),
         );
@@ -1412,27 +1500,23 @@ class NotificationsService {
         _db.collection('notifications').where('customerId', isEqualTo: uid),
       );
 
-      // Booking-linked alerts (quotes, approvals, etc.)
-      final bookingList = bookingIds.take(30).toList();
-      if (bookingList.isNotEmpty) {
-        listenQuery(
-          'bookingId',
-          _db
-              .collection('notifications')
-              .where('bookingId', whereIn: bookingList),
-        );
-      }
-
-      // Street-targeted driver alerts for this customer's streets only
-      final streetList = streetIds.take(30).toList();
-      if (streetList.isNotEmpty) {
+      // Legacy shared street alerts written before the per-recipient fan-out
+      // still carry only a streetId. Query them too so historical route
+      // announcements are visible in the app. Duplicate docs are impossible:
+      // the stream keeps one entry per document id, and docs with someone
+      // else's userId/customerId are filtered out by _belongsToUser.
+      if (streetIds.isNotEmpty) {
         listenQuery(
           'streetId',
           _db
               .collection('notifications')
-              .where('streetId', whereIn: streetList),
+              .where('streetId', whereIn: streetIds.take(30).toList()),
         );
       }
+
+      // Booking/broadcast alerts are written as one inbox doc per recipient
+      // (userId/customerId == uid), so only the queries above are needed.
+      // The streetId query is a read-only fallback for legacy shared alerts.
 
       // Emit empty immediately so UI doesn't stay on a stale badge/list
       emit();
@@ -1441,24 +1525,72 @@ class NotificationsService {
     }
   }
 
-  /// Mark single notification as read
-  /// Update 'read' field in global collection
+  static bool _isPersonal(Map<String, dynamic> data, String uid) {
+    return data['userId']?.toString() == uid ||
+        data['customerId']?.toString() == uid;
+  }
+
+  /// Mark single notification as read.
+  /// Personal alerts update the shared doc; broadcast alerts store a
+  /// per-customer receipt so other customers keep their unread state.
   static Future<void> markRead(String notifId) async {
-    await _db.collection('notifications').doc(notifId).update({'read': true});
+    final uid = _uid;
+    if (uid == null) return;
+    final snap = await _db.collection('notifications').doc(notifId).get();
+    final data = snap.data() ?? <String, dynamic>{};
+    if (_isPersonal(data, uid)) {
+      await snap.reference.update({'read': true});
+      return;
+    }
+    await _db.collection('notification_receipts').doc('${uid}_$notifId').set({
+      'userId': uid,
+      'notificationId': notifId,
+      'read': true,
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
   }
 
   /// Mark all as read
   static Future<void> markAllRead(List<AppNotification> list) async {
+    final uid = _uid;
+    if (uid == null) return;
     final batch = _db.batch();
     for (final n in list.where((n) => !n.isRead)) {
-      batch.update(_db.collection('notifications').doc(n.id), {'read': true});
+      if (_isPersonal(n.extra, uid)) {
+        batch.update(_db.collection('notifications').doc(n.id), {'read': true});
+      } else {
+        batch.set(
+          _db.collection('notification_receipts').doc('${uid}_${n.id}'),
+          {
+            'userId': uid,
+            'notificationId': n.id,
+            'read': true,
+            'updatedAt': FieldValue.serverTimestamp(),
+          },
+          SetOptions(merge: true),
+        );
+      }
     }
     await batch.commit();
   }
 
-  /// Delete a notification
+  /// Delete a notification. Shared broadcasts are hidden for this customer
+  /// only so they don't disappear for everyone else.
   static Future<void> delete(String notifId) async {
-    await _db.collection('notifications').doc(notifId).delete();
+    final uid = _uid;
+    if (uid == null) return;
+    final snap = await _db.collection('notifications').doc(notifId).get();
+    final data = snap.data() ?? <String, dynamic>{};
+    if (_isPersonal(data, uid)) {
+      await snap.reference.delete();
+      return;
+    }
+    await _db.collection('notification_receipts').doc('${uid}_$notifId').set({
+      'userId': uid,
+      'notificationId': notifId,
+      'hidden': true,
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
   }
 }
 
@@ -1515,19 +1647,21 @@ class _NotificationsScreenState extends State<NotificationsScreen>
   void _listen() {
     _sub = NotificationsService.stream().listen(
       (list) {
-        if (mounted)
+        if (mounted) {
           setState(() {
             _all = list;
             _isLoading = false;
             _error = null;
           });
+        }
       },
       onError: (e) {
-        if (mounted)
+        if (mounted) {
           setState(() {
             _isLoading = false;
             _error = e.toString();
           });
+        }
       },
     );
   }
@@ -1558,12 +1692,24 @@ class _NotificationsScreenState extends State<NotificationsScreen>
 
   Future<void> _handleTap(AppNotification n) async {
     await _markRead(n);
-    final code = n.voucherCode;
-    if (code == null) return;
     if (!mounted) return;
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => VoucherQrScreen(code: code)),
-    );
+    final code = n.voucherCode;
+    if (code != null) {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => VoucherQrScreen(code: code)),
+      );
+      return;
+    }
+    const loyaltyTypes = {
+      'reward_unlocked',
+      'reward_claimed',
+      'referral_bonus',
+      'voucher_issued',
+      'voucher_redeemed',
+    };
+    if (loyaltyTypes.contains(n.type)) {
+      CustomerMainScreen.goToTab(context, 2);
+    }
   }
 
   Future<void> _markAllRead() async {

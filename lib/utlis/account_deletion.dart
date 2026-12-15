@@ -3,11 +3,11 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:firebase_storage/firebase_storage.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:whippy_bois/auth/role_login.dart';
 import 'package:whippy_bois/utlis/app_theme.dart';
+import 'package:whippy_bois/utlis/customer_push_service.dart';
 import 'package:whippy_bois/utlis/fcm_bootstrap.dart';
 
 /// Permanent account deletion for App Store Guideline 5.1.1(v).
@@ -204,8 +204,8 @@ class AccountDeletionService {
       final doc = await _db.collection('drivers').doc(uid).get();
       if (doc.exists) {
         final data = doc.data() ?? {};
-        final imageUrl =
-            (data['profileImageUrl'] ?? data['imageUrl'] ?? '').toString();
+        final imageUrl = (data['profileImageUrl'] ?? data['imageUrl'] ?? '')
+            .toString();
         if (imageUrl.isNotEmpty) {
           try {
             await _storage.refFromURL(imageUrl).delete();
@@ -268,6 +268,7 @@ class AccountDeletionService {
         } catch (_) {}
       }
     }
+    await CustomerPushService.clearCustomerTopics();
   }
 
   static Future<void> _deleteQueryDocs(Query query) async {

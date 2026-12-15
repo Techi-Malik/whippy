@@ -4,7 +4,6 @@ import 'package:whippy_bois/utlis/app_theme.dart';
 import 'package:whippy_bois/web_admin/widgets/admin_shell.dart';
 
 // 🔥 Firebase imports
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 class AdminCustomersScreen extends StatefulWidget {

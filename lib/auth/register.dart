@@ -555,6 +555,7 @@ import 'package:whippy_bois/customer_app/cus_main_screen.dart';
 import 'package:whippy_bois/customer_app/home.dart';
 import 'package:whippy_bois/loyalty/loyalty_service.dart';
 import 'package:whippy_bois/utlis/app_theme.dart';
+import 'package:whippy_bois/utlis/customer_push_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:geolocator/geolocator.dart';
@@ -678,6 +679,12 @@ class _RegisterScreenState extends State<RegisterScreen>
           'updatedAt': FieldValue.serverTimestamp(),
           'isActive': true,
         });
+
+        // Resolve and persist the street document id for targeted alerts.
+        await CustomerPushService.syncCustomerStreetId(
+          customerId: user.uid,
+          streetName: _streetController.text.trim(),
+        );
 
         // Referral: link this account to whoever invited them, and make sure
         // the new account has its own code to share with friends. Never let

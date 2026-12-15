@@ -129,8 +129,11 @@ class _CustomerRewardsScreenState extends State<CustomerRewardsScreen> {
     LoyaltyConfig config,
     bool hasReadyReward,
   ) {
-    final remaining = config.requiredVisits - loyalty.cycleVisits;
-    final rewardReady = config.isActive && hasReadyReward;
+    final rawRemaining = config.requiredVisits - loyalty.cycleVisits;
+    // Admin can lower the threshold below the customer's current cycle count.
+    final remaining = rawRemaining > 0 ? rawRemaining : 0;
+    // A reward already earned stays claimable even if the program is paused.
+    final rewardReady = hasReadyReward;
     final progress = config.requiredVisits == 0
         ? 0.0
         : (loyalty.cycleVisits / config.requiredVisits).clamp(0.0, 1.0);
@@ -580,6 +583,11 @@ class _CustomerRewardsScreenState extends State<CustomerRewardsScreen> {
                 .snapshots(),
             builder: (context, customerSnap) {
               final data = customerSnap.data?.data() as Map<String, dynamic>?;
+              final savedStreetIds = <String>{
+                stringOf(data?['streetId']),
+                if (data?['streetIds'] is Iterable)
+                  ...(data!['streetIds'] as Iterable).map((e) => e.toString()),
+              }..removeWhere((e) => e.isEmpty);
               final street = stringOf(
                 data?['street'] ?? data?['streetName'],
               ).toLowerCase().trim();
@@ -588,7 +596,9 @@ class _CustomerRewardsScreenState extends State<CustomerRewardsScreen> {
               ).toLowerCase().trim();
 
               return StreamBuilder<List<RouteTimeSlot>>(
-                stream: LoyaltyService.routeSlotsStream(),
+                stream: LoyaltyService.routeSlotsStream(
+                  dateKey: dayKeyOf(DateTime.now()),
+                ),
                 builder: (context, snap) {
                   final slots = (snap.data ?? const <RouteTimeSlot>[]).where((
                     slot,
@@ -596,9 +606,13 @@ class _CustomerRewardsScreenState extends State<CustomerRewardsScreen> {
                     final slotStreet = slot.streetName.toLowerCase().trim();
                     final slotArea = slot.area.toLowerCase().trim();
                     final today = slot.dateKey == dayKeyOf(DateTime.now());
-                    return today &&
-                        ((street.isNotEmpty && slotStreet == street) ||
-                            (area.isNotEmpty && slotArea == area));
+                    // Only show slots for the customer's own street. Area is
+                    // used only when the profile has no street on record.
+                    final matches =
+                        savedStreetIds.contains(slot.streetId) ||
+                        (street.isNotEmpty && slotStreet == street) ||
+                        (street.isEmpty && area.isNotEmpty && slotArea == area);
+                    return today && matches;
                   }).toList();
 
                   if (slots.isEmpty) {

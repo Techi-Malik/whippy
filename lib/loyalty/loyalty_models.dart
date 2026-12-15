@@ -193,7 +193,7 @@ class VoucherDefinition {
       value: doubleOf(map['value']),
       minSpend: doubleOf(map['minSpend']),
       expiresAt: dateOf(map['expiresAt']),
-      isActive: boolOf(map['isActive']),
+      isActive: map.containsKey('isActive') ? boolOf(map['isActive']) : true,
       issuedCount: intOf(map['issuedCount']),
       usedCount: intOf(map['usedCount']),
     );

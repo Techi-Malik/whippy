@@ -1,10 +1,16 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'dart:convert';
+
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:whippy_bois/firebase_options.dart';
+import 'package:whippy_bois/loyalty/voucher_qr_screen.dart';
+import 'package:whippy_bois/utlis/app_navigation.dart';
+import 'package:whippy_bois/utlis/customer_push_service.dart';
 
 /// Foreground me bhi system tray notification dikhane ke liye.
 final FlutterLocalNotificationsPlugin _localNotifications =
@@ -25,7 +31,10 @@ Future<void> _initLocalNotifications() async {
     ),
   );
   try {
-    await _localNotifications.initialize(settings: settings);
+    await _localNotifications.initialize(
+      settings: settings,
+      onDidReceiveNotificationResponse: _handleLocalNotificationTap,
+    );
     // Channels — FCM payload ke channel_id se match karte hain
     const channel = AndroidNotificationChannel(
       'customer_alerts',
@@ -45,8 +54,10 @@ Future<void> _initLocalNotifications() async {
       description: 'Important notifications',
       importance: Importance.high,
     );
-    final android = _localNotifications.resolvePlatformSpecificImplementation<
-        AndroidFlutterLocalNotificationsPlugin>();
+    final android = _localNotifications
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
     await android?.createNotificationChannel(channel);
     await android?.createNotificationChannel(driverChannel);
     await android?.createNotificationChannel(highChannel);
@@ -55,24 +66,76 @@ Future<void> _initLocalNotifications() async {
   }
 }
 
+const Set<String> _loyaltyTapTypes = {
+  'reward_unlocked',
+  'reward_claimed',
+  'referral_bonus',
+  'voucher_issued',
+  'voucher_redeemed',
+};
+
+void _routeNotificationTap(Map<String, dynamic> data) {
+  final code = (data['code'] ?? '').toString().trim();
+  if (code.isNotEmpty) {
+    final navigator = appNavigatorKey.currentState;
+    if (navigator != null) {
+      navigator.push(
+        MaterialPageRoute<void>(builder: (_) => VoucherQrScreen(code: code)),
+      );
+    }
+    return;
+  }
+  final type = (data['type'] ?? '').toString();
+  if (_loyaltyTapTypes.contains(type)) {
+    requestedCustomerTab.value = 2;
+  }
+}
+
+void _handleLocalNotificationTap(NotificationResponse response) {
+  final payload = response.payload;
+  if (payload == null || payload.isEmpty) return;
+  try {
+    final decoded = jsonDecode(payload);
+    if (decoded is! Map) return;
+    _routeNotificationTap(Map<String, dynamic>.from(decoded));
+  } catch (e) {
+    debugPrint('Local notification payload error: $e');
+  }
+}
+
 /// Foreground FCM message aaye to system tray me notification dikhao.
+///
+/// iOS/macOS already render the banner themselves (foreground presentation
+/// options), so showing a local notification there would duplicate it.
 Future<void> showForegroundNotification(RemoteMessage message) async {
   final notif = message.notification;
   if (notif == null) return;
+  if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
   await _initLocalNotifications();
+  const driverTypes = {
+    'driver_notification',
+    'driver_coming',
+    'driver_outside',
+    'new_booking',
+  };
   final channelId = message.data['type'] == 'proximity_notification'
       ? 'customer_alerts'
+      : driverTypes.contains(message.data['type'])
+      ? 'driver_alerts'
       : 'high_importance_channel';
   try {
     await _localNotifications.show(
       id: message.hashCode,
       title: notif.title ?? 'Notification',
       body: notif.body ?? '',
+      payload: jsonEncode(message.data),
       notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
           channelId,
           channelId == 'customer_alerts'
               ? 'Customer Alerts'
+              : channelId == 'driver_alerts'
+              ? 'Driver Alerts'
               : 'High Importance',
           importance: Importance.high,
           priority: Priority.high,
@@ -120,11 +183,12 @@ class FcmBootstrap {
     // NOTE: Notification permission is NOT requested here.
     // It is requested AFTER sign-in (RoleLogin / LocationConsentService).
     // Still enable iOS foreground presentation so banners show once allowed.
-    await FirebaseMessaging.instance.setForegroundNotificationPresentationOptions(
-      alert: true,
-      badge: true,
-      sound: true,
-    );
+    await FirebaseMessaging.instance
+        .setForegroundNotificationPresentationOptions(
+          alert: true,
+          badge: true,
+          sound: true,
+        );
 
     await _initLocalNotifications();
 
@@ -253,8 +317,9 @@ class FcmBootstrap {
       'fcmUpdatedAt': FieldValue.serverTimestamp(),
       'fcmPlatform': defaultTargetPlatform.name,
       // Helps diagnose sandbox-vs-production delivery issues
-      'fcmApsEnv':
-          (kReleaseMode || kProfileMode) ? 'production' : 'development',
+      'fcmApsEnv': (kReleaseMode || kProfileMode)
+          ? 'production'
+          : 'development',
     };
 
     try {
@@ -267,8 +332,7 @@ class FcmBootstrap {
         // previously signed in as a driver must never keep receiving them once
         // it is a customer — always drop out of that topic here.
         try {
-          await FirebaseMessaging.instance
-              .unsubscribeFromTopic('all_drivers');
+          await FirebaseMessaging.instance.unsubscribeFromTopic('all_drivers');
         } catch (e) {
           debugPrint('Unsubscribe all_drivers (customer) error: $e');
         }
@@ -285,54 +349,6 @@ class FcmBootstrap {
       }
     } catch (e) {
       debugPrint('Save driver fcmToken error: $e');
-    }
-  }
-
-  /// Subscribe customer to area + street topics (matches admin send topics).
-  static Future<void> subscribeCustomerTopics({
-    String? area,
-    List<String> streetIds = const [],
-    String? streetName,
-  }) async {
-    final messaging = FirebaseMessaging.instance;
-
-    if (area != null && area.trim().isNotEmpty) {
-      final topic = areaTopic(area);
-      try {
-        await messaging.subscribeToTopic(topic);
-        debugPrint('Subscribed to $topic');
-      } catch (e) {
-        debugPrint('Area subscribe error ($topic): $e');
-      }
-    }
-
-    for (final id in streetIds) {
-      if (id.trim().isEmpty) continue;
-      try {
-        await messaging.subscribeToTopic('street_$id');
-        await messaging.subscribeToTopic('street_${id}_proximity');
-        debugPrint('Subscribed to street_$id');
-      } catch (e) {
-        debugPrint('Street subscribe error ($id): $e');
-      }
-    }
-
-    if (streetIds.isEmpty &&
-        streetName != null &&
-        streetName.trim().isNotEmpty) {
-      try {
-        final snap = await FirebaseFirestore.instance
-            .collection('streets')
-            .where('name', isEqualTo: streetName.trim())
-            .get();
-        for (final doc in snap.docs) {
-          await messaging.subscribeToTopic('street_${doc.id}');
-          await messaging.subscribeToTopic('street_${doc.id}_proximity');
-          debugPrint('Subscribed to street_${doc.id} (by name)');
-        }
-      } catch (e) {
-        debugPrint('Street-by-name subscribe error: $e');
-      }
     }
   }
 
@@ -375,5 +391,8 @@ class FcmBootstrap {
         debugPrint('clearToken unsubscribe $topic error: $e');
       }
     }
+    // Drop area_*/street_* fallback topics too, so the signed-out account's
+    // street alerts never reach this device (or the next account on it).
+    await CustomerPushService.clearCustomerTopics();
   }
 }

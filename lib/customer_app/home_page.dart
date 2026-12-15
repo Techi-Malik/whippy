@@ -6317,9 +6317,11 @@ import 'package:latlong2/latlong.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:whippy_bois/auth/notifications.dart';
 import 'package:whippy_bois/loyalty/voucher_qr_screen.dart';
+import 'package:whippy_bois/customer_app/cus_main_screen.dart';
 import 'package:whippy_bois/customer_app/event_booking.dart';
 import 'package:whippy_bois/customer_app/order_screen.dart';
 import 'package:whippy_bois/utlis/app_theme.dart';
+import 'package:whippy_bois/utlis/customer_push_service.dart';
 import 'package:whippy_bois/utlis/fcm_bootstrap.dart';
 
 // ============================================================
@@ -6369,6 +6371,35 @@ class CustomerProximityService {
 
       debugPrint('📋 Active routes found: ${routesSnap.docs.length}');
 
+      // Customer's saved street(s) — a driver only counts as "nearby" when
+      // their route actually covers this customer's street.
+      final savedStreetIds = <String>{};
+      var savedStreetName = '';
+      final uid = _auth.currentUser?.uid;
+      if (uid != null) {
+        try {
+          final profile = await _db.collection('customers').doc(uid).get();
+          final profileData = profile.data() ?? <String, dynamic>{};
+          final ids = profileData['streetIds'];
+          if (ids is Iterable) {
+            savedStreetIds.addAll(
+              ids.map((e) => e.toString().trim()).where((e) => e.isNotEmpty),
+            );
+          }
+          final singleId = (profileData['streetId'] ?? '').toString().trim();
+          if (singleId.isNotEmpty) savedStreetIds.add(singleId);
+          savedStreetName =
+              (profileData['street'] ?? profileData['streetName'] ?? '')
+                  .toString()
+                  .trim()
+                  .toLowerCase();
+        } catch (e) {
+          debugPrint('getNearbyDrivers profile error: $e');
+        }
+      }
+      final hasStreetFilter =
+          savedStreetIds.isNotEmpty || savedStreetName.isNotEmpty;
+
       final List<NearbyDriver> nearby = [];
 
       for (final routeDoc in routesSnap.docs) {
@@ -6376,6 +6407,24 @@ class CustomerProximityService {
         final driverId = data['driverId'] as String? ?? '';
 
         debugPrint('🚗 Checking driver: $driverId');
+
+        final routeStreetIds = (data['selectedStreetIds'] as List? ?? const [])
+            .map((e) => e.toString())
+            .toList();
+        final routeStreetNames =
+            (data['selectedStreetNames'] as List? ?? const [])
+                .map((e) => e.toString().trim().toLowerCase())
+                .toList();
+
+        // Never show a driver whose route does not cover the customer's
+        // street — otherwise responses get filed against the wrong street.
+        if (hasStreetFilter) {
+          final idMatch = routeStreetIds.any(savedStreetIds.contains);
+          final nameMatch =
+              savedStreetName.isNotEmpty &&
+              routeStreetNames.contains(savedStreetName);
+          if (!idMatch && !nameMatch) continue;
+        }
 
         final driverDoc = await _db.collection('drivers').doc(driverId).get();
         if (!driverDoc.exists) {
@@ -6410,6 +6459,24 @@ class CustomerProximityService {
 
         if (distM <= proximityRadiusMeters) {
           debugPrint('🎯 Driver is within proximity!');
+          // Use the customer's own street from the route (not always the
+          // first one) so "I'm interested" is filed against the right street.
+          var matchedIndex = routeStreetIds.indexWhere(savedStreetIds.contains);
+          if (matchedIndex < 0 && savedStreetName.isNotEmpty) {
+            matchedIndex = routeStreetNames.indexOf(savedStreetName);
+          }
+          final streetId =
+              matchedIndex >= 0 && matchedIndex < routeStreetIds.length
+              ? routeStreetIds[matchedIndex]
+              : routeStreetIds.isNotEmpty
+              ? routeStreetIds.first
+              : '';
+          final streetName =
+              matchedIndex >= 0 && matchedIndex < routeStreetNames.length
+              ? (data['selectedStreetNames'] as List)[matchedIndex].toString()
+              : (data['selectedStreetNames'] as List?)?.isNotEmpty == true
+              ? (data['selectedStreetNames'] as List).first.toString()
+              : '';
           nearby.add(
             NearbyDriver(
               driverId: driverId,
@@ -6421,13 +6488,8 @@ class CustomerProximityService {
                   '',
               location: driverPos,
               routeId: routeDoc.id,
-              streetId: (data['selectedStreetIds'] as List?)?.isNotEmpty == true
-                  ? (data['selectedStreetIds'] as List).first.toString()
-                  : '',
-              streetName:
-                  (data['selectedStreetNames'] as List?)?.isNotEmpty == true
-                  ? (data['selectedStreetNames'] as List).first.toString()
-                  : '',
+              streetId: streetId,
+              streetName: streetName,
               distanceMeters: distM,
             ),
           );
@@ -6546,50 +6608,15 @@ class CustomerProximityService {
           .map((e) => e.toString())
           .where((e) => e.isNotEmpty)
           .toList();
-
-      // Prefer explicit area; fall back to city (registration stores city)
-      final area = (data['area'] as String? ?? data['city'] as String? ?? '')
-          .trim();
       final streetName = (data['street'] as String? ?? '').trim();
 
-      // Subscribe to area topic used by admin ("area_north_side" style)
-      if (area.isNotEmpty) {
-        try {
-          final topic = 'area_${area.toLowerCase().replaceAll(' ', '_')}';
-          await FirebaseMessaging.instance.subscribeToTopic(topic);
-          debugPrint('Customer subscribed to $topic');
-        } catch (e) {
-          debugPrint('Area topic subscribe error: $e');
-        }
-      }
-
-      for (final streetId in streetIds) {
-        await subscribeToStreet(streetId);
-      }
-
-      // Resolve streets by area name
-      if (area.isNotEmpty) {
-        final streetsSnap = await FirebaseFirestore.instance
-            .collection('streets')
-            .where('area', isEqualTo: area)
-            .where('status', isEqualTo: 'active')
-            .get();
-
-        for (final streetDoc in streetsSnap.docs) {
-          await subscribeToStreet(streetDoc.id);
-        }
-      }
-
-      // Fallback: match street by free-text name from profile/registration
-      if (streetIds.isEmpty && streetName.isNotEmpty) {
-        final byName = await FirebaseFirestore.instance
-            .collection('streets')
-            .where('name', isEqualTo: streetName)
-            .get();
-        for (final streetDoc in byName.docs) {
-          await subscribeToStreet(streetDoc.id);
-        }
-      }
+      // One managed sync: repairs stale streetIds, stores the street's area and
+      // subscribes/unsubscribes this device's topics to exactly match.
+      await CustomerPushService.syncCustomerStreetId(
+        customerId: uid,
+        streetName: streetName,
+        streetId: streetIds.length == 1 ? streetIds.first : '',
+      );
     } catch (e) {
       debugPrint('subscribeToCustomerStreets error: $e');
     }
@@ -6888,6 +6915,9 @@ class _HomeScreenState extends State<HomeScreen>
   Future<void> _checkNearbyDrivers() async {
     if (_customerPosition == null) {
       debugPrint('❌ _checkNearbyDrivers: customer position is null');
+      if (mounted && _nearbyDrivers.isNotEmpty) {
+        setState(() => _nearbyDrivers = []);
+      }
       return;
     }
 
@@ -6920,7 +6950,8 @@ class _HomeScreenState extends State<HomeScreen>
       final body = message.notification?.body ?? data['body'] ?? '';
 
       if (data['type'] == 'proximity_notification' ||
-          data['type'] == 'driver_notification') {
+          data['type'] == 'driver_notification' ||
+          data['type'] == 'route_time_slot') {
         _checkNearbyDrivers();
         final vanItemsRaw = data['vanItems'] as String? ?? '';
         final vanItems = vanItemsRaw.isNotEmpty
@@ -6969,9 +7000,27 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   void _openVoucherFromPush(Map<String, dynamic> data) {
-    final code = (data['code'] ?? '').toString().trim();
-    if (code.isEmpty) return;
     if (!mounted) return;
+    final code = (data['code'] ?? '').toString().trim();
+    if (code.isEmpty) {
+      // Loyalty/reward alerts have no voucher code — take the customer to the
+      // Rewards tab instead of doing nothing.
+      final type = (data['type'] ?? '').toString();
+      const loyaltyTypes = {
+        'reward_unlocked',
+        'reward_claimed',
+        'referral_bonus',
+        'voucher_issued',
+        'voucher_redeemed',
+      };
+      if (loyaltyTypes.contains(type)) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          CustomerMainScreen.goToTab(context, 2);
+        });
+      }
+      return;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       Navigator.of(context).push(

@@ -4,6 +4,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:whippy_bois/splash_screen.dart';
 import 'package:whippy_bois/utlis/fcm_bootstrap.dart';
 import 'package:whippy_bois/utlis/location_consent_service.dart';
+import 'package:whippy_bois/utlis/app_navigation.dart';
 import 'package:whippy_bois/utlis/app_theme.dart';
 import 'firebase_options.dart';
 
@@ -31,6 +32,7 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: appNavigatorKey,
       debugShowCheckedModeBanner: false,
       title: 'Whippy Bois',
       theme: AppTheme.theme,

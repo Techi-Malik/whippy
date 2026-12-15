@@ -2144,8 +2144,9 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
         },
       };
 
+      var tokenSent = false;
       if (customerToken != null && customerToken.isNotEmpty) {
-        await FcmSender.sendToToken(
+        tokenSent = await FcmSender.sendToToken(
           fcmToken: customerToken,
           title: title,
           body: body,
@@ -2153,7 +2154,8 @@ class _AdminEventRequestsScreenState extends State<AdminEventRequestsScreen> {
           channelId: FcmSender.customerChannel,
         );
       }
-      if (userId != null && userId.isNotEmpty) {
+      // Topic only as a fallback — sending both channels duplicated the push.
+      if (!tokenSent && userId != null && userId.isNotEmpty) {
         await FcmSender.sendToTopic(
           topic: 'customer_$userId',
           title: title,

@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:whippy_bois/loyalty/loyalty_models.dart';
 import 'package:whippy_bois/loyalty/loyalty_service.dart';
+import 'package:whippy_bois/utlis/customer_push_service.dart';
 
 void main() {
   test('day key rolls over at midnight', () {
@@ -112,5 +113,95 @@ void main() {
     );
     expect(LoyaltyService.voucherRedeemedNotificationTitle(), isNotEmpty);
     expect(LoyaltyService.rewardClaimedNotificationTitle(), contains('treat'));
+  });
+
+  group('customer street matching', () {
+    test('primary street id matches even when the saved name differs', () {
+      final data = {'streetId': 'STR_A', 'street': 'Old Name'};
+      expect(
+        CustomerPushService.customerMatchesStreet(
+          data,
+          streetId: 'STR_A',
+          streetName: 'Bower Way',
+        ),
+        isTrue,
+      );
+      expect(
+        CustomerPushService.customerMatchesStreet(
+          data,
+          streetId: 'STR_B',
+          streetName: 'Burnham Lane',
+        ),
+        isFalse,
+      );
+    });
+
+    test('legacy multi-street array never fans out by id', () {
+      final data = {
+        'streetIds': ['STR_A', 'STR_B'],
+      };
+      expect(
+        CustomerPushService.customerMatchesStreet(
+          data,
+          streetId: 'STR_A',
+          streetName: 'Alpha',
+        ),
+        isFalse,
+      );
+      expect(
+        CustomerPushService.customerMatchesStreet(
+          data,
+          streetId: 'STR_B',
+          streetName: 'Beta',
+        ),
+        isFalse,
+      );
+    });
+
+    test('single-entry legacy array still matches its street id', () {
+      final data = {
+        'streetIds': ['STR_A'],
+      };
+      expect(
+        CustomerPushService.customerMatchesStreet(
+          data,
+          streetId: 'STR_A',
+          streetName: 'Alpha',
+        ),
+        isTrue,
+      );
+    });
+
+    test('name-only profiles match exactly after normalizing case/space', () {
+      final data = {'street': '  bower   WAY '};
+      expect(
+        CustomerPushService.customerMatchesStreet(
+          data,
+          streetId: 'STR_NEW',
+          streetName: 'Bower Way',
+        ),
+        isTrue,
+      );
+      expect(
+        CustomerPushService.customerMatchesStreet(
+          data,
+          streetId: 'STR_OTHER',
+          streetName: 'Burnham Lane',
+        ),
+        isFalse,
+      );
+    });
+
+    test('inactive customers are never matched', () {
+      final data = {'isActive': false, 'streetId': 'STR_A'};
+      expect(
+        CustomerPushService.customerMatchesStreet(
+          data,
+          streetId: 'STR_A',
+          streetName: 'Alpha',
+        ),
+        isFalse,
+      );
+    });
   });
 }

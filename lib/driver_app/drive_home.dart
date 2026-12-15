@@ -1097,15 +1097,15 @@ class DashboardService {
         .where('read', isEqualTo: false)
         .snapshots()
         .map((s) {
-      // Match DriverNotificationsService filters so badge = real unread for drivers
-      return s.docs.where((doc) {
-        final d = doc.data();
-        if (d['audience']?.toString() == 'customer') return false;
-        if (d['rawType']?.toString() == 'driver_coming') return false;
-        if (d['forCustomer'] == true) return false;
-        return true;
-      }).length;
-    });
+          // Match DriverNotificationsService filters so badge = real unread for drivers
+          return s.docs.where((doc) {
+            final d = doc.data();
+            if (d['audience']?.toString() == 'customer') return false;
+            if (d['rawType']?.toString() == 'driver_coming') return false;
+            if (d['forCustomer'] == true) return false;
+            return true;
+          }).length;
+        });
   }
 
   static Future<void> updateLocation(double lat, double lng) async {
@@ -1151,8 +1151,10 @@ class DashboardService {
 
     // Only this specific customer gets the proximity push (their device token).
     try {
-      final customerDoc =
-          await _db.collection('customers').doc(c.customerId).get();
+      final customerDoc = await _db
+          .collection('customers')
+          .doc(c.customerId)
+          .get();
       final token = customerDoc.data()?['fcmToken']?.toString();
       if (token != null && token.isNotEmpty) {
         await FcmV1Service.sendToToken(
@@ -1179,7 +1181,7 @@ class DashboardService {
       'streetId': c.streetId,
       'streetName': c.streetName,
       'driverName': driverName,
-      'bookingId': c.id,
+      'responseId': c.id,
       'createdAt': FieldValue.serverTimestamp(),
       'sentAt': FieldValue.serverTimestamp(),
     });
@@ -1655,7 +1657,9 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen>
           duration: const Duration(milliseconds: 300),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
           decoration: BoxDecoration(
-            color: _isOnline ? Colors.green.withValues(alpha: 0.08) : AppColors.card,
+            color: _isOnline
+                ? Colors.green.withValues(alpha: 0.08)
+                : AppColors.card,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
               color: _isOnline
@@ -2222,7 +2226,9 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen>
                               c.streetName,
                               style: GoogleFonts.poppins(
                                 fontSize: 10,
-                                color: AppColors.textMuted.withValues(alpha: 0.6),
+                                color: AppColors.textMuted.withValues(
+                                  alpha: 0.6,
+                                ),
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -2271,7 +2277,9 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen>
                                 color: AppColors.accent.withValues(alpha: 0.12),
                                 borderRadius: BorderRadius.circular(8),
                                 border: Border.all(
-                                  color: AppColors.accent.withValues(alpha: 0.3),
+                                  color: AppColors.accent.withValues(
+                                    alpha: 0.3,
+                                  ),
                                 ),
                               ),
                               child: Text(
@@ -2380,7 +2388,11 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen>
       padding: const EdgeInsets.symmetric(vertical: 14),
       child: Column(
         children: [
-          Icon(icon, color: AppColors.textMuted.withValues(alpha: 0.35), size: 36),
+          Icon(
+            icon,
+            color: AppColors.textMuted.withValues(alpha: 0.35),
+            size: 36,
+          ),
           const SizedBox(height: 8),
           Text(
             text,

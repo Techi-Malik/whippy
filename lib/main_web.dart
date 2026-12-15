@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:whippy_bois/auth/role_login.dart';
+import 'package:whippy_bois/utlis/app_theme.dart';
 
 void main() {
   runApp(const AdminApp());
@@ -14,10 +14,7 @@ class AdminApp extends StatelessWidget {
     return MaterialApp(
       title: 'Whippy Bois',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData.dark().copyWith(
-        scaffoldBackgroundColor: const Color(0xFF0A0F1E),
-        textTheme: GoogleFonts.poppinsTextTheme(),
-      ),
+      theme: AppTheme.theme,
       home: const RoleLoginScreen(initialRole: LoginRole.admin),
     );
   }

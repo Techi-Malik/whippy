@@ -7,15 +7,14 @@ import 'package:whippy_bois/customer_app/home_page.dart';
 import 'package:whippy_bois/customer_app/event_booking.dart';
 import 'package:whippy_bois/customer_app/order_screen.dart';
 import 'package:whippy_bois/loyalty/customer_rewards_screen.dart';
+import 'package:whippy_bois/utlis/app_navigation.dart';
 import 'package:whippy_bois/utlis/app_theme.dart';
 
 class CustomerMainScreen extends StatefulWidget {
   const CustomerMainScreen({super.key});
 
   static void goToTab(BuildContext context, int index) {
-    context
-        .findAncestorStateOfType<_CustomerMainScreenState>()
-        ?.setTab(index);
+    context.findAncestorStateOfType<_CustomerMainScreenState>()?.setTab(index);
   }
 
   @override
@@ -74,6 +73,15 @@ class _CustomerMainScreenState extends State<CustomerMainScreen> {
         setState(() => _alertBadge = 0);
       },
     );
+    requestedCustomerTab.addListener(_onRequestedTab);
+    _onRequestedTab();
+  }
+
+  void _onRequestedTab() {
+    final index = requestedCustomerTab.value;
+    if (index == null) return;
+    requestedCustomerTab.value = null;
+    if (mounted) setTab(index);
   }
 
   void setTab(int index) {
@@ -83,6 +91,7 @@ class _CustomerMainScreenState extends State<CustomerMainScreen> {
 
   @override
   void dispose() {
+    requestedCustomerTab.removeListener(_onRequestedTab);
     _ordersSub?.cancel();
     _alertsSub?.cancel();
     super.dispose();
@@ -91,10 +100,7 @@ class _CustomerMainScreenState extends State<CustomerMainScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: IndexedStack(
-        index: _currentIndex,
-        children: _screens,
-      ),
+      body: IndexedStack(index: _currentIndex, children: _screens),
       bottomNavigationBar: _buildBottomNavigationBar(),
     );
   }
@@ -128,18 +134,10 @@ class _CustomerMainScreenState extends State<CustomerMainScreen> {
         unselectedFontSize: 11,
         selectedItemColor: AppColors.accent,
         unselectedItemColor: AppColors.textMuted,
-        selectedLabelStyle: GoogleFonts.poppins(
-          fontWeight: FontWeight.w600,
-        ),
-        unselectedLabelStyle: GoogleFonts.poppins(
-          fontWeight: FontWeight.w400,
-        ),
+        selectedLabelStyle: GoogleFonts.poppins(fontWeight: FontWeight.w600),
+        unselectedLabelStyle: GoogleFonts.poppins(fontWeight: FontWeight.w400),
         items: [
-          _buildNavItem(
-            index: 0,
-            icon: Icons.home_rounded,
-            label: 'Home',
-          ),
+          _buildNavItem(index: 0, icon: Icons.home_rounded, label: 'Home'),
           _buildNavItem(
             index: 1,
             icon: Icons.event_available_rounded,
@@ -162,11 +160,7 @@ class _CustomerMainScreenState extends State<CustomerMainScreen> {
             label: 'Alerts',
             badgeCount: _alertBadge,
           ),
-          _buildNavItem(
-            index: 5,
-            icon: Icons.person_rounded,
-            label: 'Profile',
-          ),
+          _buildNavItem(index: 5, icon: Icons.person_rounded, label: 'Profile'),
         ],
       ),
     );
@@ -185,11 +179,7 @@ class _CustomerMainScreenState extends State<CustomerMainScreen> {
               ),
               borderRadius: BorderRadius.circular(20),
             ),
-            child: Icon(
-              icon,
-              color: AppColors.accent,
-              size: 24,
-            ),
+            child: Icon(icon, color: AppColors.accent, size: 24),
           )
         : Icon(icon, size: 24);
 
@@ -208,15 +198,9 @@ class _CustomerMainScreenState extends State<CustomerMainScreen> {
                   colors: [AppColors.accent, Colors.red],
                 ),
                 shape: BoxShape.circle,
-                border: Border.all(
-                  color: AppColors.card,
-                  width: 1.5,
-                ),
+                border: Border.all(color: AppColors.card, width: 1.5),
               ),
-              constraints: const BoxConstraints(
-                minWidth: 16,
-                minHeight: 16,
-              ),
+              constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
               child: Center(
                 child: Text(
                   badgeCount > 9 ? '9+' : badgeCount.toString(),

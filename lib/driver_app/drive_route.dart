@@ -2750,7 +2750,6 @@
 // }
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -2759,6 +2758,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:whippy_bois/driver_app/main_screen.dart';
 import 'package:whippy_bois/utlis/app_theme.dart';
+import 'package:whippy_bois/utlis/customer_push_service.dart';
 import 'package:whippy_bois/utlis/fcm_sender.dart';
 import 'package:whippy_bois/utlis/location_consent_service.dart';
 
@@ -3122,16 +3122,18 @@ class RouteFirebaseService {
         ? (driverDoc.data()?['name'] ?? user.displayName ?? 'Driver')
         : (user.displayName ?? 'Driver');
 
-    final sortedStarts = streetWindows.values
-        .map((w) => w['start'] ?? '')
-        .where((v) => v.isNotEmpty)
-        .toList()
-      ..sort();
-    final sortedEnds = streetWindows.values
-        .map((w) => w['end'] ?? '')
-        .where((v) => v.isNotEmpty)
-        .toList()
-      ..sort();
+    final sortedStarts =
+        streetWindows.values
+            .map((w) => w['start'] ?? '')
+            .where((v) => v.isNotEmpty)
+            .toList()
+          ..sort();
+    final sortedEnds =
+        streetWindows.values
+            .map((w) => w['end'] ?? '')
+            .where((v) => v.isNotEmpty)
+            .toList()
+          ..sort();
     final windowStart = sortedStarts.isNotEmpty ? sortedStarts.first : '00:00';
     final windowEnd = sortedEnds.isNotEmpty ? sortedEnds.last : '00:00';
 
@@ -3155,8 +3157,24 @@ class RouteFirebaseService {
       'startedAt': FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),
     });
-
     await batch.commit();
+
+    // Streets already scheduled for today were notified at schedule time.
+    // Link those slots to this route instead of pushing a duplicate alert.
+    final slotSnap = await _db
+        .collection('route_time_slots')
+        .where('driverId', isEqualTo: user.uid)
+        .where('dateKey', isEqualTo: dateKey)
+        .where('status', whereIn: ['scheduled', 'active'])
+        .get();
+    final slotByStreet =
+        <String, QueryDocumentSnapshot<Map<String, dynamic>>>{};
+    for (final doc in slotSnap.docs) {
+      final sid = (doc.data()['streetId'] ?? '').toString();
+      if (sid.isNotEmpty) slotByStreet[sid] = doc;
+    }
+    final slotBatch = _db.batch();
+    var slotBatchHasWrites = false;
 
     // Fetch menu items ONCE before the loop
     final Set<String> allMenuIds = {};
@@ -3178,57 +3196,103 @@ class RouteFirebaseService {
         : 'Fresh items';
 
     int notifCount = 0;
+    final notifiedCustomerIds = <String>{};
     for (final street in selectedStreets) {
+      final existingSlot = slotByStreet[street.id];
+      if (existingSlot != null) {
+        final slotData = existingSlot.data();
+        final oldRouteId = (slotData['routeId'] ?? '').toString();
+        slotBatch.update(existingSlot.reference, {
+          'status': 'active',
+          'routeId': routeRef.id,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+        if (oldRouteId.isNotEmpty && oldRouteId != routeRef.id) {
+          // Retire the placeholder route created at schedule time so the
+          // driver never ends up with two "active" routes at once.
+          slotBatch.set(
+            _db.collection('active_routes').doc(oldRouteId),
+            {
+              'status': 'completed',
+              'completedAt': FieldValue.serverTimestamp(),
+              'updatedAt': FieldValue.serverTimestamp(),
+            },
+            SetOptions(merge: true),
+          );
+        }
+        slotBatchHasWrites = true;
+        continue;
+      }
       final streetWindow =
-          streetWindows[street.id] ??
-          {'start': windowStart, 'end': windowEnd};
+          streetWindows[street.id] ?? {'start': windowStart, 'end': windowEnd};
       final streetStart = streetWindow['start'] ?? windowStart;
       final streetEnd = streetWindow['end'] ?? windowEnd;
       final windowLabel = _windowLabel(streetStart, streetEnd);
-      final title = '🚚 Driver coming to ${street.area}';
+      final title = '🚚 Driver coming to ${street.name}';
       final body =
           '$driverName will be on ${street.name} today between $windowLabel.\n🛒 In the van: $itemsText';
-      final success = await FcmV1Service.sendToTopic(
-        topic: 'street_${street.id}',
-        title: title,
-        body: body,
-        data: {
-          'type': 'driver_notification',
-          'routeId': routeRef.id,
-          'streetId': street.id,
-          'driverName': driverName,
-          'streetName': street.name,
-          'windowStart': streetStart,
-          'windowEnd': streetEnd,
-          'vanItems': itemNames.join(','),
-          'action': 'show_response_screen',
-        },
-      );
+      final data = <String, String>{
+        'type': 'driver_notification',
+        'routeId': routeRef.id,
+        'streetId': street.id,
+        'streetName': street.name,
+        'driverName': driverName,
+        'windowStart': streetStart,
+        'windowEnd': streetEnd,
+        'vanItems': itemNames.join(','),
+        'action': 'show_response_screen',
+      };
 
-      if (success) notifCount += street.customerCount;
-
-      // Direct token fan-out — topic subscription is unreliable (customers
-      // often aren't subscribed to street_* topics). Send straight to the
-      // tokens of customers living on this street so the notification always
-      // arrives.
-      final fanOut = await _sendRouteStartToCustomerTokens(
+      // Skip streets with no new recipients (e.g. a customer whose profile
+      // matches two duplicate street docs). This also prevents the topic
+      // fallback below from re-broadcasting the same announcement.
+      final streetCustomers = await CustomerPushService.customersForStreet(
         streetId: street.id,
         streetName: street.name,
-        streetArea: street.area,
+      );
+      final hasFreshCustomers = streetCustomers.any(
+        (doc) => !notifiedCustomerIds.contains(doc.id),
+      );
+      if (!hasFreshCustomers) continue;
+
+      // Direct token fan-out is the primary channel — topic subscription is
+      // unreliable and sending through both channels caused duplicates.
+      final delivered = await _sendRouteStartToCustomerTokens(
+        streetId: street.id,
+        streetName: street.name,
+        area: street.area,
         routeId: routeRef.id,
         driverName: driverName,
         title: title,
         body: body,
         windowStart: streetStart,
         windowEnd: streetEnd,
+        alreadyNotified: notifiedCustomerIds,
       );
-      notifCount += fanOut;
+      var topicFallback = false;
+      if (delivered == 0) {
+        topicFallback = await FcmV1Service.sendToTopic(
+          topic: 'street_${street.id}',
+          title: title,
+          body: body,
+          data: data,
+        );
+      }
+      notifCount += delivered > 0
+          ? delivered
+          : (topicFallback ? street.customerCount : 0);
 
+      // Audit record only — each matched customer gets their own inbox doc in
+      // _sendRouteStartToCustomerTokens below. audience:'admin' + forAdmin:false
+      // keeps it out of customer inboxes and out of admin send-history.
       await _db.collection('notifications').add({
         'routeId': routeRef.id,
         'streetId': street.id,
         'streetName': street.name,
         'area': street.area,
+        'targetType': 'street',
+        'targetId': street.id,
+        'targetName': street.name,
         'senderDriverId': user.uid,
         'driverName': driverName,
         'message':
@@ -3238,16 +3302,22 @@ class RouteFirebaseService {
         'type': 'driver_coming',
         'windowStart': streetStart,
         'windowEnd': streetEnd,
-        'audience': 'customer',
-        'forCustomer': true,
+        'audience': 'admin',
+        'forAdmin': false,
+        'forCustomer': false,
         'forDriver': false,
         'read': false,
         'sentAt': FieldValue.serverTimestamp(),
         'createdAt': FieldValue.serverTimestamp(),
-        'status': success ? 'sent' : 'failed',
-        'recipientCount': street.customerCount,
+        'source': 'driver_route_start',
+        'status': delivered > 0 || topicFallback ? 'sent' : 'failed',
+        'recipientCount': delivered > 0 ? delivered : street.customerCount,
+        'delivery': delivered > 0
+            ? 'token'
+            : (topicFallback ? 'topic' : 'failed'),
       });
     }
+    if (slotBatchHasWrites) await slotBatch.commit();
 
     await routeRef.update({'totalNotificationsSent': notifCount});
 
@@ -3261,75 +3331,52 @@ class RouteFirebaseService {
     return ActiveRoute.fromFirestore(snap);
   }
 
-  /// Send the "driver heading to <street>" push directly to the device tokens
-  /// of customers living on this street. Matches customers by area (city) or
-  /// exact street name so the notification always arrives even if the customer
-  /// never subscribed to the street_* FCM topic.
+  /// Send the "driver heading to `street`" push directly to the device tokens
+  /// of customers living on this street. Matching is exact (saved street id or
+  /// exact street name) so customers on other streets in the same area are
+  /// never notified.
   static Future<int> _sendRouteStartToCustomerTokens({
     required String streetId,
     required String streetName,
-    required String streetArea,
+    required String area,
     required String routeId,
     required String driverName,
     required String title,
     required String body,
     required String windowStart,
     required String windowEnd,
+    Set<String>? alreadyNotified,
   }) async {
-    try {
-      final customersSnap = await _db
-          .collection('customers')
-          .where('isActive', isEqualTo: true)
-          .get();
-
-      final data = <String, String>{
-        'type': 'driver_notification',
-        'routeId': routeId,
-        'streetId': streetId,
-        'streetName': streetName,
-        'driverName': driverName,
-        'windowStart': windowStart,
-        'windowEnd': windowEnd,
-        'action': 'show_response_screen',
-      };
-
-      int sent = 0;
-      final areaLower = streetArea.toLowerCase().trim();
-      final nameLower = streetName.toLowerCase().trim();
-
-      for (final doc in customersSnap.docs) {
-        final d = doc.data();
-        final custArea = (d['area'] ?? d['city'] ?? '')
-            .toString()
-            .toLowerCase()
-            .trim();
-        final custStreet = (d['street'] ?? d['streetName'] ?? '')
-            .toString()
-            .toLowerCase()
-            .trim();
-
-        final onThisStreet =
-            (areaLower.isNotEmpty && custArea == areaLower) ||
-            (nameLower.isNotEmpty && custStreet == nameLower);
-        if (!onThisStreet) continue;
-
-        final token = (d['fcmToken'] ?? '').toString();
-        if (token.isEmpty) continue;
-
-        final ok = await FcmV1Service.sendToToken(
-          fcmToken: token,
-          title: title,
-          body: body,
-          data: data,
-        );
-        if (ok) sent++;
-      }
-      debugPrint('Route-start token fan-out to $sent customers on $streetName');
-      return sent;
-    } catch (e) {
-      debugPrint('Route-start token fan-out error: $e');
-      return 0;
-    }
+    final data = <String, String>{
+      'type': 'driver_notification',
+      'routeId': routeId,
+      'streetId': streetId,
+      'streetName': streetName,
+      'driverName': driverName,
+      'windowStart': windowStart,
+      'windowEnd': windowEnd,
+      'action': 'show_response_screen',
+    };
+    return CustomerPushService.sendToStreet(
+      streetId: streetId,
+      streetName: streetName,
+      title: title,
+      body: body,
+      data: data,
+      alreadyNotified: alreadyNotified,
+      inbox: {
+        ...data,
+        'title': title,
+        'body': body,
+        'message': body,
+        'area': area,
+        'targetType': 'street',
+        'targetId': streetId,
+        'targetName': streetName,
+        'senderDriverId': _auth.currentUser?.uid ?? '',
+        'forAdmin': false,
+      },
+    );
   }
 
   static Future<void> updateDriverLocation(
@@ -3365,11 +3412,26 @@ class RouteFirebaseService {
     final user = _auth.currentUser;
     if (user == null) return;
 
-    await _db.collection('active_routes').doc(routeId).update({
+    final batch = _db.batch();
+    batch.update(_db.collection('active_routes').doc(routeId), {
       'status': cancelled ? 'cancelled' : 'completed',
       'endedAt': FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),
     });
+
+    // Keep the schedule screen in sync with the route that just ended.
+    final slotSnap = await _db
+        .collection('route_time_slots')
+        .where('routeId', isEqualTo: routeId)
+        .get();
+    for (final doc in slotSnap.docs) {
+      batch.update(doc.reference, {
+        'status': cancelled ? 'cancelled' : 'completed',
+        'updatedAt': FieldValue.serverTimestamp(),
+        if (!cancelled) 'completedAt': FieldValue.serverTimestamp(),
+      });
+    }
+    await batch.commit();
 
     await _db.collection('drivers').doc(user.uid).set({
       'currentRouteId': null,
@@ -3671,6 +3733,8 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
             _interestedCustomers = [];
             _areaClusters = {};
             _completedStreetIds = {};
+            _selectedStreetIds.clear();
+            _selectedTab = 0;
             _vanMenuItems = [];
             _visitedStreets.clear();
             _streetStarts.clear();
@@ -3701,6 +3765,11 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
   }
 
   Future<void> _startRoute() async {
+    if (_isStartingRoute) return;
+    if (_activeRoute != null) {
+      _showSnack('Finish your current route first', isError: true);
+      return;
+    }
     final selected = _streets
         .where((s) => _selectedStreetIds.contains(s.id))
         .toList();
@@ -4223,7 +4292,9 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
         color: Colors.black.withValues(alpha: 0.18),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: invalid ? Colors.red.withValues(alpha: 0.45) : AppColors.border,
+          color: invalid
+              ? Colors.red.withValues(alpha: 0.45)
+              : AppColors.border,
         ),
       ),
       child: Column(
@@ -4293,10 +4364,7 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
                   const SizedBox(width: 6),
                   Text(
                     'End time must be after start time',
-                    style: GoogleFonts.poppins(
-                      fontSize: 10,
-                      color: Colors.red,
-                    ),
+                    style: GoogleFonts.poppins(fontSize: 10, color: Colors.red),
                   ),
                 ],
               ),
@@ -4355,10 +4423,7 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
     );
   }
 
-  Future<void> _pickStreetTime(
-    String streetId, {
-    required bool isStart,
-  }) async {
+  Future<void> _pickStreetTime(String streetId, {required bool isStart}) async {
     if (_activeRoute != null) return;
     final start = _streetStarts[streetId] ?? _windowStart;
     final end = _streetEnds[streetId] ?? _windowEnd;
@@ -5370,7 +5435,10 @@ class _RoutePlanningScreenState extends State<RoutePlanningScreen>
               ],
       ),
       child: ElevatedButton(
-        onPressed: _selectedStreetIds.isEmpty || _isStartingRoute
+        onPressed:
+            _selectedStreetIds.isEmpty ||
+                _isStartingRoute ||
+                _activeRoute != null
             ? null
             : _startRoute,
         style: ElevatedButton.styleFrom(

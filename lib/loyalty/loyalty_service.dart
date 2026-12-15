@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:whippy_bois/loyalty/loyalty_models.dart';
+import 'package:whippy_bois/utlis/customer_push_service.dart';
 import 'package:whippy_bois/utlis/fcm_sender.dart';
 
 class LoyaltyService {
@@ -311,25 +312,45 @@ class LoyaltyService {
     return issued;
   }
 
-  static Stream<List<LoyaltyActivity>> activityStream({int limit = 40}) {
-    return _db
-        .collection('loyalty_activity')
-        .orderBy('createdAt', descending: true)
-        .limit(limit)
-        .snapshots()
-        .map((snap) => snap.docs.map(LoyaltyActivity.fromDoc).toList());
+  static Stream<List<LoyaltyActivity>> activityStream({
+    int limit = 40,
+    String? driverId,
+  }) {
+    Query<Map<String, dynamic>> query = _db.collection('loyalty_activity');
+    // Filter by driver in the query (no orderBy) so a driver's own history is
+    // never pushed out by scans made by other drivers.
+    if (driverId != null && driverId.isNotEmpty) {
+      query = query.where('driverId', isEqualTo: driverId);
+    }
+    return query.limit(limit).snapshots().map((snap) {
+      final list = snap.docs.map(LoyaltyActivity.fromDoc).toList();
+      list.sort((a, b) {
+        final aTime = a.createdAt?.millisecondsSinceEpoch ?? 0;
+        final bTime = b.createdAt?.millisecondsSinceEpoch ?? 0;
+        return bTime.compareTo(aTime);
+      });
+      return list;
+    });
   }
 
-  static Stream<List<RouteTimeSlot>> routeSlotsStream() {
-    return _db
+  static Stream<List<RouteTimeSlot>> routeSlotsStream({
+    String? driverId,
+    String? dateKey,
+  }) {
+    var query = _db
         .collection('route_time_slots')
-        .where('status', whereIn: ['scheduled', 'active'])
-        .snapshots()
-        .map((snap) {
-          final list = snap.docs.map(RouteTimeSlot.fromDoc).toList();
-          list.sort((a, b) => a.windowStart.compareTo(b.windowStart));
-          return list;
-        });
+        .where('status', whereIn: ['scheduled', 'active']);
+    if (driverId != null && driverId.isNotEmpty) {
+      query = query.where('driverId', isEqualTo: driverId);
+    }
+    if (dateKey != null && dateKey.isNotEmpty) {
+      query = query.where('dateKey', isEqualTo: dateKey);
+    }
+    return query.snapshots().map((snap) {
+      final list = snap.docs.map(RouteTimeSlot.fromDoc).toList();
+      list.sort((a, b) => a.windowStart.compareTo(b.windowStart));
+      return list;
+    });
   }
 
   static Future<ScanOutcome> scanCustomerQr(String raw) async {
@@ -442,10 +463,13 @@ class LoyaltyService {
           if (isReferredFirstVisit) 'referralBonus': true,
         });
 
+        // Keep any visits beyond the threshold (referral bonus / lowered
+        // threshold) so the new cycle starts with the leftover count.
+        final nextCycleLeftover = nextCycle - config.requiredVisits;
         tx.update(customerRef, {
           'loyaltyVisits': FieldValue.increment(visitPoints),
           'loyaltyCycleVisits': unlocked
-              ? 0
+              ? (nextCycleLeftover > 0 ? nextCycleLeftover : 0)
               : FieldValue.increment(visitPoints),
           if (unlocked) 'loyaltyRewardsEarned': FieldValue.increment(1),
           'loyaltyLastVisitDate': dayKey,
@@ -489,11 +513,12 @@ class LoyaltyService {
               config.requiredVisits > 0 &&
               referrerCycle >= config.requiredVisits;
           referralUnlockedReward = referrerUnlocked;
+          final referrerLeftover = referrerCycle - config.requiredVisits;
 
           tx.update(referrerSnap.reference, {
             'loyaltyVisits': FieldValue.increment(1),
             'loyaltyCycleVisits': referrerUnlocked
-                ? 0
+                ? (referrerLeftover > 0 ? referrerLeftover : 0)
                 : FieldValue.increment(1),
             if (referrerUnlocked)
               'loyaltyRewardsEarned': FieldValue.increment(1),
@@ -713,120 +738,283 @@ class LoyaltyService {
       user.displayName ?? 'Driver',
     );
 
-    final slotRef = _db.collection('route_time_slots').doc();
-    final routeRef = _db.collection('active_routes').doc();
+    // Reuse the existing slot for this driver + street + day so re-saving the
+    // same visit never creates duplicate slots or duplicate notifications.
+    final existingSnap = await _db
+        .collection('route_time_slots')
+        .where('driverId', isEqualTo: user.uid)
+        .where('streetId', isEqualTo: streetId)
+        .where('dateKey', isEqualTo: dateKey)
+        .get();
+    final liveSlots =
+        existingSnap.docs
+            .map(RouteTimeSlot.fromDoc)
+            .where((s) => s.status == 'scheduled' || s.status == 'active')
+            .toList()
+          ..sort((a, b) => b.id.compareTo(a.id));
+
+    final existing = liveSlots.isEmpty ? null : liveSlots.first;
+    final windowUnchanged =
+        existing != null &&
+        existing.windowStart == windowStart &&
+        existing.windowEnd == windowEnd;
+
+    final String slotId;
+    String routeId;
+    // True only when this schedule creates the route document itself (i.e.
+    // the driver has no other active route for the day).
+    var creatingRoute = false;
     final batch = _db.batch();
 
-    final slotData = {
-      'driverId': user.uid,
-      'driverName': driverName,
-      'streetId': streetId,
-      'streetName': streetName,
-      'area': area,
-      'dateKey': dateKey,
-      'windowStart': windowStart,
-      'windowEnd': windowEnd,
-      'status': 'scheduled',
-      'routeId': routeRef.id,
-      'createdAt': FieldValue.serverTimestamp(),
-    };
-    batch.set(slotRef, slotData);
-    batch.set(routeRef, {
-      'driverId': user.uid,
-      'driverName': driverName,
-      'selectedStreetIds': [streetId],
-      'selectedStreetNames': [streetName],
-      'selectedAreas': [area],
-      'completedStreetIds': [],
-      'status': 'active',
-      'timeWindowStart': windowStart,
-      'timeWindowEnd': windowEnd,
-      'routeTimeSlotId': slotRef.id,
-      'totalNotificationsSent': 0,
-      'totalResponses': 0,
-      'startedAt': FieldValue.serverTimestamp(),
-      'updatedAt': FieldValue.serverTimestamp(),
-    });
+    if (existing != null) {
+      slotId = existing.id;
+      routeId = existing.routeId;
+      if (routeId.isEmpty) {
+        routeId = _db.collection('active_routes').doc().id;
+        creatingRoute = true;
+      }
+      batch.update(_db.collection('route_time_slots').doc(slotId), {
+        'driverName': driverName,
+        'streetName': streetName,
+        'area': area,
+        'windowStart': windowStart,
+        'windowEnd': windowEnd,
+        'status': 'scheduled',
+        'routeId': routeId,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    } else {
+      // Reuse the driver's already-running route instead of creating a second
+      // active route document for the same driver.
+      final currentRouteId = stringOf(driverSnap.data()?['currentRouteId']);
+      var reuseActiveRoute = false;
+      if (currentRouteId.isNotEmpty) {
+        final currentSnap = await _db
+            .collection('active_routes')
+            .doc(currentRouteId)
+            .get();
+        reuseActiveRoute =
+            currentSnap.exists &&
+            stringOf(currentSnap.data()?['status']) == 'active';
+      }
+
+      final slotRef = _db.collection('route_time_slots').doc();
+      slotId = slotRef.id;
+      if (reuseActiveRoute) {
+        routeId = currentRouteId;
+      } else {
+        routeId = _db.collection('active_routes').doc().id;
+        creatingRoute = true;
+      }
+      batch.set(slotRef, {
+        'driverId': user.uid,
+        'driverName': driverName,
+        'streetId': streetId,
+        'streetName': streetName,
+        'area': area,
+        'dateKey': dateKey,
+        'windowStart': windowStart,
+        'windowEnd': windowEnd,
+        'status': 'scheduled',
+        'routeId': routeId,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    }
+
+    // Retire any legacy duplicate slots for the same street/day.
+    for (final duplicate in liveSlots.skip(1)) {
+      batch.update(_db.collection('route_time_slots').doc(duplicate.id), {
+        'status': 'superseded',
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+      if (duplicate.routeId.isNotEmpty && duplicate.routeId != routeId) {
+        batch.set(
+          _db.collection('active_routes').doc(duplicate.routeId),
+          {
+            'status': 'completed',
+            'completedAt': FieldValue.serverTimestamp(),
+            'updatedAt': FieldValue.serverTimestamp(),
+          },
+          SetOptions(merge: true),
+        );
+      }
+    }
+
+    if (creatingRoute) {
+      batch.set(_db.collection('active_routes').doc(routeId), {
+        'driverId': user.uid,
+        'driverName': driverName,
+        'selectedStreetIds': [streetId],
+        'selectedStreetNames': [streetName],
+        'selectedAreas': [area],
+        'completedStreetIds': [],
+        'status': 'active',
+        'dateKey': dateKey,
+        'timeWindowStart': windowStart,
+        'timeWindowEnd': windowEnd,
+        'routeTimeSlotId': slotId,
+        'updatedAt': FieldValue.serverTimestamp(),
+        'startedAt': FieldValue.serverTimestamp(),
+        'totalNotificationsSent': 0,
+        'totalResponses': 0,
+      }, SetOptions(merge: true));
+    } else {
+      // Shared/route-planning route: append this street without wiping the
+      // driver's existing progress.
+      batch.set(_db.collection('active_routes').doc(routeId), {
+        'driverId': user.uid,
+        'driverName': driverName,
+        'selectedStreetIds': FieldValue.arrayUnion([streetId]),
+        'selectedStreetNames': FieldValue.arrayUnion([streetName]),
+        'selectedAreas': FieldValue.arrayUnion([area]),
+        'status': 'active',
+        'dateKey': dateKey,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+    }
     batch.set(_db.collection('drivers').doc(user.uid), {
-      'currentRouteId': routeRef.id,
+      'currentRouteId': routeId,
       'status': 'on_route',
       'updatedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
 
     await batch.commit();
 
+    // Nothing changed -> do not spam customers with a second notification.
+    if (windowUnchanged) {
+      return RouteTimeSlot.fromDoc(
+        await _db.collection('route_time_slots').doc(slotId).get(),
+      );
+    }
+
     final windowLabel = _windowLabel(windowStart, windowEnd);
-    final locationLabel = area.isEmpty ? streetName : area;
-    final title = 'Driver arriving in $locationLabel';
+    final title = '🚚 Driver coming to $streetName';
     final body = '$driverName will be on $streetName between $windowLabel.';
     final data = <String, String>{
       'type': 'route_time_slot',
-      'routeId': routeRef.id,
-      'streetId': streetId,
-      'driverName': driverName,
-      'windowStart': windowStart,
-      'windowEnd': windowEnd,
-    };
-
-    final delivered = await _sendSlotToCustomerTokens(
-      streetId: streetId,
-      streetName: streetName,
-      area: area,
-      title: title,
-      body: body,
-      routeId: routeRef.id,
-      driverName: driverName,
-      windowStart: windowStart,
-      windowEnd: windowEnd,
-    );
-    if (delivered == 0) {
-      await FcmSender.sendToTopic(
-        topic: 'street_$streetId',
-        title: title,
-        body: body,
-        data: data,
-      );
-    }
-    await routeRef.update({'totalNotificationsSent': delivered});
-
-    await _db.collection('notifications').add({
-      'type': 'route_time_slot',
-      'title': title,
-      'body': body,
-      'message': body,
-      'routeId': routeRef.id,
+      'routeId': routeId,
       'streetId': streetId,
       'streetName': streetName,
       'area': area,
       'driverName': driverName,
       'windowStart': windowStart,
       'windowEnd': windowEnd,
+      'action': 'show_response_screen',
+    };
+
+    final delivered = await CustomerPushService.sendToStreet(
+      streetId: streetId,
+      streetName: streetName,
+      title: title,
+      body: body,
+      data: data,
+      inbox: {
+        'type': 'route_time_slot',
+        'title': title,
+        'body': body,
+        'message': body,
+        'routeId': routeId,
+        'streetId': streetId,
+        'streetName': streetName,
+        'area': area,
+        'targetType': 'street',
+        'targetId': streetId,
+        'targetName': streetName,
+        'driverName': driverName,
+        'windowStart': windowStart,
+        'windowEnd': windowEnd,
+        'senderDriverId': user.uid,
+        'forAdmin': false,
+      },
+    );
+    var topicSent = false;
+    if (delivered == 0) {
+      topicSent = await FcmSender.sendToTopic(
+        topic: 'street_$streetId',
+        title: title,
+        body: body,
+        data: data,
+      );
+    }
+    await _db.collection('active_routes').doc(routeId).set({
+      'totalNotificationsSent': creatingRoute
+          ? delivered
+          : FieldValue.increment(delivered),
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
+
+    // Admin audit trail only — customers got their own inbox docs above.
+    await _db.collection('notifications').add({
+      'type': 'route_time_slot',
+      'title': title,
+      'body': body,
+      'message': body,
+      'routeId': routeId,
+      'streetId': streetId,
+      'streetName': streetName,
+      'area': area,
+      'targetType': 'street',
+      'targetId': streetId,
+      'targetName': streetName,
+      'driverName': driverName,
+      'windowStart': windowStart,
+      'windowEnd': windowEnd,
       'senderDriverId': user.uid,
-      'audience': 'customer',
-      'forCustomer': true,
+      'audience': 'admin',
+      'forAdmin': true,
+      'forCustomer': false,
       'forDriver': false,
       'read': false,
       'recipientCount': delivered,
-      'delivery': delivered > 0 ? 'token' : 'topic',
+      'delivery': delivered > 0
+          ? 'token'
+          : topicSent
+          ? 'topic'
+          : 'failed',
       'sentAt': FieldValue.serverTimestamp(),
       'createdAt': FieldValue.serverTimestamp(),
     });
 
-    return RouteTimeSlot.fromDoc(await slotRef.get());
+    return RouteTimeSlot.fromDoc(
+      await _db.collection('route_time_slots').doc(slotId).get(),
+    );
   }
 
   static Future<void> completeSlot(String slotId, {String? routeId}) async {
+    final user = _auth.currentUser;
+    final slotSnap = await _db.collection('route_time_slots').doc(slotId).get();
+    final slotData = slotSnap.data() ?? <String, dynamic>{};
+    final ownerId = stringOf(slotData['driverId']);
+    if (user != null && ownerId.isNotEmpty && ownerId != user.uid) {
+      throw Exception('This route belongs to another driver');
+    }
+    final resolvedRouteId = (routeId != null && routeId.isNotEmpty)
+        ? routeId
+        : stringOf(slotData['routeId']);
+
     final batch = _db.batch();
     batch.update(_db.collection('route_time_slots').doc(slotId), {
       'status': 'completed',
       'completedAt': FieldValue.serverTimestamp(),
+      'updatedAt': FieldValue.serverTimestamp(),
     });
-    if (routeId != null && routeId.isNotEmpty) {
-      batch.update(_db.collection('active_routes').doc(routeId), {
+    if (resolvedRouteId.isNotEmpty) {
+      batch.update(_db.collection('active_routes').doc(resolvedRouteId), {
         'status': 'completed',
         'completedAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
       });
+      if (user != null) {
+        final driverSnap = await _db.collection('drivers').doc(user.uid).get();
+        final currentRouteId = stringOf(driverSnap.data()?['currentRouteId']);
+        if (currentRouteId == resolvedRouteId) {
+          batch.set(_db.collection('drivers').doc(user.uid), {
+            'currentRouteId': null,
+            'status': 'offline',
+            'updatedAt': FieldValue.serverTimestamp(),
+          }, SetOptions(merge: true));
+        }
+      }
     }
     await batch.commit();
   }
@@ -857,13 +1045,16 @@ class LoyaltyService {
           .doc(customerId)
           .get();
       final token = stringOf(customerSnap.data()?['fcmToken']);
+      // Always include the notification type in the push payload so tapping
+      // the banner can open the right screen.
+      final pushData = <String, String>{'type': type, ...data};
       final delivered = token.isEmpty
           ? false
           : await FcmSender.sendToToken(
               fcmToken: token,
               title: title,
               body: body,
-              data: data,
+              data: pushData,
               channelId: FcmSender.customerChannel,
             );
       await _db.collection('notifications').add({
@@ -888,62 +1079,6 @@ class LoyaltyService {
       });
     } catch (e) {
       debugPrint('loyalty notification error: $e');
-    }
-  }
-
-  static Future<int> _sendSlotToCustomerTokens({
-    required String streetId,
-    required String streetName,
-    required String area,
-    required String title,
-    required String body,
-    required String routeId,
-    required String driverName,
-    required String windowStart,
-    required String windowEnd,
-  }) async {
-    try {
-      final customers = await _db.collection('customers').get();
-      final data = <String, String>{
-        'type': 'route_time_slot',
-        'routeId': routeId,
-        'streetId': streetId,
-        'driverName': driverName,
-        'windowStart': windowStart,
-        'windowEnd': windowEnd,
-      };
-      final areaLower = area.toLowerCase().trim();
-      final streetLower = streetName.toLowerCase().trim();
-      var sent = 0;
-
-      for (final doc in customers.docs) {
-        final map = doc.data();
-        if (map['isActive'] == false) continue;
-        final customerArea = stringOf(
-          map['area'] ?? map['city'],
-        ).toLowerCase().trim();
-        final customerStreet = stringOf(
-          map['street'] ?? map['streetName'],
-        ).toLowerCase().trim();
-        final matches =
-            (areaLower.isNotEmpty && customerArea == areaLower) ||
-            (streetLower.isNotEmpty && customerStreet == streetLower);
-        if (!matches) continue;
-        final token = stringOf(map['fcmToken']);
-        if (token.isEmpty) continue;
-        if (await FcmSender.sendToToken(
-          fcmToken: token,
-          title: title,
-          body: body,
-          data: data,
-        )) {
-          sent++;
-        }
-      }
-      return sent;
-    } catch (e) {
-      debugPrint('slot notification fan-out error: $e');
-      return 0;
     }
   }
 

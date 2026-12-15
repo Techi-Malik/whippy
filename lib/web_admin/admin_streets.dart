@@ -3173,6 +3173,7 @@ import 'package:http/http.dart' as http;
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:whippy_bois/utlis/app_theme.dart';
+import 'package:whippy_bois/utlis/customer_push_service.dart';
 import 'package:whippy_bois/utlis/fcm_sender.dart';
 import 'package:whippy_bois/web_admin/widgets/admin_shell.dart';
 
@@ -3235,11 +3236,11 @@ class MenuItemModel {
   }
 
   Map<String, dynamic> toMap() => {
-        'name': name,
-        'description': description,
-        'isAvailable': isAvailable,
-        'createdAt': FieldValue.serverTimestamp(),
-      };
+    'name': name,
+    'description': description,
+    'isAvailable': isAvailable,
+    'createdAt': FieldValue.serverTimestamp(),
+  };
 }
 
 // ══════════════════════════════════════════════════════
@@ -3378,12 +3379,9 @@ class _AdminStreetsAndRoutesScreenState
     _searchController.addListener(() => setState(() {}));
     _menuSearchController.addListener(() => setState(() {}));
 
-    _uiRefreshTimer = Timer.periodic(
-      const Duration(seconds: 10),
-      (_) {
-        if (mounted) setState(() {});
-      },
-    );
+    _uiRefreshTimer = Timer.periodic(const Duration(seconds: 10), (_) {
+      if (mounted) setState(() {});
+    });
   }
 
   @override
@@ -3418,8 +3416,7 @@ class _AdminStreetsAndRoutesScreenState
 
       setState(() {
         _menuItems = snapshot.docs
-            .map((doc) => MenuItemModel.fromMap(
-                doc.data(), doc.id))
+            .map((doc) => MenuItemModel.fromMap(doc.data(), doc.id))
             .toList();
         _isLoadingMenu = false;
       });
@@ -3501,9 +3498,11 @@ class _AdminStreetsAndRoutesScreenState
     if (_menuSearchController.text.isEmpty) return _menuItems;
     final q = _menuSearchController.text.toLowerCase();
     return _menuItems
-        .where((m) =>
-            m.name.toLowerCase().contains(q) ||
-            m.description.toLowerCase().contains(q))
+        .where(
+          (m) =>
+              m.name.toLowerCase().contains(q) ||
+              m.description.toLowerCase().contains(q),
+        )
         .toList();
   }
 
@@ -3517,21 +3516,20 @@ class _AdminStreetsAndRoutesScreenState
         .where('status', isEqualTo: 'active')
         .snapshots()
         .listen((routeSnap) {
-      _activeRoutesMap.clear();
-      for (final doc in routeSnap.docs) {
-        final data = doc.data();
-        final driverId = data['driverId'] as String?;
-        if (driverId != null) {
-          _activeRoutesMap[driverId] = {...data, 'routeId': doc.id};
-        }
-      }
-      _rebuildDriversList();
-    });
+          _activeRoutesMap.clear();
+          for (final doc in routeSnap.docs) {
+            final data = doc.data();
+            final driverId = data['driverId'] as String?;
+            if (driverId != null) {
+              _activeRoutesMap[driverId] = {...data, 'routeId': doc.id};
+            }
+          }
+          _rebuildDriversList();
+        });
 
-    _driversSub = _firestore
-        .collection('drivers')
-        .snapshots()
-        .listen((driverSnap) async {
+    _driversSub = _firestore.collection('drivers').snapshots().listen((
+      driverSnap,
+    ) async {
       if (!mounted) return;
 
       final List<LiveDriverModel> drivers = [];
@@ -3552,7 +3550,8 @@ class _AdminStreetsAndRoutesScreenState
           locUpdatedAt = rawUpdated.toDate();
         }
 
-        String driverName = data['name'] ??
+        String driverName =
+            data['name'] ??
             data['displayName'] ??
             data['email'] ??
             'Driver $driverId';
@@ -3561,17 +3560,21 @@ class _AdminStreetsAndRoutesScreenState
 
         String? currentStreet;
         if (routeData != null) {
-          final selectedNames =
-              List<String>.from(routeData['selectedStreetNames'] ?? []);
-          final completedIds =
-              List<String>.from(routeData['completedStreetIds'] ?? []);
-          final selectedIds =
-              List<String>.from(routeData['selectedStreetIds'] ?? []);
+          final selectedNames = List<String>.from(
+            routeData['selectedStreetNames'] ?? [],
+          );
+          final completedIds = List<String>.from(
+            routeData['completedStreetIds'] ?? [],
+          );
+          final selectedIds = List<String>.from(
+            routeData['selectedStreetIds'] ?? [],
+          );
 
           for (int i = 0; i < selectedIds.length; i++) {
             if (!completedIds.contains(selectedIds[i])) {
-              currentStreet =
-                  i < selectedNames.length ? selectedNames[i] : null;
+              currentStreet = i < selectedNames.length
+                  ? selectedNames[i]
+                  : null;
               break;
             }
           }
@@ -3582,27 +3585,29 @@ class _AdminStreetsAndRoutesScreenState
           }
         }
 
-        drivers.add(LiveDriverModel(
-          id: driverId,
-          name: driverName,
-          status: data['status'] ?? 'offline',
-          currentRouteId: data['currentRouteId'],
-          currentLocation: location,
-          locationUpdatedAt: locUpdatedAt,
-          currentStreet: currentStreet,
-          selectedStreetNames: routeData != null
-              ? List<String>.from(routeData['selectedStreetNames'] ?? [])
-              : [],
-          completedStreetIds: routeData != null
-              ? List<String>.from(routeData['completedStreetIds'] ?? [])
-              : [],
-          totalNotificationsSent: routeData?['totalNotificationsSent'] ?? 0,
-          totalResponses: routeData?['totalResponses'] ?? 0,
-          routeStartedAt:
-              routeData != null && routeData['startedAt'] is Timestamp
-                  ? (routeData['startedAt'] as Timestamp).toDate()
-                  : null,
-        ));
+        drivers.add(
+          LiveDriverModel(
+            id: driverId,
+            name: driverName,
+            status: data['status'] ?? 'offline',
+            currentRouteId: data['currentRouteId'],
+            currentLocation: location,
+            locationUpdatedAt: locUpdatedAt,
+            currentStreet: currentStreet,
+            selectedStreetNames: routeData != null
+                ? List<String>.from(routeData['selectedStreetNames'] ?? [])
+                : [],
+            completedStreetIds: routeData != null
+                ? List<String>.from(routeData['completedStreetIds'] ?? [])
+                : [],
+            totalNotificationsSent: routeData?['totalNotificationsSent'] ?? 0,
+            totalResponses: routeData?['totalResponses'] ?? 0,
+            routeStartedAt:
+                routeData != null && routeData['startedAt'] is Timestamp
+                ? (routeData['startedAt'] as Timestamp).toDate()
+                : null,
+          ),
+        );
       }
 
       if (mounted) {
@@ -3644,15 +3649,19 @@ class _AdminStreetsAndRoutesScreenState
           '?q=${Uri.encodeComponent(query)}'
           '&format=json&addressdetails=1&limit=6',
         );
-        final response = await http.get(uri, headers: {
-          'User-Agent': 'WhippyBoisAdminApp/1.0',
-          'Accept-Language': 'en',
-        });
+        final response = await http.get(
+          uri,
+          headers: {
+            'User-Agent': 'WhippyBoisAdminApp/1.0',
+            'Accept-Language': 'en',
+          },
+        );
         if (response.statusCode == 200) {
           final List data = jsonDecode(response.body);
           setDialogState(() {
-            _nominatimResults =
-                data.map((e) => NominatimResult.fromJson(e)).toList();
+            _nominatimResults = data
+                .map((e) => NominatimResult.fromJson(e))
+                .toList();
             _showDropdown = _nominatimResults.isNotEmpty;
             _isSearchingLocation = false;
           });
@@ -3667,7 +3676,9 @@ class _AdminStreetsAndRoutesScreenState
   }
 
   void _selectNominatimResult(
-      NominatimResult result, StateSetter setDialogState) {
+    NominatimResult result,
+    StateSetter setDialogState,
+  ) {
     final parts = result.displayName.split(',');
     final streetPart = parts.isNotEmpty ? parts[0].trim() : '';
     final areaPart = parts.length > 1 ? parts[1].trim() : '';
@@ -3835,7 +3846,9 @@ class _AdminStreetsAndRoutesScreenState
   }
 
   Future<void> _updateStreetInFirebase(
-      String streetId, Map<String, dynamic> updatedData) async {
+    String streetId,
+    Map<String, dynamic> updatedData,
+  ) async {
     try {
       updatedData['updatedAt'] = FieldValue.serverTimestamp();
       await _firestore.collection('streets').doc(streetId).update(updatedData);
@@ -3867,35 +3880,65 @@ class _AdminStreetsAndRoutesScreenState
   }
 
   Future<void> _sendNotificationToStreet(
-      String streetId, String message) async {
+    String streetId,
+    String message,
+  ) async {
     try {
       var street = _streets.firstWhere((s) => s['id'] == streetId);
       final streetName = street['name']?.toString() ?? 'your street';
+      final streetArea = street['area']?.toString() ?? '';
+      final mapData = {
+        'type': 'admin_notification',
+        'targetType': 'street',
+        'targetId': streetId,
+        'targetName': streetName,
+        'streetId': streetId,
+        'streetName': streetName,
+        'area': streetArea,
+        'audience': 'customer',
+      };
 
-      final ok = await FcmSender.sendToTopic(
-        topic: 'street_$streetId',
-        title: 'Notification for $streetName',
+      // Direct token fan-out first; topic only as a fallback.
+      final delivered = await CustomerPushService.sendToStreet(
+        streetId: streetId,
+        streetName: streetName,
+        title: '🚚 Driver coming to $streetName',
         body: message,
-        data: {
-          'type': 'admin_notification',
-          'targetType': 'street',
-          'targetId': streetId,
-          'targetName': streetName,
-          'audience': 'customer',
-        },
-        channelId: FcmSender.customerChannel,
+        data: mapData,
+        inbox: mapData,
       );
+      var ok = delivered > 0;
+      var deliveryMode = delivered > 0 ? 'token' : 'failed';
+      if (!ok) {
+        ok = await FcmSender.sendToTopic(
+          topic: 'street_$streetId',
+          title: '🚚 Driver coming to $streetName',
+          body: message,
+          data: mapData,
+          channelId: FcmSender.customerChannel,
+        );
+        if (ok) deliveryMode = 'topic';
+      }
 
       Map<String, dynamic> notificationData = {
         'streetId': streetId,
         'streetName': streetName,
-        'title': 'Notification for $streetName',
+        'area': streetArea,
+        'targetType': 'street',
+        'targetId': streetId,
+        'targetName': streetName,
+        'recipientCount': delivered > 0
+            ? delivered
+            : (street['customers'] is int ? street['customers'] : 0),
+        'delivery': deliveryMode,
+        'title': '🚚 Driver coming to $streetName',
         'body': message,
         'message': message,
-        'recipientCount': street['customers'],
-        'audience': 'customer',
-        'forCustomer': true,
+        'audience': 'admin',
+        'forAdmin': true,
+        'forCustomer': false,
         'type': 'admin_notification',
+        'source': 'admin_notification_control',
         'read': false,
         'sentAt': FieldValue.serverTimestamp(),
         'createdAt': FieldValue.serverTimestamp(),
@@ -3903,12 +3946,16 @@ class _AdminStreetsAndRoutesScreenState
         'status': ok ? 'sent' : 'failed',
       };
       await _firestore.collection('notifications').add(notificationData);
-      String timeString =
-          DateTime.now().toString().substring(0, 16).replaceAll('T', ' ');
+      String timeString = DateTime.now()
+          .toString()
+          .substring(0, 16)
+          .replaceAll('T', ' ');
       await _updateStreetInFirebase(streetId, {'lastNotification': timeString});
-      _showSnackBar(ok
-          ? 'Notification sent to ${street['customers']} customers!'
-          : 'Saved for customers, but push delivery failed');
+      _showSnackBar(
+        ok
+            ? 'Notification sent to ${street['customers']} customers!'
+            : 'Saved for customers, but push delivery failed',
+      );
     } catch (e) {
       _showSnackBar('Error sending notification: $e', isError: true);
     }
@@ -3941,19 +3988,21 @@ class _AdminStreetsAndRoutesScreenState
   int get _activeStreets =>
       _streets.where((s) => s['status'] == 'active').length;
   int get _totalCustomers => _streets.fold(
-      0,
-      (sum, s) =>
-          sum +
-          (s['customers'] is int
-              ? s['customers'] as int
-              : int.tryParse('${s['customers']}') ?? 0));
+    0,
+    (sum, s) =>
+        sum +
+        (s['customers'] is int
+            ? s['customers'] as int
+            : int.tryParse('${s['customers']}') ?? 0),
+  );
   int get _activeDriverCount => _streets.fold(
-      0,
-      (sum, s) =>
-          sum +
-          (s['activeDrivers'] is int
-              ? s['activeDrivers'] as int
-              : int.tryParse('${s['activeDrivers']}') ?? 0));
+    0,
+    (sum, s) =>
+        sum +
+        (s['activeDrivers'] is int
+            ? s['activeDrivers'] as int
+            : int.tryParse('${s['activeDrivers']}') ?? 0),
+  );
   int get _onlineDrivers => _liveDrivers.where((d) => d.isOnline).length;
   int get _onRouteDrivers => _liveDrivers.where((d) => d.isOnRoute).length;
 
@@ -3988,7 +4037,9 @@ class _AdminStreetsAndRoutesScreenState
               unselectedLabelColor: AppColors.textMuted,
               labelPadding: const EdgeInsets.symmetric(horizontal: 4),
               labelStyle: GoogleFonts.poppins(
-                  fontSize: 13, fontWeight: FontWeight.w600),
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
               unselectedLabelStyle: GoogleFonts.poppins(fontSize: 13),
               dividerColor: Colors.transparent,
               tabs: [
@@ -4017,7 +4068,9 @@ class _AdminStreetsAndRoutesScreenState
                         const SizedBox(width: 5),
                         Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 2),
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
                           decoration: BoxDecoration(
                             color: AppColors.accent,
                             borderRadius: BorderRadius.circular(20),
@@ -4048,7 +4101,9 @@ class _AdminStreetsAndRoutesScreenState
                         const SizedBox(width: 5),
                         Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 2),
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
                           decoration: BoxDecoration(
                             color: Colors.green,
                             borderRadius: BorderRadius.circular(20),
@@ -4100,15 +4155,21 @@ class _AdminStreetsAndRoutesScreenState
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (isNarrow) ...[
-                Text('Manage Streets & Areas',
-                    style: GoogleFonts.poppins(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary)),
                 Text(
-                    '$_totalStreets streets • $_activeStreets active • $_totalCustomers customers',
-                    style: GoogleFonts.poppins(
-                        fontSize: 12, color: AppColors.textMuted)),
+                  'Manage Streets & Areas',
+                  style: GoogleFonts.poppins(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                Text(
+                  '$_totalStreets streets • $_activeStreets active • $_totalCustomers customers',
+                  style: GoogleFonts.poppins(
+                    fontSize: 12,
+                    color: AppColors.textMuted,
+                  ),
+                ),
                 const SizedBox(height: 12),
                 Row(
                   children: [
@@ -4119,7 +4180,8 @@ class _AdminStreetsAndRoutesScreenState
                         height: 44,
                         decoration: BoxDecoration(
                           gradient: const LinearGradient(
-                              colors: [AppColors.accent, AppColors.blue]),
+                            colors: [AppColors.accent, AppColors.blue],
+                          ),
                           borderRadius: BorderRadius.circular(14),
                         ),
                         child: Material(
@@ -4128,11 +4190,14 @@ class _AdminStreetsAndRoutesScreenState
                             onTap: _showAddStreetDialog,
                             borderRadius: BorderRadius.circular(14),
                             child: Center(
-                              child: Text('Add Street',
-                                  style: GoogleFonts.poppins(
-                                      color: Colors.white,
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w600)),
+                              child: Text(
+                                'Add Street',
+                                style: GoogleFonts.poppins(
+                                  color: Colors.white,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
                             ),
                           ),
                         ),
@@ -4147,15 +4212,21 @@ class _AdminStreetsAndRoutesScreenState
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Manage Streets & Areas',
-                              style: GoogleFonts.poppins(
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.textPrimary)),
                           Text(
-                              '$_totalStreets streets • $_activeStreets active • $_totalCustomers customers',
-                              style: GoogleFonts.poppins(
-                                  fontSize: 13, color: AppColors.textMuted)),
+                            'Manage Streets & Areas',
+                            style: GoogleFonts.poppins(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                          Text(
+                            '$_totalStreets streets • $_activeStreets active • $_totalCustomers customers',
+                            style: GoogleFonts.poppins(
+                              fontSize: 13,
+                              color: AppColors.textMuted,
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -4165,7 +4236,8 @@ class _AdminStreetsAndRoutesScreenState
                       height: 48,
                       decoration: BoxDecoration(
                         gradient: const LinearGradient(
-                            colors: [AppColors.accent, AppColors.blue]),
+                          colors: [AppColors.accent, AppColors.blue],
+                        ),
                         borderRadius: BorderRadius.circular(14),
                       ),
                       child: Material(
@@ -4177,14 +4249,20 @@ class _AdminStreetsAndRoutesScreenState
                             padding: const EdgeInsets.symmetric(horizontal: 20),
                             child: Row(
                               children: [
-                                const Icon(Icons.add_road_rounded,
-                                    color: Colors.white, size: 18),
+                                const Icon(
+                                  Icons.add_road_rounded,
+                                  color: Colors.white,
+                                  size: 18,
+                                ),
                                 const SizedBox(width: 8),
-                                Text('Add Street',
-                                    style: GoogleFonts.poppins(
-                                        color: Colors.white,
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w600)),
+                                Text(
+                                  'Add Street',
+                                  style: GoogleFonts.poppins(
+                                    color: Colors.white,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
                               ],
                             ),
                           ),
@@ -4198,20 +4276,33 @@ class _AdminStreetsAndRoutesScreenState
                 scrollDirection: Axis.horizontal,
                 child: Row(
                   children: [
-                    _statChip(Icons.streetview_rounded, '$_totalStreets',
-                        'Streets', AppColors.accent),
-                    const SizedBox(width: 12),
-                    _statChip(Icons.check_circle_rounded, '$_activeStreets',
-                        'Active', Colors.green),
-                    const SizedBox(width: 12),
-                    _statChip(Icons.people_rounded, '$_totalCustomers',
-                        'Customers', AppColors.blue),
+                    _statChip(
+                      Icons.streetview_rounded,
+                      '$_totalStreets',
+                      'Streets',
+                      AppColors.accent,
+                    ),
                     const SizedBox(width: 12),
                     _statChip(
-                        Icons.local_shipping_rounded,
-                        '$_activeDriverCount',
-                        'Drivers on Route',
-                        Colors.orange),
+                      Icons.check_circle_rounded,
+                      '$_activeStreets',
+                      'Active',
+                      Colors.green,
+                    ),
+                    const SizedBox(width: 12),
+                    _statChip(
+                      Icons.people_rounded,
+                      '$_totalCustomers',
+                      'Customers',
+                      AppColors.blue,
+                    ),
+                    const SizedBox(width: 12),
+                    _statChip(
+                      Icons.local_shipping_rounded,
+                      '$_activeDriverCount',
+                      'Drivers on Route',
+                      Colors.orange,
+                    ),
                   ],
                 ),
               ),
@@ -4226,13 +4317,20 @@ class _AdminStreetsAndRoutesScreenState
                 child: TextField(
                   controller: _searchController,
                   style: GoogleFonts.poppins(
-                      color: AppColors.textPrimary, fontSize: 14),
+                    color: AppColors.textPrimary,
+                    fontSize: 14,
+                  ),
                   decoration: InputDecoration(
                     hintText: 'Search streets or areas...',
                     hintStyle: GoogleFonts.poppins(
-                        color: AppColors.textMuted, fontSize: 14),
-                    prefixIcon: const Icon(Icons.search_rounded,
-                        color: AppColors.textMuted, size: 20),
+                      color: AppColors.textMuted,
+                      fontSize: 14,
+                    ),
+                    prefixIcon: const Icon(
+                      Icons.search_rounded,
+                      color: AppColors.textMuted,
+                      size: 20,
+                    ),
                     border: InputBorder.none,
                     contentPadding: const EdgeInsets.symmetric(vertical: 14),
                   ),
@@ -4246,8 +4344,8 @@ class _AdminStreetsAndRoutesScreenState
                         final cols = gridConstraints.maxWidth < 560
                             ? 1
                             : gridConstraints.maxWidth < 900
-                                ? 2
-                                : 3;
+                            ? 2
+                            : 3;
 
                         // Fixed aspect ratio clips card content on phones —
                         // use a list of intrinsic-height cards instead.
@@ -4267,11 +4365,11 @@ class _AdminStreetsAndRoutesScreenState
                           physics: const NeverScrollableScrollPhysics(),
                           gridDelegate:
                               SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: cols,
-                            crossAxisSpacing: 16,
-                            mainAxisSpacing: 16,
-                            childAspectRatio: cols == 2 ? 1.05 : 1.15,
-                          ),
+                                crossAxisCount: cols,
+                                crossAxisSpacing: 16,
+                                mainAxisSpacing: 16,
+                                childAspectRatio: cols == 2 ? 1.05 : 1.15,
+                              ),
                           itemCount: _filteredStreets.length,
                           itemBuilder: (context, i) =>
                               _buildStreetCard(_filteredStreets[i]),
@@ -4301,15 +4399,21 @@ class _AdminStreetsAndRoutesScreenState
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Menu / Gallery',
-                      style: GoogleFonts.poppins(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textPrimary)),
                   Text(
-                      '${_menuItems.length} items • These appear in the van for each route',
-                      style: GoogleFonts.poppins(
-                          fontSize: 13, color: AppColors.textMuted)),
+                    'Menu / Gallery',
+                    style: GoogleFonts.poppins(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  Text(
+                    '${_menuItems.length} items • These appear in the van for each route',
+                    style: GoogleFonts.poppins(
+                      fontSize: 13,
+                      color: AppColors.textMuted,
+                    ),
+                  ),
                 ],
               ),
               const Spacer(),
@@ -4319,7 +4423,8 @@ class _AdminStreetsAndRoutesScreenState
                 height: 48,
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
-                      colors: [AppColors.accent, AppColors.blue]),
+                    colors: [AppColors.accent, AppColors.blue],
+                  ),
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Material(
@@ -4331,14 +4436,20 @@ class _AdminStreetsAndRoutesScreenState
                       padding: const EdgeInsets.symmetric(horizontal: 20),
                       child: Row(
                         children: [
-                          const Icon(Icons.add_rounded,
-                              color: Colors.white, size: 18),
+                          const Icon(
+                            Icons.add_rounded,
+                            color: Colors.white,
+                            size: 18,
+                          ),
                           const SizedBox(width: 8),
-                          Text('Add Item',
-                              style: GoogleFonts.poppins(
-                                  color: Colors.white,
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600)),
+                          Text(
+                            'Add Item',
+                            style: GoogleFonts.poppins(
+                              color: Colors.white,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -4359,8 +4470,7 @@ class _AdminStreetsAndRoutesScreenState
             ),
             child: Row(
               children: [
-                const Icon(Icons.info_rounded,
-                    color: AppColors.blue, size: 16),
+                const Icon(Icons.info_rounded, color: AppColors.blue, size: 16),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
@@ -4368,7 +4478,9 @@ class _AdminStreetsAndRoutesScreenState
                     'These items are selected when adding a route '
                     'so the driver knows what to load in the van.',
                     style: GoogleFonts.poppins(
-                        fontSize: 12, color: AppColors.textMuted),
+                      fontSize: 12,
+                      color: AppColors.textMuted,
+                    ),
                   ),
                 ),
               ],
@@ -4387,13 +4499,20 @@ class _AdminStreetsAndRoutesScreenState
             child: TextField(
               controller: _menuSearchController,
               style: GoogleFonts.poppins(
-                  color: AppColors.textPrimary, fontSize: 14),
+                color: AppColors.textPrimary,
+                fontSize: 14,
+              ),
               decoration: InputDecoration(
                 hintText: 'Search menu items...',
                 hintStyle: GoogleFonts.poppins(
-                    color: AppColors.textMuted, fontSize: 14),
-                prefixIcon: const Icon(Icons.search_rounded,
-                    color: AppColors.textMuted, size: 20),
+                  color: AppColors.textMuted,
+                  fontSize: 14,
+                ),
+                prefixIcon: const Icon(
+                  Icons.search_rounded,
+                  color: AppColors.textMuted,
+                  size: 20,
+                ),
                 border: InputBorder.none,
                 contentPadding: const EdgeInsets.symmetric(vertical: 14),
               ),
@@ -4404,7 +4523,8 @@ class _AdminStreetsAndRoutesScreenState
           // Loading state
           if (_isLoadingMenu)
             const Center(
-                child: CircularProgressIndicator(color: AppColors.accent))
+              child: CircularProgressIndicator(color: AppColors.accent),
+            )
           else if (_filteredMenuItems.isEmpty)
             _emptyMenuState()
           else
@@ -4465,25 +4585,34 @@ class _AdminStreetsAndRoutesScreenState
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(item.name,
-                    style: GoogleFonts.poppins(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary)),
+                Text(
+                  item.name,
+                  style: GoogleFonts.poppins(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
                 if (item.description.isNotEmpty) ...[
                   const SizedBox(height: 3),
-                  Text(item.description,
-                      style: GoogleFonts.poppins(
-                          fontSize: 12, color: AppColors.textMuted),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis),
+                  Text(
+                    item.description,
+                    style: GoogleFonts.poppins(
+                      fontSize: 12,
+                      color: AppColors.textMuted,
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ],
                 const SizedBox(height: 8),
                 GestureDetector(
                   onTap: () => _toggleMenuItemAvailability(item),
                   child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: item.isAvailable
                           ? Colors.green.withValues(alpha: 0.12)
@@ -4498,10 +4627,10 @@ class _AdminStreetsAndRoutesScreenState
                     child: Text(
                       item.isAvailable ? 'Available' : 'Unavailable',
                       style: GoogleFonts.poppins(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w600,
-                          color:
-                              item.isAvailable ? Colors.green : Colors.grey),
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600,
+                        color: item.isAvailable ? Colors.green : Colors.grey,
+                      ),
                     ),
                   ),
                 ),
@@ -4523,8 +4652,11 @@ class _AdminStreetsAndRoutesScreenState
               ),
               const SizedBox(height: 10),
               PopupMenuButton(
-                icon: Icon(Icons.more_vert_rounded,
-                    color: AppColors.textMuted, size: 18),
+                icon: Icon(
+                  Icons.more_vert_rounded,
+                  color: AppColors.textMuted,
+                  size: 18,
+                ),
                 color: AppColors.card,
                 onSelected: (value) async {
                   if (value == 'toggle') {
@@ -4544,7 +4676,11 @@ class _AdminStreetsAndRoutesScreenState
                     item.isAvailable ? Colors.orange : Colors.green,
                   ),
                   _popupItem(
-                      'delete', Icons.delete_rounded, 'Delete', Colors.red),
+                    'delete',
+                    Icons.delete_rounded,
+                    'Delete',
+                    Colors.red,
+                  ),
                 ],
               ),
             ],
@@ -4560,17 +4696,27 @@ class _AdminStreetsAndRoutesScreenState
         padding: const EdgeInsets.all(50),
         child: Column(
           children: [
-            Icon(Icons.restaurant_menu_rounded,
-                size: 80, color: AppColors.textMuted.withValues(alpha: 0.3)),
+            Icon(
+              Icons.restaurant_menu_rounded,
+              size: 80,
+              color: AppColors.textMuted.withValues(alpha: 0.3),
+            ),
             const SizedBox(height: 16),
-            Text('No menu items yet',
-                style: GoogleFonts.poppins(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary)),
-            Text('Add items that will go in the van for each route',
-                style: GoogleFonts.poppins(
-                    fontSize: 14, color: AppColors.textMuted)),
+            Text(
+              'No menu items yet',
+              style: GoogleFonts.poppins(
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            Text(
+              'Add items that will go in the van for each route',
+              style: GoogleFonts.poppins(
+                fontSize: 14,
+                color: AppColors.textMuted,
+              ),
+            ),
           ],
         ),
       ),
@@ -4593,11 +4739,14 @@ class _AdminStreetsAndRoutesScreenState
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Live Drivers',
-                          style: GoogleFonts.poppins(
-                              fontSize: isNarrow ? 16 : 18,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.textPrimary)),
+                      Text(
+                        'Live Drivers',
+                        style: GoogleFonts.poppins(
+                          fontSize: isNarrow ? 16 : 18,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
                       Row(
                         children: [
                           Container(
@@ -4609,17 +4758,22 @@ class _AdminStreetsAndRoutesScreenState
                               shape: BoxShape.circle,
                             ),
                           ),
-                          Text('LIVE',
-                              style: GoogleFonts.poppins(
-                                  fontSize: 9,
-                                  color: Colors.green,
-                                  fontWeight: FontWeight.w700)),
+                          Text(
+                            'LIVE',
+                            style: GoogleFonts.poppins(
+                              fontSize: 9,
+                              color: Colors.green,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
                           const SizedBox(width: 6),
                           Flexible(
                             child: Text(
                               '$_onRouteDrivers on route • ${_liveDrivers.length} total',
                               style: GoogleFonts.poppins(
-                                  fontSize: 11, color: AppColors.textMuted),
+                                fontSize: 11,
+                                color: AppColors.textMuted,
+                              ),
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
@@ -4639,9 +4793,13 @@ class _AdminStreetsAndRoutesScreenState
                     children: [
                       CircularProgressIndicator(color: AppColors.accent),
                       const SizedBox(height: 12),
-                      Text('Connecting to live data...',
-                          style: GoogleFonts.poppins(
-                              fontSize: 12, color: AppColors.textMuted)),
+                      Text(
+                        'Connecting to live data...',
+                        style: GoogleFonts.poppins(
+                          fontSize: 12,
+                          color: AppColors.textMuted,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -4670,8 +4828,7 @@ class _AdminStreetsAndRoutesScreenState
                   child: Align(
                     alignment: Alignment.centerLeft,
                     child: TextButton.icon(
-                      onPressed: () =>
-                          setState(() => _selectedDriver = null),
+                      onPressed: () => setState(() => _selectedDriver = null),
                       icon: const Icon(Icons.arrow_back_rounded, size: 18),
                       label: const Text('Back to drivers'),
                       style: TextButton.styleFrom(
@@ -4724,17 +4881,28 @@ class _AdminStreetsAndRoutesScreenState
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.local_shipping_outlined,
-              size: 56, color: AppColors.textMuted.withValues(alpha: 0.3)),
+          Icon(
+            Icons.local_shipping_outlined,
+            size: 56,
+            color: AppColors.textMuted.withValues(alpha: 0.3),
+          ),
           const SizedBox(height: 12),
-          Text('No drivers found',
-              style: GoogleFonts.poppins(
-                  fontSize: 14, color: AppColors.textMuted)),
+          Text(
+            'No drivers found',
+            style: GoogleFonts.poppins(
+              fontSize: 14,
+              color: AppColors.textMuted,
+            ),
+          ),
           const SizedBox(height: 6),
-          Text('Drivers will appear here\nonce they are registered',
-              textAlign: TextAlign.center,
-              style: GoogleFonts.poppins(
-                  fontSize: 11, color: AppColors.textMuted)),
+          Text(
+            'Drivers will appear here\nonce they are registered',
+            textAlign: TextAlign.center,
+            style: GoogleFonts.poppins(
+              fontSize: 11,
+              color: AppColors.textMuted,
+            ),
+          ),
         ],
       ),
     );
@@ -4762,8 +4930,8 @@ class _AdminStreetsAndRoutesScreenState
             color: isSelected
                 ? AppColors.accent.withValues(alpha: 0.5)
                 : driver.isOnRoute
-                    ? Colors.green.withValues(alpha: 0.3)
-                    : AppColors.border,
+                ? Colors.green.withValues(alpha: 0.3)
+                : AppColors.border,
             width: isSelected ? 1.5 : 1,
           ),
         ),
@@ -4776,8 +4944,8 @@ class _AdminStreetsAndRoutesScreenState
                   backgroundColor: driver.isOnRoute
                       ? AppColors.accent.withValues(alpha: 0.2)
                       : driver.isOnline
-                          ? Colors.blue.withValues(alpha: 0.2)
-                          : Colors.grey.withValues(alpha: 0.2),
+                      ? Colors.blue.withValues(alpha: 0.2)
+                      : Colors.grey.withValues(alpha: 0.2),
                   child: Text(
                     driver.initials,
                     style: GoogleFonts.poppins(
@@ -4786,8 +4954,8 @@ class _AdminStreetsAndRoutesScreenState
                       color: driver.isOnRoute
                           ? AppColors.accent
                           : driver.isOnline
-                              ? Colors.blue
-                              : Colors.grey,
+                          ? Colors.blue
+                          : Colors.grey,
                     ),
                   ),
                 ),
@@ -4801,11 +4969,10 @@ class _AdminStreetsAndRoutesScreenState
                       color: driver.isOnRoute
                           ? Colors.green
                           : driver.isOnline
-                              ? Colors.blue
-                              : Colors.grey,
+                          ? Colors.blue
+                          : Colors.grey,
                       shape: BoxShape.circle,
-                      border:
-                          Border.all(color: AppColors.card, width: 1.5),
+                      border: Border.all(color: AppColors.card, width: 1.5),
                     ),
                   ),
                 ),
@@ -4817,26 +4984,36 @@ class _AdminStreetsAndRoutesScreenState
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(driver.name,
-                      style: GoogleFonts.poppins(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.textPrimary),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis),
+                  Text(
+                    driver.name,
+                    style: GoogleFonts.poppins(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textPrimary,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                   const SizedBox(height: 2),
                   if (driver.isOnRoute && driver.currentStreet != null)
                     Row(
                       children: [
-                        const Icon(Icons.navigation_rounded,
-                            size: 10, color: Colors.green),
+                        const Icon(
+                          Icons.navigation_rounded,
+                          size: 10,
+                          color: Colors.green,
+                        ),
                         const SizedBox(width: 3),
                         Expanded(
-                          child: Text(driver.currentStreet!,
-                              style: GoogleFonts.poppins(
-                                  fontSize: 10, color: Colors.green),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis),
+                          child: Text(
+                            driver.currentStreet!,
+                            style: GoogleFonts.poppins(
+                              fontSize: 10,
+                              color: Colors.green,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                       ],
                     )
@@ -4845,17 +5022,21 @@ class _AdminStreetsAndRoutesScreenState
                       driver.isOnRoute
                           ? 'On Route'
                           : driver.isOnline
-                              ? 'Online'
-                              : 'Offline',
+                          ? 'Online'
+                          : 'Offline',
                       style: GoogleFonts.poppins(
-                          fontSize: 10, color: AppColors.textMuted),
+                        fontSize: 10,
+                        color: AppColors.textMuted,
+                      ),
                     ),
                   if (driver.locationUpdatedAt != null)
-                    Text(driver.lastSeenText,
-                        style: GoogleFonts.poppins(
-                            fontSize: 9,
-                            color:
-                                AppColors.textMuted.withValues(alpha: 0.6))),
+                    Text(
+                      driver.lastSeenText,
+                      style: GoogleFonts.poppins(
+                        fontSize: 9,
+                        color: AppColors.textMuted.withValues(alpha: 0.6),
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -4866,38 +5047,54 @@ class _AdminStreetsAndRoutesScreenState
                 if (driver.isOnRoute)
                   Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 6, vertical: 2),
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
                     decoration: BoxDecoration(
                       color: Colors.green.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: Text('ON ROUTE',
-                        style: GoogleFonts.poppins(
-                            fontSize: 8,
-                            color: Colors.green,
-                            fontWeight: FontWeight.w700)),
+                    child: Text(
+                      'ON ROUTE',
+                      style: GoogleFonts.poppins(
+                        fontSize: 8,
+                        color: Colors.green,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   )
                 else if (!driver.isOnline)
                   Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 6, vertical: 2),
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
                     decoration: BoxDecoration(
                       color: Colors.grey.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: Text('OFFLINE',
-                        style: GoogleFonts.poppins(
-                            fontSize: 8,
-                            color: Colors.grey,
-                            fontWeight: FontWeight.w700)),
+                    child: Text(
+                      'OFFLINE',
+                      style: GoogleFonts.poppins(
+                        fontSize: 8,
+                        color: Colors.grey,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ),
                 const SizedBox(height: 4),
                 if (driver.currentLocation != null)
-                  const Icon(Icons.gps_fixed_rounded,
-                      size: 12, color: Colors.green)
+                  const Icon(
+                    Icons.gps_fixed_rounded,
+                    size: 12,
+                    color: Colors.green,
+                  )
                 else
-                  const Icon(Icons.gps_off_rounded,
-                      size: 12, color: Colors.grey),
+                  const Icon(
+                    Icons.gps_off_rounded,
+                    size: 12,
+                    color: Colors.grey,
+                  ),
               ],
             ),
           ],
@@ -4922,42 +5119,54 @@ class _AdminStreetsAndRoutesScreenState
             mainAxisAlignment: MainAxisAlignment.center,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.satellite_alt_rounded,
-                  size: 56, color: AppColors.textMuted.withValues(alpha: 0.3)),
+              Icon(
+                Icons.satellite_alt_rounded,
+                size: 56,
+                color: AppColors.textMuted.withValues(alpha: 0.3),
+              ),
               const SizedBox(height: 16),
               Text(
                 'Select a driver to view live route & location',
                 textAlign: TextAlign.center,
                 style: GoogleFonts.poppins(
-                    fontSize: 14, color: AppColors.textMuted),
+                  fontSize: 14,
+                  color: AppColors.textMuted,
+                ),
               ),
               const SizedBox(height: 8),
               if (_onRouteDrivers > 0)
                 Container(
                   margin: const EdgeInsets.only(top: 8),
                   padding: const EdgeInsets.symmetric(
-                      horizontal: 14, vertical: 6),
+                    horizontal: 14,
+                    vertical: 6,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.green.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(20),
-                    border:
-                        Border.all(color: Colors.green.withValues(alpha: 0.3)),
+                    border: Border.all(
+                      color: Colors.green.withValues(alpha: 0.3),
+                    ),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Container(
-                          width: 7,
-                          height: 7,
-                          decoration: const BoxDecoration(
-                              color: Colors.green,
-                              shape: BoxShape.circle)),
+                        width: 7,
+                        height: 7,
+                        decoration: const BoxDecoration(
+                          color: Colors.green,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
                       const SizedBox(width: 6),
                       Flexible(
                         child: Text(
                           '$_onRouteDrivers driver(s) on route now',
                           style: GoogleFonts.poppins(
-                              fontSize: 11, color: Colors.green),
+                            fontSize: 11,
+                            color: Colors.green,
+                          ),
                         ),
                       ),
                     ],
@@ -4994,8 +5203,8 @@ class _AdminStreetsAndRoutesScreenState
     final statusColor = driver.isOnRoute
         ? Colors.green
         : driver.isOnline
-            ? AppColors.blue
-            : Colors.grey;
+        ? AppColors.blue
+        : Colors.grey;
 
     final statusBadge = Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
@@ -5019,12 +5228,13 @@ class _AdminStreetsAndRoutesScreenState
             driver.isOnRoute
                 ? 'ON ROUTE'
                 : driver.isOnline
-                    ? 'ONLINE'
-                    : 'OFFLINE',
+                ? 'ONLINE'
+                : 'OFFLINE',
             style: GoogleFonts.poppins(
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-                color: statusColor),
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+              color: statusColor,
+            ),
           ),
         ],
       ),
@@ -5034,30 +5244,48 @@ class _AdminStreetsAndRoutesScreenState
         ? Row(
             children: [
               Expanded(
-                child: _liveStatBadge(Icons.notifications_rounded,
-                    '${driver.totalNotificationsSent}', 'Sent'),
+                child: _liveStatBadge(
+                  Icons.notifications_rounded,
+                  '${driver.totalNotificationsSent}',
+                  'Sent',
+                ),
               ),
               Expanded(
-                child: _liveStatBadge(Icons.reply_rounded,
-                    '${driver.totalResponses}', 'Responses'),
+                child: _liveStatBadge(
+                  Icons.reply_rounded,
+                  '${driver.totalResponses}',
+                  'Responses',
+                ),
               ),
               Expanded(
-                child: _liveStatBadge(Icons.route_rounded,
-                    '${driver.remainingStreets}', 'Remaining'),
+                child: _liveStatBadge(
+                  Icons.route_rounded,
+                  '${driver.remainingStreets}',
+                  'Remaining',
+                ),
               ),
             ],
           )
         : Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              _liveStatBadge(Icons.notifications_rounded,
-                  '${driver.totalNotificationsSent}', 'Sent'),
+              _liveStatBadge(
+                Icons.notifications_rounded,
+                '${driver.totalNotificationsSent}',
+                'Sent',
+              ),
               const SizedBox(width: 14),
-              _liveStatBadge(Icons.reply_rounded,
-                  '${driver.totalResponses}', 'Responses'),
+              _liveStatBadge(
+                Icons.reply_rounded,
+                '${driver.totalResponses}',
+                'Responses',
+              ),
               const SizedBox(width: 14),
-              _liveStatBadge(Icons.route_rounded,
-                  '${driver.remainingStreets}', 'Remaining'),
+              _liveStatBadge(
+                Icons.route_rounded,
+                '${driver.remainingStreets}',
+                'Remaining',
+              ),
             ],
           );
 
@@ -5071,22 +5299,22 @@ class _AdminStreetsAndRoutesScreenState
                   AppColors.accent.withValues(alpha: 0.08),
                 ]
               : driver.isOnline
-                  ? [
-                      AppColors.blue.withValues(alpha: 0.15),
-                      AppColors.accent.withValues(alpha: 0.05),
-                    ]
-                  : [
-                      Colors.grey.withValues(alpha: 0.1),
-                      Colors.grey.withValues(alpha: 0.05),
-                    ],
+              ? [
+                  AppColors.blue.withValues(alpha: 0.15),
+                  AppColors.accent.withValues(alpha: 0.05),
+                ]
+              : [
+                  Colors.grey.withValues(alpha: 0.1),
+                  Colors.grey.withValues(alpha: 0.05),
+                ],
         ),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color: driver.isOnRoute
               ? Colors.green.withValues(alpha: 0.3)
               : driver.isOnline
-                  ? AppColors.blue.withValues(alpha: 0.3)
-                  : AppColors.border,
+              ? AppColors.blue.withValues(alpha: 0.3)
+              : AppColors.border,
         ),
       ),
       child: Column(
@@ -5101,9 +5329,10 @@ class _AdminStreetsAndRoutesScreenState
                 child: Text(
                   driver.initials,
                   style: GoogleFonts.poppins(
-                      fontSize: isNarrow ? 16 : 20,
-                      fontWeight: FontWeight.w800,
-                      color: statusColor),
+                    fontSize: isNarrow ? 16 : 20,
+                    fontWeight: FontWeight.w800,
+                    color: statusColor,
+                  ),
                 ),
               ),
               const SizedBox(width: 12),
@@ -5111,27 +5340,35 @@ class _AdminStreetsAndRoutesScreenState
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(driver.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.poppins(
-                            fontSize: isNarrow ? 16 : 20,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.textPrimary)),
+                    Text(
+                      driver.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.poppins(
+                        fontSize: isNarrow ? 16 : 20,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
                     const SizedBox(height: 6),
                     statusBadge,
                     const SizedBox(height: 6),
                     Text(
                       'Last seen: ${driver.lastSeenText}',
                       style: GoogleFonts.poppins(
-                          fontSize: 11, color: AppColors.textMuted),
+                        fontSize: 11,
+                        color: AppColors.textMuted,
+                      ),
                     ),
                     if (driver.currentLocation != null) ...[
                       const SizedBox(height: 4),
                       Row(
                         children: [
-                          const Icon(Icons.gps_fixed_rounded,
-                              size: 11, color: Colors.green),
+                          const Icon(
+                            Icons.gps_fixed_rounded,
+                            size: 11,
+                            color: Colors.green,
+                          ),
                           const SizedBox(width: 4),
                           Expanded(
                             child: Text(
@@ -5140,7 +5377,9 @@ class _AdminStreetsAndRoutesScreenState
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: GoogleFonts.poppins(
-                                  fontSize: 10, color: AppColors.textMuted),
+                                fontSize: 10,
+                                color: AppColors.textMuted,
+                              ),
                             ),
                           ),
                         ],
@@ -5149,10 +5388,7 @@ class _AdminStreetsAndRoutesScreenState
                   ],
                 ),
               ),
-              if (!isNarrow) ...[
-                const SizedBox(width: 12),
-                statsRow,
-              ],
+              if (!isNarrow) ...[const SizedBox(width: 12), statsRow],
             ],
           ),
           if (isNarrow) ...[
@@ -5182,9 +5418,10 @@ class _AdminStreetsAndRoutesScreenState
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-            color: driver.isOnRoute
-                ? Colors.green.withValues(alpha: 0.4)
-                : AppColors.border),
+          color: driver.isOnRoute
+              ? Colors.green.withValues(alpha: 0.4)
+              : AppColors.border,
+        ),
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(20),
@@ -5199,22 +5436,23 @@ class _AdminStreetsAndRoutesScreenState
               ),
               children: [
                 TileLayer(
-                  urlTemplate:
-                      'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                   userAgentPackageName: 'com.whippybois.admin',
                 ),
                 MarkerLayer(markers: []),
                 if (driver.currentLocation != null) ...[
-                  CircleLayer(circles: [
-                    CircleMarker(
-                      point: driver.currentLocation!,
-                      radius: 80,
-                      useRadiusInMeter: true,
-                      color: Colors.green.withValues(alpha: 0.1),
-                      borderColor: Colors.green.withValues(alpha: 0.4),
-                      borderStrokeWidth: 2,
-                    ),
-                  ]),
+                  CircleLayer(
+                    circles: [
+                      CircleMarker(
+                        point: driver.currentLocation!,
+                        radius: 80,
+                        useRadiusInMeter: true,
+                        color: Colors.green.withValues(alpha: 0.1),
+                        borderColor: Colors.green.withValues(alpha: 0.4),
+                        borderStrokeWidth: 2,
+                      ),
+                    ],
+                  ),
                   MarkerLayer(
                     markers: [
                       Marker(
@@ -5238,14 +5476,16 @@ class _AdminStreetsAndRoutesScreenState
                                 ],
                               ),
                               child: const Icon(
-                                  Icons.local_shipping_rounded,
-                                  color: Colors.white,
-                                  size: 20),
+                                Icons.local_shipping_rounded,
+                                color: Colors.white,
+                                size: 20,
+                              ),
                             ),
                             Container(
-                                width: 2,
-                                height: 10,
-                                color: Colors.green),
+                              width: 2,
+                              height: 10,
+                              color: Colors.green,
+                            ),
                           ],
                         ),
                       ),
@@ -5258,36 +5498,47 @@ class _AdminStreetsAndRoutesScreenState
               top: 12,
               left: 12,
               child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
                 decoration: BoxDecoration(
                   color: Colors.black.withValues(alpha: 0.75),
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(
-                      color: driver.isOnRoute
-                          ? Colors.green.withValues(alpha: 0.5)
-                          : AppColors.border),
+                    color: driver.isOnRoute
+                        ? Colors.green.withValues(alpha: 0.5)
+                        : AppColors.border,
+                  ),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     if (driver.isOnRoute) ...[
                       Container(
-                          width: 7,
-                          height: 7,
-                          decoration: const BoxDecoration(
-                              color: Colors.green,
-                              shape: BoxShape.circle)),
+                        width: 7,
+                        height: 7,
+                        decoration: const BoxDecoration(
+                          color: Colors.green,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
                       const SizedBox(width: 6),
                     ],
-                    const Icon(Icons.local_shipping_rounded,
-                        color: Colors.white, size: 13),
+                    const Icon(
+                      Icons.local_shipping_rounded,
+                      color: Colors.white,
+                      size: 13,
+                    ),
                     const SizedBox(width: 6),
-                    Text(driver.name,
-                        style: GoogleFonts.poppins(
-                            fontSize: 11,
-                            color: Colors.white,
-                            fontWeight: FontWeight.w600)),
+                    Text(
+                      driver.name,
+                      style: GoogleFonts.poppins(
+                        fontSize: 11,
+                        color: Colors.white,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -5296,25 +5547,34 @@ class _AdminStreetsAndRoutesScreenState
               top: 12,
               right: 12,
               child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: Colors.black.withValues(alpha: 0.6),
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(
-                      color: AppColors.accent.withValues(alpha: 0.5)),
+                    color: AppColors.accent.withValues(alpha: 0.5),
+                  ),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.lock_rounded,
-                        color: AppColors.accent, size: 11),
+                    const Icon(
+                      Icons.lock_rounded,
+                      color: AppColors.accent,
+                      size: 11,
+                    ),
                     const SizedBox(width: 5),
-                    Text('Admin View Only',
-                        style: GoogleFonts.poppins(
-                            fontSize: 10,
-                            color: AppColors.accent,
-                            fontWeight: FontWeight.w600)),
+                    Text(
+                      'Admin View Only',
+                      style: GoogleFonts.poppins(
+                        fontSize: 10,
+                        color: AppColors.accent,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -5323,7 +5583,9 @@ class _AdminStreetsAndRoutesScreenState
               Center(
                 child: Container(
                   padding: const EdgeInsets.symmetric(
-                      horizontal: 16, vertical: 10),
+                    horizontal: 16,
+                    vertical: 10,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.black.withValues(alpha: 0.7),
                     borderRadius: BorderRadius.circular(14),
@@ -5331,15 +5593,20 @@ class _AdminStreetsAndRoutesScreenState
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.gps_off_rounded,
-                          color: Colors.orange, size: 16),
+                      const Icon(
+                        Icons.gps_off_rounded,
+                        color: Colors.orange,
+                        size: 16,
+                      ),
                       const SizedBox(width: 8),
                       Text(
                         driver.isOnRoute
                             ? 'Waiting for GPS signal...'
                             : 'Driver is offline — no location',
                         style: GoogleFonts.poppins(
-                            fontSize: 12, color: Colors.white),
+                          fontSize: 12,
+                          color: Colors.white,
+                        ),
                       ),
                     ],
                   ),
@@ -5376,13 +5643,17 @@ class _AdminStreetsAndRoutesScreenState
               right: 0,
               bottom: 0,
               child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 3,
+                ),
                 color: Colors.black54,
                 child: Text(
                   '© OpenStreetMap contributors',
                   style: GoogleFonts.poppins(
-                      fontSize: 9, color: Colors.white54),
+                    fontSize: 9,
+                    color: Colors.white54,
+                  ),
                 ),
               ),
             ),
@@ -5411,15 +5682,22 @@ class _AdminStreetsAndRoutesScreenState
             children: [
               const Icon(Icons.route_rounded, color: Colors.green, size: 16),
               const SizedBox(width: 8),
-              Text('Route Progress',
-                  style: GoogleFonts.poppins(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textPrimary)),
+              Text(
+                'Route Progress',
+                style: GoogleFonts.poppins(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary,
+                ),
+              ),
               const Spacer(),
-              Text('$completed / $total streets',
-                  style: GoogleFonts.poppins(
-                      fontSize: 12, color: AppColors.textMuted)),
+              Text(
+                '$completed / $total streets',
+                style: GoogleFonts.poppins(
+                  fontSize: 12,
+                  color: AppColors.textMuted,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 12),
@@ -5428,8 +5706,9 @@ class _AdminStreetsAndRoutesScreenState
               Container(
                 height: 8,
                 decoration: BoxDecoration(
-                    color: AppColors.border,
-                    borderRadius: BorderRadius.circular(6)),
+                  color: AppColors.border,
+                  borderRadius: BorderRadius.circular(6),
+                ),
               ),
               FractionallySizedBox(
                 widthFactor: progress.clamp(0.0, 1.0),
@@ -5437,7 +5716,8 @@ class _AdminStreetsAndRoutesScreenState
                   height: 8,
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
-                        colors: [Colors.green, Colors.teal]),
+                      colors: [Colors.green, Colors.teal],
+                    ),
                     borderRadius: BorderRadius.circular(6),
                   ),
                 ),
@@ -5448,13 +5728,18 @@ class _AdminStreetsAndRoutesScreenState
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('${(progress * 100).toStringAsFixed(0)}% complete',
-                  style: GoogleFonts.poppins(
-                      fontSize: 11, color: Colors.green)),
+              Text(
+                '${(progress * 100).toStringAsFixed(0)}% complete',
+                style: GoogleFonts.poppins(fontSize: 11, color: Colors.green),
+              ),
               if (driver.routeStartedAt != null)
-                Text('Started: ${_formatTime(driver.routeStartedAt!)}',
-                    style: GoogleFonts.poppins(
-                        fontSize: 11, color: AppColors.textMuted)),
+                Text(
+                  'Started: ${_formatTime(driver.routeStartedAt!)}',
+                  style: GoogleFonts.poppins(
+                    fontSize: 11,
+                    color: AppColors.textMuted,
+                  ),
+                ),
             ],
           ),
         ],
@@ -5475,14 +5760,20 @@ class _AdminStreetsAndRoutesScreenState
         children: [
           Row(
             children: [
-              const Icon(Icons.streetview_rounded,
-                  color: AppColors.blue, size: 16),
+              const Icon(
+                Icons.streetview_rounded,
+                color: AppColors.blue,
+                size: 16,
+              ),
               const SizedBox(width: 8),
-              Text('Assigned Streets',
-                  style: GoogleFonts.poppins(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textPrimary)),
+              Text(
+                'Assigned Streets',
+                style: GoogleFonts.poppins(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 14),
@@ -5498,8 +5789,7 @@ class _AdminStreetsAndRoutesScreenState
     );
   }
 
-  Widget _buildRouteStopItem(
-      String streetName, bool isCompleted, bool isLast) {
+  Widget _buildRouteStopItem(String streetName, bool isCompleted, bool isLast) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -5512,14 +5802,18 @@ class _AdminStreetsAndRoutesScreenState
                 color: isCompleted ? Colors.green : AppColors.accent,
                 shape: BoxShape.circle,
                 border: Border.all(
-                    color: isCompleted
-                        ? Colors.green.withValues(alpha: 0.4)
-                        : AppColors.accent.withValues(alpha: 0.4),
-                    width: 2),
+                  color: isCompleted
+                      ? Colors.green.withValues(alpha: 0.4)
+                      : AppColors.accent.withValues(alpha: 0.4),
+                  width: 2,
+                ),
               ),
               child: isCompleted
-                  ? const Icon(Icons.check_rounded,
-                      size: 7, color: Colors.white)
+                  ? const Icon(
+                      Icons.check_rounded,
+                      size: 7,
+                      color: Colors.white,
+                    )
                   : null,
             ),
             if (!isLast)
@@ -5536,29 +5830,35 @@ class _AdminStreetsAndRoutesScreenState
                   child: Text(
                     streetName,
                     style: GoogleFonts.poppins(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                        color: isCompleted
-                            ? AppColors.textMuted
-                            : AppColors.textPrimary,
-                        decoration: isCompleted
-                            ? TextDecoration.lineThrough
-                            : null),
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      color: isCompleted
+                          ? AppColors.textMuted
+                          : AppColors.textPrimary,
+                      decoration: isCompleted
+                          ? TextDecoration.lineThrough
+                          : null,
+                    ),
                   ),
                 ),
                 if (isCompleted)
                   Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 7, vertical: 2),
+                      horizontal: 7,
+                      vertical: 2,
+                    ),
                     decoration: BoxDecoration(
                       color: Colors.green.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: Text('Done',
-                        style: GoogleFonts.poppins(
-                            fontSize: 9,
-                            color: Colors.green,
-                            fontWeight: FontWeight.w600)),
+                    child: Text(
+                      'Done',
+                      style: GoogleFonts.poppins(
+                        fontSize: 9,
+                        color: Colors.green,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ),
               ],
             ),
@@ -5582,17 +5882,21 @@ class _AdminStreetsAndRoutesScreenState
       children: [
         Icon(icon, size: 16, color: AppColors.textMuted),
         const SizedBox(height: 2),
-        Text(value,
-            style: GoogleFonts.poppins(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary)),
-        Text(label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-            style: GoogleFonts.poppins(
-                fontSize: 9, color: AppColors.textMuted)),
+        Text(
+          value,
+          style: GoogleFonts.poppins(
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+          style: GoogleFonts.poppins(fontSize: 9, color: AppColors.textMuted),
+        ),
       ],
     );
   }
@@ -5620,8 +5924,9 @@ class _AdminStreetsAndRoutesScreenState
     final streetId = street['id'];
     final menuIds = List<String>.from(street['menuItemIds'] ?? []);
 
-    final assignedItems =
-        _menuItems.where((m) => menuIds.contains(m.id)).toList();
+    final assignedItems = _menuItems
+        .where((m) => menuIds.contains(m.id))
+        .toList();
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -5629,8 +5934,9 @@ class _AdminStreetsAndRoutesScreenState
         color: AppColors.card,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color:
-              isActive ? AppColors.accent.withValues(alpha: 0.3) : AppColors.border,
+          color: isActive
+              ? AppColors.accent.withValues(alpha: 0.3)
+              : AppColors.border,
         ),
       ),
       child: Column(
@@ -5649,8 +5955,11 @@ class _AdminStreetsAndRoutesScreenState
                   ),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Icon(Icons.streetview_rounded,
-                    color: Colors.white, size: 18),
+                child: const Icon(
+                  Icons.streetview_rounded,
+                  color: Colors.white,
+                  size: 18,
+                ),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -5662,23 +5971,28 @@ class _AdminStreetsAndRoutesScreenState
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.poppins(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.textPrimary),
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
+                      ),
                     ),
                     Text(
                       '${street['area']}, ${street['city'] ?? ''}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.poppins(
-                          fontSize: 11, color: AppColors.textMuted),
+                        fontSize: 11,
+                        color: AppColors.textMuted,
+                      ),
                     ),
                     const SizedBox(height: 6),
                     GestureDetector(
                       onTap: () => _toggleStreetStatus(street),
                       child: Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 3),
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
                         decoration: BoxDecoration(
                           color: isActive
                               ? Colors.green.withValues(alpha: 0.2)
@@ -5693,9 +6007,10 @@ class _AdminStreetsAndRoutesScreenState
                         child: Text(
                           isActive ? 'Active' : 'Inactive',
                           style: GoogleFonts.poppins(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w600,
-                              color: isActive ? Colors.green : Colors.grey),
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                            color: isActive ? Colors.green : Colors.grey,
+                          ),
                         ),
                       ),
                     ),
@@ -5703,8 +6018,11 @@ class _AdminStreetsAndRoutesScreenState
                 ),
               ),
               PopupMenuButton(
-                icon: Icon(Icons.more_vert_rounded,
-                    color: AppColors.textMuted, size: 18),
+                icon: Icon(
+                  Icons.more_vert_rounded,
+                  color: AppColors.textMuted,
+                  size: 18,
+                ),
                 color: AppColors.card,
                 onSelected: (value) async {
                   if (value == 'edit') {
@@ -5720,11 +6038,23 @@ class _AdminStreetsAndRoutesScreenState
                 },
                 itemBuilder: (context) => [
                   _popupItem(
-                      'edit', Icons.edit_rounded, 'Edit', AppColors.blue),
-                  _popupItem('notify', Icons.notifications_rounded,
-                      'Send Notification', AppColors.accent),
+                    'edit',
+                    Icons.edit_rounded,
+                    'Edit',
+                    AppColors.blue,
+                  ),
                   _popupItem(
-                      'delete', Icons.delete_rounded, 'Delete', Colors.red),
+                    'notify',
+                    Icons.notifications_rounded,
+                    'Send Notification',
+                    AppColors.accent,
+                  ),
+                  _popupItem(
+                    'delete',
+                    Icons.delete_rounded,
+                    'Delete',
+                    Colors.red,
+                  ),
                 ],
               ),
             ],
@@ -5735,71 +6065,102 @@ class _AdminStreetsAndRoutesScreenState
           if (assignedItems.isNotEmpty) ...[
             Row(
               children: [
-                const Icon(Icons.local_shipping_rounded,
-                    size: 11, color: AppColors.accent),
+                const Icon(
+                  Icons.local_shipping_rounded,
+                  size: 11,
+                  color: AppColors.accent,
+                ),
                 const SizedBox(width: 5),
-                Text('Van items:',
-                    style: GoogleFonts.poppins(
-                        fontSize: 10, color: AppColors.accent)),
+                Text(
+                  'Van items:',
+                  style: GoogleFonts.poppins(
+                    fontSize: 10,
+                    color: AppColors.accent,
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: 5),
             Wrap(
               spacing: 5,
               runSpacing: 4,
-              children: assignedItems
-                  .take(3)
-                  .map((item) => Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 7, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: AppColors.accent.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(
-                              color: AppColors.accent.withValues(alpha: 0.25)),
-                        ),
-                        child: Text(item.name,
-                            style: GoogleFonts.poppins(
-                                fontSize: 9, color: AppColors.accent)),
-                      ))
-                  .toList()
-                ..addAll(assignedItems.length > 3
-                    ? [
-                        Container(
+              children:
+                  assignedItems
+                      .take(3)
+                      .map(
+                        (item) => Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 7, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: AppColors.textMuted.withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(8),
+                            horizontal: 7,
+                            vertical: 3,
                           ),
-                          child: Text('+${assignedItems.length - 3} more',
-                              style: GoogleFonts.poppins(
-                                  fontSize: 9,
-                                  color: AppColors.textMuted)),
-                        )
-                      ]
-                    : []),
+                          decoration: BoxDecoration(
+                            color: AppColors.accent.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: AppColors.accent.withValues(alpha: 0.25),
+                            ),
+                          ),
+                          child: Text(
+                            item.name,
+                            style: GoogleFonts.poppins(
+                              fontSize: 9,
+                              color: AppColors.accent,
+                            ),
+                          ),
+                        ),
+                      )
+                      .toList()
+                    ..addAll(
+                      assignedItems.length > 3
+                          ? [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.textMuted.withValues(
+                                    alpha: 0.1,
+                                  ),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  '+${assignedItems.length - 3} more',
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 9,
+                                    color: AppColors.textMuted,
+                                  ),
+                                ),
+                              ),
+                            ]
+                          : [],
+                    ),
             ),
             const SizedBox(height: 8),
           ] else ...[
             Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
               decoration: BoxDecoration(
                 color: Colors.orange.withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(8),
-                border:
-                    Border.all(color: Colors.orange.withValues(alpha: 0.2)),
+                border: Border.all(color: Colors.orange.withValues(alpha: 0.2)),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.warning_amber_rounded,
-                      size: 11, color: Colors.orange),
+                  const Icon(
+                    Icons.warning_amber_rounded,
+                    size: 11,
+                    color: Colors.orange,
+                  ),
                   const SizedBox(width: 5),
-                  Text('No van items assigned',
-                      style: GoogleFonts.poppins(
-                          fontSize: 10, color: Colors.orange)),
+                  Text(
+                    'No van items assigned',
+                    style: GoogleFonts.poppins(
+                      fontSize: 10,
+                      color: Colors.orange,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -5809,36 +6170,47 @@ class _AdminStreetsAndRoutesScreenState
           Row(
             children: [
               Expanded(
-                child: _streetStat(Icons.people_rounded,
-                    '${street['customers']}', 'Customers', Colors.green),
+                child: _streetStat(
+                  Icons.people_rounded,
+                  '${street['customers']}',
+                  'Customers',
+                  Colors.green,
+                ),
               ),
               Expanded(
-                child: _streetStat(Icons.local_shipping_rounded,
-                    '${street['activeDrivers']}', 'Drivers', AppColors.blue),
+                child: _streetStat(
+                  Icons.local_shipping_rounded,
+                  '${street['activeDrivers']}',
+                  'Drivers',
+                  AppColors.blue,
+                ),
               ),
             ],
           ),
           const SizedBox(height: 10),
           Container(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
             decoration: BoxDecoration(
               color: Colors.black.withValues(alpha: 0.2),
               borderRadius: BorderRadius.circular(10),
             ),
             child: Row(
               children: [
-                Icon(Icons.notifications_rounded,
-                    size: 11,
-                    color: street['lastNotification'] == null
-                        ? Colors.grey
-                        : AppColors.accent),
+                Icon(
+                  Icons.notifications_rounded,
+                  size: 11,
+                  color: street['lastNotification'] == null
+                      ? Colors.grey
+                      : AppColors.accent,
+                ),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
                     street['lastNotification'] ?? 'No notifications yet',
                     style: GoogleFonts.poppins(
-                        fontSize: 10, color: AppColors.textMuted),
+                      fontSize: 10,
+                      color: AppColors.textMuted,
+                    ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -5874,14 +6246,22 @@ class _AdminStreetsAndRoutesScreenState
   }
 
   PopupMenuItem _popupItem(
-      String value, IconData icon, String label, Color color) {
+    String value,
+    IconData icon,
+    String label,
+    Color color,
+  ) {
     return PopupMenuItem(
       value: value,
       child: ListTile(
         leading: Icon(icon, color: color, size: 18),
-        title: Text(label,
-            style: GoogleFonts.poppins(
-                color: AppColors.textPrimary, fontSize: 13)),
+        title: Text(
+          label,
+          style: GoogleFonts.poppins(
+            color: AppColors.textPrimary,
+            fontSize: 13,
+          ),
+        ),
       ),
     );
   }
@@ -5894,14 +6274,21 @@ class _AdminStreetsAndRoutesScreenState
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(value,
-                style: GoogleFonts.poppins(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary)),
-            Text(label,
-                style: GoogleFonts.poppins(
-                    fontSize: 9, color: AppColors.textMuted)),
+            Text(
+              value,
+              style: GoogleFonts.poppins(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            Text(
+              label,
+              style: GoogleFonts.poppins(
+                fontSize: 9,
+                color: AppColors.textMuted,
+              ),
+            ),
           ],
         ),
       ],
@@ -5909,7 +6296,11 @@ class _AdminStreetsAndRoutesScreenState
   }
 
   Widget _actionBtn(
-      String label, IconData icon, Color color, VoidCallback onTap) {
+    String label,
+    IconData icon,
+    Color color,
+    VoidCallback onTap,
+  ) {
     return Container(
       height: 30,
       decoration: BoxDecoration(
@@ -5927,11 +6318,14 @@ class _AdminStreetsAndRoutesScreenState
             children: [
               Icon(icon, color: color, size: 12),
               const SizedBox(width: 4),
-              Text(label,
-                  style: GoogleFonts.poppins(
-                      fontSize: 10,
-                      color: color,
-                      fontWeight: FontWeight.w500)),
+              Text(
+                label,
+                style: GoogleFonts.poppins(
+                  fontSize: 10,
+                  color: color,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
             ],
           ),
         ),
@@ -5972,15 +6366,22 @@ class _AdminStreetsAndRoutesScreenState
         children: [
           Icon(icon, color: color, size: 15),
           const SizedBox(width: 6),
-          Text(value,
-              style: GoogleFonts.poppins(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: color)),
+          Text(
+            value,
+            style: GoogleFonts.poppins(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: color,
+            ),
+          ),
           const SizedBox(width: 4),
-          Text(label,
-              style: GoogleFonts.poppins(
-                  fontSize: 11, color: AppColors.textMuted)),
+          Text(
+            label,
+            style: GoogleFonts.poppins(
+              fontSize: 11,
+              color: AppColors.textMuted,
+            ),
+          ),
         ],
       ),
     );
@@ -5992,17 +6393,27 @@ class _AdminStreetsAndRoutesScreenState
         padding: const EdgeInsets.all(50),
         child: Column(
           children: [
-            Icon(Icons.map_rounded,
-                size: 80, color: AppColors.textMuted.withValues(alpha: 0.3)),
+            Icon(
+              Icons.map_rounded,
+              size: 80,
+              color: AppColors.textMuted.withValues(alpha: 0.3),
+            ),
             const SizedBox(height: 16),
-            Text('No streets found',
-                style: GoogleFonts.poppins(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary)),
-            Text('Add your first street to get started',
-                style: GoogleFonts.poppins(
-                    fontSize: 14, color: AppColors.textMuted)),
+            Text(
+              'No streets found',
+              style: GoogleFonts.poppins(
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            Text(
+              'Add your first street to get started',
+              style: GoogleFonts.poppins(
+                fontSize: 14,
+                color: AppColors.textMuted,
+              ),
+            ),
           ],
         ),
       ),
@@ -6020,9 +6431,10 @@ class _AdminStreetsAndRoutesScreenState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label,
-            style: GoogleFonts.poppins(
-                fontSize: 12, color: AppColors.textMuted)),
+        Text(
+          label,
+          style: GoogleFonts.poppins(fontSize: 12, color: AppColors.textMuted),
+        ),
         const SizedBox(height: 4),
         Container(
           decoration: BoxDecoration(
@@ -6033,12 +6445,16 @@ class _AdminStreetsAndRoutesScreenState
           child: TextFormField(
             controller: controller,
             style: GoogleFonts.poppins(
-                color: AppColors.textPrimary, fontSize: 14),
+              color: AppColors.textPrimary,
+              fontSize: 14,
+            ),
             decoration: InputDecoration(
               prefixIcon: Icon(icon, color: AppColors.accent, size: 18),
               hintText: hint,
               hintStyle: GoogleFonts.poppins(
-                  color: AppColors.textMuted, fontSize: 13),
+                color: AppColors.textMuted,
+                fontSize: 13,
+              ),
               border: InputBorder.none,
               contentPadding: const EdgeInsets.symmetric(vertical: 12),
             ),
@@ -6059,26 +6475,34 @@ class _AdminStreetsAndRoutesScreenState
       builder: (context) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
           backgroundColor: AppColors.card,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+          ),
           title: Row(
             children: [
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: const BoxDecoration(
                   gradient: LinearGradient(
-                      colors: [AppColors.accent, AppColors.blue]),
+                    colors: [AppColors.accent, AppColors.blue],
+                  ),
                   borderRadius: BorderRadius.all(Radius.circular(12)),
                 ),
-                child: const Icon(Icons.add_rounded,
-                    color: Colors.white, size: 20),
+                child: const Icon(
+                  Icons.add_rounded,
+                  color: Colors.white,
+                  size: 20,
+                ),
               ),
               const SizedBox(width: 12),
-              Text('Add Menu Item',
-                  style: GoogleFonts.poppins(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary)),
+              Text(
+                'Add Menu Item',
+                style: GoogleFonts.poppins(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
             ],
           ),
           content: SizedBox(
@@ -6108,18 +6532,24 @@ class _AdminStreetsAndRoutesScreenState
                       color: Colors.blue.withValues(alpha: 0.07),
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
-                          color: AppColors.blue.withValues(alpha: 0.2)),
+                        color: AppColors.blue.withValues(alpha: 0.2),
+                      ),
                     ),
                     child: Row(
                       children: [
-                        const Icon(Icons.info_rounded,
-                            size: 13, color: AppColors.blue),
+                        const Icon(
+                          Icons.info_rounded,
+                          size: 13,
+                          color: AppColors.blue,
+                        ),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
                             'No stock or quantity tracking — name and description only.',
                             style: GoogleFonts.poppins(
-                                fontSize: 11, color: AppColors.textMuted),
+                              fontSize: 11,
+                              color: AppColors.textMuted,
+                            ),
                           ),
                         ),
                       ],
@@ -6132,14 +6562,16 @@ class _AdminStreetsAndRoutesScreenState
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: Text('Cancel',
-                  style:
-                      GoogleFonts.poppins(color: AppColors.textMuted)),
+              child: Text(
+                'Cancel',
+                style: GoogleFonts.poppins(color: AppColors.textMuted),
+              ),
             ),
             Container(
               decoration: const BoxDecoration(
                 gradient: LinearGradient(
-                    colors: [AppColors.accent, AppColors.blue]),
+                  colors: [AppColors.accent, AppColors.blue],
+                ),
                 borderRadius: BorderRadius.all(Radius.circular(12)),
               ),
               child: TextButton(
@@ -6149,11 +6581,17 @@ class _AdminStreetsAndRoutesScreenState
                         width: 20,
                         height: 20,
                         child: CircularProgressIndicator(
-                            color: Colors.white, strokeWidth: 2))
-                    : Text('Add Item',
+                          color: Colors.white,
+                          strokeWidth: 2,
+                        ),
+                      )
+                    : Text(
+                        'Add Item',
                         style: GoogleFonts.poppins(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w600)),
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
               ),
             ),
           ],
@@ -6170,18 +6608,28 @@ class _AdminStreetsAndRoutesScreenState
       children: [
         Row(
           children: [
-            const Icon(Icons.local_shipping_rounded,
-                color: AppColors.accent, size: 15),
+            const Icon(
+              Icons.local_shipping_rounded,
+              color: AppColors.accent,
+              size: 15,
+            ),
             const SizedBox(width: 6),
-            Text('Van Items for this Route',
-                style: GoogleFonts.poppins(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.accent)),
+            Text(
+              'Van Items for this Route',
+              style: GoogleFonts.poppins(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: AppColors.accent,
+              ),
+            ),
             const SizedBox(width: 6),
-            Text('(What goes in the van?)',
-                style: GoogleFonts.poppins(
-                    fontSize: 10, color: AppColors.textMuted)),
+            Text(
+              '(What goes in the van?)',
+              style: GoogleFonts.poppins(
+                fontSize: 10,
+                color: AppColors.textMuted,
+              ),
+            ),
           ],
         ),
         const SizedBox(height: 8),
@@ -6195,14 +6643,19 @@ class _AdminStreetsAndRoutesScreenState
             ),
             child: Row(
               children: [
-                const Icon(Icons.warning_amber_rounded,
-                    size: 14, color: Colors.orange),
+                const Icon(
+                  Icons.warning_amber_rounded,
+                  size: 14,
+                  color: Colors.orange,
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     'Add items in the Menu / Gallery tab first',
                     style: GoogleFonts.poppins(
-                        fontSize: 11, color: Colors.orange),
+                      fontSize: 11,
+                      color: Colors.orange,
+                    ),
                   ),
                 ),
               ],
@@ -6234,7 +6687,9 @@ class _AdminStreetsAndRoutesScreenState
                   },
                   child: Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 12, vertical: 9),
+                      horizontal: 12,
+                      vertical: 9,
+                    ),
                     decoration: BoxDecoration(
                       color: isSelected
                           ? AppColors.accent.withValues(alpha: 0.12)
@@ -6242,7 +6697,8 @@ class _AdminStreetsAndRoutesScreenState
                       border: Border(
                         bottom: i < _menuItems.length - 1
                             ? BorderSide(
-                                color: AppColors.border.withValues(alpha: 0.5))
+                                color: AppColors.border.withValues(alpha: 0.5),
+                              )
                             : BorderSide.none,
                       ),
                     ),
@@ -6265,8 +6721,11 @@ class _AdminStreetsAndRoutesScreenState
                             ),
                           ),
                           child: isSelected
-                              ? const Icon(Icons.check_rounded,
-                                  size: 12, color: Colors.white)
+                              ? const Icon(
+                                  Icons.check_rounded,
+                                  size: 12,
+                                  color: Colors.white,
+                                )
                               : null,
                         ),
                         const SizedBox(width: 10),
@@ -6280,37 +6739,46 @@ class _AdminStreetsAndRoutesScreenState
                                 : AppColors.accent.withValues(alpha: 0.07),
                             borderRadius: BorderRadius.circular(6),
                           ),
-                          child: Icon(Icons.fastfood_rounded,
-                              size: 16,
-                              color: isSelected
-                                  ? AppColors.accent
-                                  : AppColors.textMuted),
+                          child: Icon(
+                            Icons.fastfood_rounded,
+                            size: 16,
+                            color: isSelected
+                                ? AppColors.accent
+                                : AppColors.textMuted,
+                          ),
                         ),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
                             item.name,
                             style: GoogleFonts.poppins(
-                                fontSize: 13,
-                                fontWeight: isSelected
-                                    ? FontWeight.w600
-                                    : FontWeight.w400,
-                                color: isSelected
-                                    ? AppColors.textPrimary
-                                    : AppColors.textMuted),
+                              fontSize: 13,
+                              fontWeight: isSelected
+                                  ? FontWeight.w600
+                                  : FontWeight.w400,
+                              color: isSelected
+                                  ? AppColors.textPrimary
+                                  : AppColors.textMuted,
+                            ),
                           ),
                         ),
                         if (!item.isAvailable)
                           Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 6, vertical: 2),
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
                             decoration: BoxDecoration(
                               color: Colors.red.withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(6),
                             ),
-                            child: Text('Unavailable',
-                                style: GoogleFonts.poppins(
-                                    fontSize: 9, color: Colors.red)),
+                            child: Text(
+                              'Unavailable',
+                              style: GoogleFonts.poppins(
+                                fontSize: 9,
+                                color: Colors.red,
+                              ),
+                            ),
                           ),
                       ],
                     ),
@@ -6337,33 +6805,41 @@ class _AdminStreetsAndRoutesScreenState
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: AppColors.card,
-        shape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text('Delete Item?',
-            style: GoogleFonts.poppins(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary)),
-        content: Text('Delete "${item.name}" from the menu?',
-            style: GoogleFonts.poppins(
-                fontSize: 14, color: AppColors.textMuted)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text(
+          'Delete Item?',
+          style: GoogleFonts.poppins(
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        content: Text(
+          'Delete "${item.name}" from the menu?',
+          style: GoogleFonts.poppins(fontSize: 14, color: AppColors.textMuted),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: Text('Cancel',
-                style:
-                    GoogleFonts.poppins(color: AppColors.textMuted)),
+            child: Text(
+              'Cancel',
+              style: GoogleFonts.poppins(color: AppColors.textMuted),
+            ),
           ),
           Container(
             decoration: BoxDecoration(
-                color: Colors.red,
-                borderRadius: BorderRadius.circular(10)),
+              color: Colors.red,
+              borderRadius: BorderRadius.circular(10),
+            ),
             child: TextButton(
               onPressed: () => Navigator.pop(context, true),
-              child: Text('Delete',
-                  style: GoogleFonts.poppins(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w600)),
+              child: Text(
+                'Delete',
+                style: GoogleFonts.poppins(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ),
           ),
         ],
@@ -6375,25 +6851,24 @@ class _AdminStreetsAndRoutesScreenState
   //  MAP PICKER DIALOG
   // ══════════════════════════════════════════════════════
 
-  void _showMapPickerDialog(StateSetter setDialogState,
-      {LatLng? initial}) {
+  void _showMapPickerDialog(StateSetter setDialogState, {LatLng? initial}) {
     final existingLat = double.tryParse(_latController.text.trim());
     final existingLng = double.tryParse(_lngController.text.trim());
-    final saved = (existingLat != null &&
+    final saved =
+        (existingLat != null &&
             existingLng != null &&
             existingLat != 0 &&
             existingLng != 0)
         ? LatLng(existingLat, existingLng)
         : null;
-    LatLng pickedLocation =
-        initial ?? saved ?? const LatLng(24.8607, 67.0011);
-    String pickedAddress =
-        initial != null ? _locationSearchController.text.trim() : '';
+    LatLng pickedLocation = initial ?? saved ?? const LatLng(24.8607, 67.0011);
+    String pickedAddress = initial != null
+        ? _locationSearchController.text.trim()
+        : '';
     bool isFetchingAddress = false;
     final MapController mapController = MapController();
 
-    Future<void> reverseGeocode(
-        LatLng latlng, StateSetter setMapState) async {
+    Future<void> reverseGeocode(LatLng latlng, StateSetter setMapState) async {
       setMapState(() => isFetchingAddress = true);
       try {
         final uri = Uri.parse(
@@ -6401,10 +6876,13 @@ class _AdminStreetsAndRoutesScreenState
           '?lat=${latlng.latitude}&lon=${latlng.longitude}'
           '&format=json',
         );
-        final response = await http.get(uri, headers: {
-          'User-Agent': 'WhippyBoisAdminApp/1.0',
-          'Accept-Language': 'en',
-        });
+        final response = await http.get(
+          uri,
+          headers: {
+            'User-Agent': 'WhippyBoisAdminApp/1.0',
+            'Accept-Language': 'en',
+          },
+        );
         if (response.statusCode == 200) {
           final data = jsonDecode(response.body);
           setMapState(() {
@@ -6431,7 +6909,9 @@ class _AdminStreetsAndRoutesScreenState
             decoration: BoxDecoration(
               color: const Color(0xFF0A0F1E),
               borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: AppColors.accent.withValues(alpha: 0.4)),
+              border: Border.all(
+                color: AppColors.accent.withValues(alpha: 0.4),
+              ),
             ),
             child: Column(
               children: [
@@ -6445,9 +6925,9 @@ class _AdminStreetsAndRoutesScreenState
                       ],
                     ),
                     borderRadius: const BorderRadius.vertical(
-                        top: Radius.circular(24)),
-                    border: Border(
-                        bottom: BorderSide(color: AppColors.border)),
+                      top: Radius.circular(24),
+                    ),
+                    border: Border(bottom: BorderSide(color: AppColors.border)),
                   ),
                   child: Row(
                     children: [
@@ -6459,30 +6939,41 @@ class _AdminStreetsAndRoutesScreenState
                           ),
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: const Icon(Icons.map_rounded,
-                            color: Colors.white, size: 18),
+                        child: const Icon(
+                          Icons.map_rounded,
+                          color: Colors.white,
+                          size: 18,
+                        ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('Pick Location on Map',
-                                style: GoogleFonts.poppins(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.textPrimary)),
-                            Text('Tap anywhere on the map to drop a pin',
-                                style: GoogleFonts.poppins(
-                                    fontSize: 11,
-                                    color: AppColors.textMuted)),
+                            Text(
+                              'Pick Location on Map',
+                              style: GoogleFonts.poppins(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                            Text(
+                              'Tap anywhere on the map to drop a pin',
+                              style: GoogleFonts.poppins(
+                                fontSize: 11,
+                                color: AppColors.textMuted,
+                              ),
+                            ),
                           ],
                         ),
                       ),
                       IconButton(
                         onPressed: () => Navigator.pop(ctx),
-                        icon: const Icon(Icons.close_rounded,
-                            color: AppColors.textMuted),
+                        icon: const Icon(
+                          Icons.close_rounded,
+                          color: AppColors.textMuted,
+                        ),
                       ),
                     ],
                   ),
@@ -6525,21 +7016,24 @@ class _AdminStreetsAndRoutesScreenState
                                         shape: BoxShape.circle,
                                         boxShadow: [
                                           BoxShadow(
-                                            color: AppColors.accent
-                                                .withValues(alpha: 0.55),
+                                            color: AppColors.accent.withValues(
+                                              alpha: 0.55,
+                                            ),
                                             blurRadius: 14,
                                           ),
                                         ],
                                       ),
                                       child: const Icon(
-                                          Icons.location_on_rounded,
-                                          color: Colors.white,
-                                          size: 18),
+                                        Icons.location_on_rounded,
+                                        color: Colors.white,
+                                        size: 18,
+                                      ),
                                     ),
                                     Container(
-                                        width: 2,
-                                        height: 12,
-                                        color: AppColors.accent),
+                                      width: 2,
+                                      height: 12,
+                                      color: AppColors.accent,
+                                    ),
                                   ],
                                 ),
                               ),
@@ -6555,7 +7049,9 @@ class _AdminStreetsAndRoutesScreenState
                           child: Center(
                             child: Container(
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 14, vertical: 7),
+                                horizontal: 14,
+                                vertical: 7,
+                              ),
                               decoration: BoxDecoration(
                                 color: Colors.black.withValues(alpha: 0.65),
                                 borderRadius: BorderRadius.circular(20),
@@ -6563,13 +7059,19 @@ class _AdminStreetsAndRoutesScreenState
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  const Icon(Icons.touch_app_rounded,
-                                      color: Colors.white70, size: 14),
+                                  const Icon(
+                                    Icons.touch_app_rounded,
+                                    color: Colors.white70,
+                                    size: 14,
+                                  ),
                                   const SizedBox(width: 6),
-                                  Text('Tap the map to drop a pin',
-                                      style: GoogleFonts.poppins(
-                                          fontSize: 11,
-                                          color: Colors.white70)),
+                                  Text(
+                                    'Tap the map to drop a pin',
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 11,
+                                      color: Colors.white70,
+                                    ),
+                                  ),
                                 ],
                               ),
                             ),
@@ -6581,11 +7083,17 @@ class _AdminStreetsAndRoutesScreenState
                         bottom: 0,
                         child: Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 3),
+                            horizontal: 10,
+                            vertical: 3,
+                          ),
                           color: Colors.black54,
-                          child: Text('© OpenStreetMap contributors',
-                              style: GoogleFonts.poppins(
-                                  fontSize: 9, color: Colors.white54)),
+                          child: Text(
+                            '© OpenStreetMap contributors',
+                            style: GoogleFonts.poppins(
+                              fontSize: 9,
+                              color: Colors.white54,
+                            ),
+                          ),
                         ),
                       ),
                     ],
@@ -6596,9 +7104,9 @@ class _AdminStreetsAndRoutesScreenState
                   decoration: BoxDecoration(
                     color: const Color(0xFF0D1824),
                     borderRadius: const BorderRadius.vertical(
-                        bottom: Radius.circular(24)),
-                    border: Border(
-                        top: BorderSide(color: AppColors.border)),
+                      bottom: Radius.circular(24),
+                    ),
+                    border: Border(top: BorderSide(color: AppColors.border)),
                   ),
                   child: Row(
                     children: [
@@ -6607,46 +7115,65 @@ class _AdminStreetsAndRoutesScreenState
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Row(children: [
-                              const Icon(Icons.pin_drop_rounded,
-                                  color: AppColors.accent, size: 14),
-                              const SizedBox(width: 6),
-                              Text(
-                                '${pickedLocation.latitude.toStringAsFixed(6)},  '
-                                '${pickedLocation.longitude.toStringAsFixed(6)}',
-                                style: GoogleFonts.poppins(
+                            Row(
+                              children: [
+                                const Icon(
+                                  Icons.pin_drop_rounded,
+                                  color: AppColors.accent,
+                                  size: 14,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  '${pickedLocation.latitude.toStringAsFixed(6)},  '
+                                  '${pickedLocation.longitude.toStringAsFixed(6)}',
+                                  style: GoogleFonts.poppins(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w700,
-                                    color: AppColors.accent),
-                              ),
-                            ]),
+                                    color: AppColors.accent,
+                                  ),
+                                ),
+                              ],
+                            ),
                             const SizedBox(height: 4),
                             if (isFetchingAddress)
-                              Row(children: [
-                                SizedBox(
+                              Row(
+                                children: [
+                                  SizedBox(
                                     width: 12,
                                     height: 12,
                                     child: CircularProgressIndicator(
-                                        color: AppColors.textMuted,
-                                        strokeWidth: 1.5)),
-                                const SizedBox(width: 8),
-                                Text('Getting address...',
+                                      color: AppColors.textMuted,
+                                      strokeWidth: 1.5,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    'Getting address...',
                                     style: GoogleFonts.poppins(
-                                        fontSize: 11,
-                                        color: AppColors.textMuted)),
-                              ])
+                                      fontSize: 11,
+                                      color: AppColors.textMuted,
+                                    ),
+                                  ),
+                                ],
+                              )
                             else if (pickedAddress.isNotEmpty)
-                              Text(pickedAddress,
-                                  style: GoogleFonts.poppins(
-                                      fontSize: 11,
-                                      color: AppColors.textMuted),
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis)
+                              Text(
+                                pickedAddress,
+                                style: GoogleFonts.poppins(
+                                  fontSize: 11,
+                                  color: AppColors.textMuted,
+                                ),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              )
                             else
-                              Text('Tap the map to pick a location',
-                                  style: GoogleFonts.poppins(
-                                      fontSize: 11,
-                                      color: AppColors.textMuted)),
+                              Text(
+                                'Tap the map to pick a location',
+                                style: GoogleFonts.poppins(
+                                  fontSize: 11,
+                                  color: AppColors.textMuted,
+                                ),
+                              ),
                           ],
                         ),
                       ),
@@ -6661,23 +7188,21 @@ class _AdminStreetsAndRoutesScreenState
                                     _locationSearchController.text =
                                         pickedAddress;
                                   }
-                                  if (_streetNameController.text.trim().isEmpty) {
+                                  if (_streetNameController.text
+                                      .trim()
+                                      .isEmpty) {
                                     _streetNameController.text =
-                                        parts.isNotEmpty
-                                            ? parts[0].trim()
-                                            : '';
+                                        parts.isNotEmpty ? parts[0].trim() : '';
                                   }
                                   if (_areaController.text.trim().isEmpty) {
-                                    _areaController.text =
-                                        parts.length > 1
-                                            ? parts[1].trim()
-                                            : '';
+                                    _areaController.text = parts.length > 1
+                                        ? parts[1].trim()
+                                        : '';
                                   }
                                   if (_cityController.text.trim().isEmpty) {
-                                    _cityController.text =
-                                        parts.length > 2
-                                            ? parts[2].trim()
-                                            : '';
+                                    _cityController.text = parts.length > 2
+                                        ? parts[2].trim()
+                                        : '';
                                   }
                                   _latController.text = pickedLocation.latitude
                                       .toStringAsFixed(7);
@@ -6691,35 +7216,39 @@ class _AdminStreetsAndRoutesScreenState
                               },
                         child: Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 22, vertical: 13),
+                            horizontal: 22,
+                            vertical: 13,
+                          ),
                           decoration: BoxDecoration(
                             gradient: isFetchingAddress
                                 ? null
-                                : const LinearGradient(colors: [
-                                    AppColors.accent,
-                                    AppColors.blue
-                                  ]),
-                            color: isFetchingAddress
-                                ? AppColors.border
-                                : null,
+                                : const LinearGradient(
+                                    colors: [AppColors.accent, AppColors.blue],
+                                  ),
+                            color: isFetchingAddress ? AppColors.border : null,
                             borderRadius: BorderRadius.circular(14),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.check_circle_rounded,
+                              Icon(
+                                Icons.check_circle_rounded,
+                                color: isFetchingAddress
+                                    ? AppColors.textMuted
+                                    : Colors.white,
+                                size: 16,
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                'Use This Location',
+                                style: GoogleFonts.poppins(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
                                   color: isFetchingAddress
                                       ? AppColors.textMuted
                                       : Colors.white,
-                                  size: 16),
-                              const SizedBox(width: 8),
-                              Text('Use This Location',
-                                  style: GoogleFonts.poppins(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w700,
-                                      color: isFetchingAddress
-                                          ? AppColors.textMuted
-                                          : Colors.white)),
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -6745,32 +7274,40 @@ class _AdminStreetsAndRoutesScreenState
       children: [
         Row(
           children: [
-            const Icon(Icons.travel_explore_rounded,
-                color: AppColors.accent, size: 15),
+            const Icon(
+              Icons.travel_explore_rounded,
+              color: AppColors.accent,
+              size: 15,
+            ),
             const SizedBox(width: 6),
-            Text('Search Address / Location',
-                style: GoogleFonts.poppins(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.accent)),
+            Text(
+              'Search Address / Location',
+              style: GoogleFonts.poppins(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: AppColors.accent,
+              ),
+            ),
             const SizedBox(width: 6),
             Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
                 color: Colors.green.withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(6),
               ),
-              child: Text('Free · Worldwide',
-                  style: GoogleFonts.poppins(
-                      fontSize: 9, color: Colors.green)),
+              child: Text(
+                'Free · Worldwide',
+                style: GoogleFonts.poppins(fontSize: 9, color: Colors.green),
+              ),
             ),
             const Spacer(),
             GestureDetector(
               onTap: () => _showMapPickerDialog(setDialogState),
               child: Container(
                 padding: const EdgeInsets.symmetric(
-                    horizontal: 10, vertical: 5),
+                  horizontal: 10,
+                  vertical: 5,
+                ),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
                     colors: [Color(0xFF1a6b3a), Color(0xFF22943f)],
@@ -6780,14 +7317,20 @@ class _AdminStreetsAndRoutesScreenState
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.map_rounded,
-                        color: Colors.white, size: 13),
+                    const Icon(
+                      Icons.map_rounded,
+                      color: Colors.white,
+                      size: 13,
+                    ),
                     const SizedBox(width: 5),
-                    Text('Pick on Map',
-                        style: GoogleFonts.poppins(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.white)),
+                    Text(
+                      'Pick on Map',
+                      style: GoogleFonts.poppins(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -6804,7 +7347,9 @@ class _AdminStreetsAndRoutesScreenState
           child: TextFormField(
             controller: _locationSearchController,
             style: GoogleFonts.poppins(
-                color: AppColors.textPrimary, fontSize: 14),
+              color: AppColors.textPrimary,
+              fontSize: 14,
+            ),
             onChanged: (v) => _onLocationSearchChanged(v, setDialogState),
             decoration: InputDecoration(
               prefixIcon: _isSearchingLocation
@@ -6814,20 +7359,30 @@ class _AdminStreetsAndRoutesScreenState
                         width: 16,
                         height: 16,
                         child: CircularProgressIndicator(
-                            color: AppColors.accent, strokeWidth: 2),
+                          color: AppColors.accent,
+                          strokeWidth: 2,
+                        ),
                       ),
                     )
-                  : const Icon(Icons.search_rounded,
-                      color: AppColors.accent, size: 20),
+                  : const Icon(
+                      Icons.search_rounded,
+                      color: AppColors.accent,
+                      size: 20,
+                    ),
               hintText: 'e.g. Tariq Road Karachi  or  Oxford Street London',
               hintStyle: GoogleFonts.poppins(
-                  color: AppColors.textMuted, fontSize: 12),
+                color: AppColors.textMuted,
+                fontSize: 12,
+              ),
               border: InputBorder.none,
               contentPadding: const EdgeInsets.symmetric(vertical: 14),
               suffixIcon: _locationSearchController.text.isNotEmpty
                   ? IconButton(
-                      icon: const Icon(Icons.clear_rounded,
-                          color: AppColors.textMuted, size: 16),
+                      icon: const Icon(
+                        Icons.clear_rounded,
+                        color: AppColors.textMuted,
+                        size: 16,
+                      ),
                       onPressed: () {
                         setDialogState(() {
                           _locationSearchController.clear();
@@ -6847,49 +7402,61 @@ class _AdminStreetsAndRoutesScreenState
             decoration: BoxDecoration(
               color: const Color(0xFF0D1824),
               borderRadius: BorderRadius.circular(12),
-              border:
-                  Border.all(color: AppColors.accent.withValues(alpha: 0.3)),
+              border: Border.all(
+                color: AppColors.accent.withValues(alpha: 0.3),
+              ),
             ),
             child: ListView.separated(
               shrinkWrap: true,
               padding: const EdgeInsets.symmetric(vertical: 6),
               itemCount: _nominatimResults.length,
               separatorBuilder: (_, __) => Divider(
-                  height: 1, color: AppColors.border.withValues(alpha: 0.5)),
+                height: 1,
+                color: AppColors.border.withValues(alpha: 0.5),
+              ),
               itemBuilder: (context, i) {
                 final r = _nominatimResults[i];
                 return Material(
                   color: Colors.transparent,
                   child: InkWell(
-                    onTap: () =>
-                        _selectNominatimResult(r, setDialogState),
+                    onTap: () => _selectNominatimResult(r, setDialogState),
                     borderRadius: BorderRadius.circular(10),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 10),
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
                       child: Row(
                         children: [
-                          const Icon(Icons.location_on_rounded,
-                              color: AppColors.accent, size: 16),
+                          const Icon(
+                            Icons.location_on_rounded,
+                            color: AppColors.accent,
+                            size: 16,
+                          ),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Column(
-                              crossAxisAlignment:
-                                  CrossAxisAlignment.start,
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(r.shortName,
-                                    style: GoogleFonts.poppins(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w600,
-                                        color: AppColors.textPrimary),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis),
-                                Text(r.displayName,
-                                    style: GoogleFonts.poppins(
-                                        fontSize: 10,
-                                        color: AppColors.textMuted),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis),
+                                Text(
+                                  r.shortName,
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                Text(
+                                  r.displayName,
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 10,
+                                    color: AppColors.textMuted,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ],
                             ),
                           ),
@@ -6905,14 +7472,19 @@ class _AdminStreetsAndRoutesScreenState
         const SizedBox(height: 6),
         Row(
           children: [
-            const Icon(Icons.info_outline_rounded,
-                size: 11, color: AppColors.textMuted),
+            const Icon(
+              Icons.info_outline_rounded,
+              size: 11,
+              color: AppColors.textMuted,
+            ),
             const SizedBox(width: 4),
             Expanded(
               child: Text(
                 'Type at least 3 characters • Select a result to auto-fill • or use Pick on Map',
                 style: GoogleFonts.poppins(
-                    fontSize: 10, color: AppColors.textMuted),
+                  fontSize: 10,
+                  color: AppColors.textMuted,
+                ),
               ),
             ),
           ],
@@ -6930,26 +7502,34 @@ class _AdminStreetsAndRoutesScreenState
       builder: (context) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
           backgroundColor: AppColors.card,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+          ),
           title: Row(
             children: [
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: const BoxDecoration(
                   gradient: LinearGradient(
-                      colors: [AppColors.accent, AppColors.blue]),
+                    colors: [AppColors.accent, AppColors.blue],
+                  ),
                   borderRadius: BorderRadius.all(Radius.circular(12)),
                 ),
-                child: const Icon(Icons.add_road_rounded,
-                    color: Colors.white, size: 20),
+                child: const Icon(
+                  Icons.add_road_rounded,
+                  color: Colors.white,
+                  size: 20,
+                ),
               ),
               const SizedBox(width: 12),
-              Text('Add New Street',
-                  style: GoogleFonts.poppins(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary)),
+              Text(
+                'Add New Street',
+                style: GoogleFonts.poppins(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
             ],
           ),
           content: Container(
@@ -6961,51 +7541,65 @@ class _AdminStreetsAndRoutesScreenState
                 children: [
                   _buildLocationSearchField(setDialogState),
                   const SizedBox(height: 16),
-                  Row(children: [
-                    Expanded(child: Divider(color: AppColors.border)),
-                    Padding(
-                        padding:
-                            const EdgeInsets.symmetric(horizontal: 10),
-                        child: Text('or fill manually',
-                            style: GoogleFonts.poppins(
-                                fontSize: 11,
-                                color: AppColors.textMuted))),
-                    Expanded(child: Divider(color: AppColors.border)),
-                  ]),
+                  Row(
+                    children: [
+                      Expanded(child: Divider(color: AppColors.border)),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        child: Text(
+                          'or fill manually',
+                          style: GoogleFonts.poppins(
+                            fontSize: 11,
+                            color: AppColors.textMuted,
+                          ),
+                        ),
+                      ),
+                      Expanded(child: Divider(color: AppColors.border)),
+                    ],
+                  ),
                   const SizedBox(height: 16),
                   _buildDialogField(
-                      controller: _streetNameController,
-                      label: 'Street Name *',
-                      icon: Icons.streetview_rounded,
-                      hint: 'e.g., Main Street'),
+                    controller: _streetNameController,
+                    label: 'Street Name *',
+                    icon: Icons.streetview_rounded,
+                    hint: 'e.g., Main Street',
+                  ),
                   const SizedBox(height: 14),
                   _buildDialogField(
-                      controller: _areaController,
-                      label: 'Area / District *',
-                      icon: Icons.location_city_rounded,
-                      hint: 'e.g., Downtown'),
+                    controller: _areaController,
+                    label: 'Area / District *',
+                    icon: Icons.location_city_rounded,
+                    hint: 'e.g., Downtown',
+                  ),
                   const SizedBox(height: 14),
                   _buildDialogField(
-                      controller: _cityController,
-                      label: 'City',
-                      icon: Icons.public_rounded,
-                      hint: 'e.g., New York'),
+                    controller: _cityController,
+                    label: 'City',
+                    icon: Icons.public_rounded,
+                    hint: 'e.g., New York',
+                  ),
                   const SizedBox(height: 14),
-                  Row(children: [
-                    Expanded(
+                  Row(
+                    children: [
+                      Expanded(
                         child: _buildDialogField(
-                            controller: _latController,
-                            label: 'Latitude',
-                            icon: Icons.pin_drop_rounded,
-                            hint: '24.8607')),
-                    const SizedBox(width: 10),
-                    Expanded(
+                          controller: _latController,
+                          label: 'Latitude',
+                          icon: Icons.pin_drop_rounded,
+                          hint: '24.8607',
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
                         child: _buildDialogField(
-                            controller: _lngController,
-                            label: 'Longitude',
-                            icon: Icons.pin_drop_rounded,
-                            hint: '67.0011')),
-                  ]),
+                          controller: _lngController,
+                          label: 'Longitude',
+                          icon: Icons.pin_drop_rounded,
+                          hint: '67.0011',
+                        ),
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: 20),
                   Divider(color: AppColors.border),
                   const SizedBox(height: 14),
@@ -7020,14 +7614,16 @@ class _AdminStreetsAndRoutesScreenState
                 _clearDialogControllers();
                 Navigator.pop(context);
               },
-              child: Text('Cancel',
-                  style:
-                      GoogleFonts.poppins(color: AppColors.textMuted)),
+              child: Text(
+                'Cancel',
+                style: GoogleFonts.poppins(color: AppColors.textMuted),
+              ),
             ),
             Container(
               decoration: const BoxDecoration(
                 gradient: LinearGradient(
-                    colors: [AppColors.accent, AppColors.blue]),
+                  colors: [AppColors.accent, AppColors.blue],
+                ),
                 borderRadius: BorderRadius.all(Radius.circular(12)),
               ),
               child: TextButton(
@@ -7037,11 +7633,17 @@ class _AdminStreetsAndRoutesScreenState
                         width: 20,
                         height: 20,
                         child: CircularProgressIndicator(
-                            color: Colors.white, strokeWidth: 2))
-                    : Text('Add Street',
+                          color: Colors.white,
+                          strokeWidth: 2,
+                        ),
+                      )
+                    : Text(
+                        'Add Street',
                         style: GoogleFonts.poppins(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w600)),
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
               ),
             ),
           ],
@@ -7066,26 +7668,34 @@ class _AdminStreetsAndRoutesScreenState
       builder: (context) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
           backgroundColor: AppColors.card,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+          ),
           title: Row(
             children: [
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: const BoxDecoration(
                   gradient: LinearGradient(
-                      colors: [AppColors.blue, AppColors.accent]),
+                    colors: [AppColors.blue, AppColors.accent],
+                  ),
                   borderRadius: BorderRadius.all(Radius.circular(12)),
                 ),
-                child: const Icon(Icons.edit_rounded,
-                    color: Colors.white, size: 20),
+                child: const Icon(
+                  Icons.edit_rounded,
+                  color: Colors.white,
+                  size: 20,
+                ),
               ),
               const SizedBox(width: 12),
-              Text('Edit Street',
-                  style: GoogleFonts.poppins(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary)),
+              Text(
+                'Edit Street',
+                style: GoogleFonts.poppins(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
             ],
           ),
           content: Container(
@@ -7097,46 +7707,60 @@ class _AdminStreetsAndRoutesScreenState
                 children: [
                   _buildLocationSearchField(setDialogState),
                   const SizedBox(height: 16),
-                  Row(children: [
-                    Expanded(child: Divider(color: AppColors.border)),
-                    Padding(
-                        padding:
-                            const EdgeInsets.symmetric(horizontal: 10),
-                        child: Text('or edit manually',
-                            style: GoogleFonts.poppins(
-                                fontSize: 11,
-                                color: AppColors.textMuted))),
-                    Expanded(child: Divider(color: AppColors.border)),
-                  ]),
+                  Row(
+                    children: [
+                      Expanded(child: Divider(color: AppColors.border)),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        child: Text(
+                          'or edit manually',
+                          style: GoogleFonts.poppins(
+                            fontSize: 11,
+                            color: AppColors.textMuted,
+                          ),
+                        ),
+                      ),
+                      Expanded(child: Divider(color: AppColors.border)),
+                    ],
+                  ),
                   const SizedBox(height: 16),
                   _buildDialogField(
-                      controller: _streetNameController,
-                      label: 'Street Name *',
-                      icon: Icons.streetview_rounded),
+                    controller: _streetNameController,
+                    label: 'Street Name *',
+                    icon: Icons.streetview_rounded,
+                  ),
                   const SizedBox(height: 14),
                   _buildDialogField(
-                      controller: _areaController,
-                      label: 'Area / District *',
-                      icon: Icons.location_city_rounded),
+                    controller: _areaController,
+                    label: 'Area / District *',
+                    icon: Icons.location_city_rounded,
+                  ),
                   const SizedBox(height: 14),
                   _buildDialogField(
-                      controller: _cityController,
-                      label: 'City',
-                      icon: Icons.public_rounded),
+                    controller: _cityController,
+                    label: 'City',
+                    icon: Icons.public_rounded,
+                  ),
                   const SizedBox(height: 14),
-                  Row(children: [
-                    Expanded(
+                  Row(
+                    children: [
+                      Expanded(
                         child: _buildDialogField(
-                            controller: _latController,
-                            label: 'Latitude',
-                            icon: Icons.pin_drop_rounded)),
-                    const SizedBox(width: 10),
-                    Expanded(
+                          controller: _latController,
+                          label: 'Latitude',
+                          icon: Icons.pin_drop_rounded,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
                         child: _buildDialogField(
-                            controller: _lngController,
-                            label: 'Longitude',
-                            icon: Icons.pin_drop_rounded)),
-                  ]),
+                          controller: _lngController,
+                          label: 'Longitude',
+                          icon: Icons.pin_drop_rounded,
+                        ),
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: 20),
                   Divider(color: AppColors.border),
                   const SizedBox(height: 14),
@@ -7151,14 +7775,16 @@ class _AdminStreetsAndRoutesScreenState
                 _clearDialogControllers();
                 Navigator.pop(context);
               },
-              child: Text('Cancel',
-                  style:
-                      GoogleFonts.poppins(color: AppColors.textMuted)),
+              child: Text(
+                'Cancel',
+                style: GoogleFonts.poppins(color: AppColors.textMuted),
+              ),
             ),
             Container(
               decoration: const BoxDecoration(
                 gradient: LinearGradient(
-                    colors: [AppColors.blue, AppColors.accent]),
+                  colors: [AppColors.blue, AppColors.accent],
+                ),
                 borderRadius: BorderRadius.all(Radius.circular(12)),
               ),
               child: TextButton(
@@ -7166,9 +7792,11 @@ class _AdminStreetsAndRoutesScreenState
                   final name = _streetNameController.text.trim();
                   final area = _areaController.text.trim();
                   final city = _cityController.text.trim();
-                  final lat = double.tryParse(_latController.text) ??
+                  final lat =
+                      double.tryParse(_latController.text) ??
                       street['coordinates']['lat'];
-                  final lng = double.tryParse(_lngController.text) ??
+                  final lng =
+                      double.tryParse(_lngController.text) ??
                       street['coordinates']['lng'];
                   Navigator.pop(context);
                   _clearDialogControllers();
@@ -7180,10 +7808,13 @@ class _AdminStreetsAndRoutesScreenState
                     'menuItemIds': _selectedMenuItemIds,
                   });
                 },
-                child: Text('Update Street',
-                    style: GoogleFonts.poppins(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w600)),
+                child: Text(
+                  'Update Street',
+                  style: GoogleFonts.poppins(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ),
             ),
           ],
@@ -7197,24 +7828,30 @@ class _AdminStreetsAndRoutesScreenState
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: AppColors.card,
-        shape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         title: Row(
           children: [
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                  color: Colors.red.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(12)),
-              child: const Icon(Icons.warning_rounded,
-                  color: Colors.red, size: 20),
+                color: Colors.red.withValues(alpha: 0.2),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(
+                Icons.warning_rounded,
+                color: Colors.red,
+                size: 20,
+              ),
             ),
             const SizedBox(width: 12),
-            Text('Delete Street',
-                style: GoogleFonts.poppins(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary)),
+            Text(
+              'Delete Street',
+              style: GoogleFonts.poppins(
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              ),
+            ),
           ],
         ),
         content: Container(
@@ -7224,55 +7861,74 @@ class _AdminStreetsAndRoutesScreenState
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Are you sure you want to delete this street?',
-                  style: GoogleFonts.poppins(
-                      fontSize: 14, color: AppColors.textPrimary)),
+              Text(
+                'Are you sure you want to delete this street?',
+                style: GoogleFonts.poppins(
+                  fontSize: 14,
+                  color: AppColors.textPrimary,
+                ),
+              ),
               const SizedBox(height: 10),
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(12)),
+                  color: Colors.black.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(12),
+                ),
                 child: Column(
                   children: [
-                    Text(street['name'],
-                        style: GoogleFonts.poppins(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.red)),
                     Text(
-                        '${street['area']} • ${street['customers']} customers',
-                        style: GoogleFonts.poppins(
-                            fontSize: 12, color: AppColors.textMuted)),
+                      street['name'],
+                      style: GoogleFonts.poppins(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.red,
+                      ),
+                    ),
+                    Text(
+                      '${street['area']} • ${street['customers']} customers',
+                      style: GoogleFonts.poppins(
+                        fontSize: 12,
+                        color: AppColors.textMuted,
+                      ),
+                    ),
                   ],
                 ),
               ),
               const SizedBox(height: 8),
-              Text('This action cannot be undone!',
-                  style: GoogleFonts.poppins(
-                      fontSize: 12,
-                      color: Colors.red,
-                      fontStyle: FontStyle.italic)),
+              Text(
+                'This action cannot be undone!',
+                style: GoogleFonts.poppins(
+                  fontSize: 12,
+                  color: Colors.red,
+                  fontStyle: FontStyle.italic,
+                ),
+              ),
             ],
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: Text('Cancel',
-                style:
-                    GoogleFonts.poppins(color: AppColors.textMuted)),
+            child: Text(
+              'Cancel',
+              style: GoogleFonts.poppins(color: AppColors.textMuted),
+            ),
           ),
           Container(
             decoration: BoxDecoration(
-                color: Colors.red,
-                borderRadius: BorderRadius.circular(12)),
+              color: Colors.red,
+              borderRadius: BorderRadius.circular(12),
+            ),
             child: TextButton(
               onPressed: () => Navigator.pop(context, true),
-              child: Text('Delete',
-                  style: GoogleFonts.poppins(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w600)),
+              child: Text(
+                'Delete',
+                style: GoogleFonts.poppins(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ),
           ),
         ],
@@ -7289,27 +7945,33 @@ class _AdminStreetsAndRoutesScreenState
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: AppColors.card,
-        shape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         title: Row(
           children: [
             Container(
               padding: const EdgeInsets.all(8),
               decoration: const BoxDecoration(
                 gradient: LinearGradient(
-                    colors: [AppColors.accent, AppColors.blue]),
+                  colors: [AppColors.accent, AppColors.blue],
+                ),
                 borderRadius: BorderRadius.all(Radius.circular(12)),
               ),
-              child: const Icon(Icons.notifications_active_rounded,
-                  color: Colors.white, size: 20),
+              child: const Icon(
+                Icons.notifications_active_rounded,
+                color: Colors.white,
+                size: 20,
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: Text('Alert: ${street['name']}',
-                  style: GoogleFonts.poppins(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary)),
+              child: Text(
+                'Alert: ${street['name']}',
+                style: GoogleFonts.poppins(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
             ),
           ],
         ),
@@ -7323,52 +7985,75 @@ class _AdminStreetsAndRoutesScreenState
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                    color: Colors.blue.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(12)),
+                  color: Colors.blue.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(12),
+                ),
                 child: Column(
                   children: [
-                    Row(children: [
-                      const Icon(Icons.people_rounded,
-                          size: 13, color: Colors.blue),
-                      const SizedBox(width: 8),
-                      Text(
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.people_rounded,
+                          size: 13,
+                          color: Colors.blue,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
                           '${street['customers']} customers will be notified',
                           style: GoogleFonts.poppins(
-                              fontSize: 12,
-                              color: AppColors.textPrimary)),
-                    ]),
+                            fontSize: 12,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                      ],
+                    ),
                     const SizedBox(height: 4),
-                    Row(children: [
-                      const Icon(Icons.local_shipping_rounded,
-                          size: 13, color: Colors.green),
-                      const SizedBox(width: 8),
-                      Text(
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.local_shipping_rounded,
+                          size: 13,
+                          color: Colors.green,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
                           '${street['activeDrivers']} active drivers in area',
                           style: GoogleFonts.poppins(
-                              fontSize: 12,
-                              color: AppColors.textPrimary)),
-                    ]),
+                            fontSize: 12,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
               ),
               const SizedBox(height: 14),
-              Text('Message',
-                  style: GoogleFonts.poppins(
-                      fontSize: 12, color: AppColors.textMuted)),
+              Text(
+                'Message',
+                style: GoogleFonts.poppins(
+                  fontSize: 12,
+                  color: AppColors.textMuted,
+                ),
+              ),
               const SizedBox(height: 6),
               Container(
                 decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: AppColors.border)),
+                  color: Colors.black.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.border),
+                ),
                 child: TextFormField(
                   controller: msgController,
                   maxLines: 3,
                   style: GoogleFonts.poppins(
-                      color: AppColors.textPrimary, fontSize: 13),
+                    color: AppColors.textPrimary,
+                    fontSize: 13,
+                  ),
                   decoration: const InputDecoration(
-                      border: InputBorder.none,
-                      contentPadding: EdgeInsets.all(12)),
+                    border: InputBorder.none,
+                    contentPadding: EdgeInsets.all(12),
+                  ),
                 ),
               ),
             ],
@@ -7377,26 +8062,30 @@ class _AdminStreetsAndRoutesScreenState
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: Text('Cancel',
-                style:
-                    GoogleFonts.poppins(color: AppColors.textMuted)),
+            child: Text(
+              'Cancel',
+              style: GoogleFonts.poppins(color: AppColors.textMuted),
+            ),
           ),
           Container(
             decoration: const BoxDecoration(
               gradient: LinearGradient(
-                  colors: [AppColors.accent, AppColors.blue]),
+                colors: [AppColors.accent, AppColors.blue],
+              ),
               borderRadius: BorderRadius.all(Radius.circular(12)),
             ),
             child: TextButton(
               onPressed: () {
                 Navigator.pop(context);
-                _sendNotificationToStreet(
-                    street['id'], msgController.text);
+                _sendNotificationToStreet(street['id'], msgController.text);
               },
-              child: Text('Send Notification',
-                  style: GoogleFonts.poppins(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w600)),
+              child: Text(
+                'Send Notification',
+                style: GoogleFonts.poppins(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ),
           ),
         ],

@@ -5,6 +5,7 @@ import 'package:whippy_bois/auth/notifications.dart';
 import 'package:whippy_bois/customer_app/account_pages.dart';
 import 'package:whippy_bois/utlis/account_deletion.dart';
 import 'package:whippy_bois/utlis/app_theme.dart';
+import 'package:whippy_bois/utlis/customer_push_service.dart';
 import 'package:whippy_bois/utlis/fcm_bootstrap.dart';
 import 'package:whippy_bois/utlis/fcm_sender.dart';
 import 'package:image_picker/image_picker.dart';
@@ -385,6 +386,12 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
           .collection('customers')
           .doc(_customerId)
           .update(updateData);
+
+      // Resolve and persist the street document id for targeted alerts.
+      await CustomerPushService.syncCustomerStreetId(
+        customerId: _customerId!,
+        streetName: _streetController.text.trim(),
+      );
 
       // Update local image URL — upload disabled
       // if (imageUrl != null) {

@@ -5,10 +5,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import 'package:whippy_bois/utlis/app_theme.dart';
+import 'package:whippy_bois/utlis/customer_push_service.dart';
 import 'package:whippy_bois/utlis/fcm_sender.dart';
 import 'package:whippy_bois/web_admin/widgets/admin_shell.dart';
-
-
 
 // ══════════════════════════════════════════════════════
 //  MODELS
@@ -108,12 +107,13 @@ class _AdminNotificationControlScreenState
   StreamSubscription<QuerySnapshot>? _historySub;
 
   // Compose form
-  final TextEditingController _titleCtrl =
-      TextEditingController(text: '🚚 Driver is coming!');
+  final TextEditingController _titleCtrl = TextEditingController(
+    text: '🚚 Driver is coming!',
+  );
   final TextEditingController _bodyCtrl = TextEditingController(
-      text: 'Driver will be in your area soon. Get ready!');
-  final TextEditingController _customTopicCtrl =
-      TextEditingController();
+    text: 'Driver will be in your area soon. Get ready!',
+  );
+  final TextEditingController _customTopicCtrl = TextEditingController();
 
   String _targetType = 'area'; // 'area', 'street', 'all', 'custom'
   String _audience = 'customer'; // 'customer' | 'driver'
@@ -126,23 +126,23 @@ class _AdminNotificationControlScreenState
   final List<Map<String, String>> _templates = [
     {
       'title': '🚚 Driver Coming!',
-      'body': 'Your driver is heading to your area. Be ready!'
+      'body': 'Your driver is heading to your area. Be ready!',
     },
     {
       'title': '📍 Driver Nearby',
-      'body': 'Driver is just 100 meters away. Come outside now!'
+      'body': 'Driver is just 100 meters away. Come outside now!',
     },
     {
       'title': '⏰ Reminder',
-      'body': 'Driver will visit your area today. Don\'t miss it!'
+      'body': 'Driver will visit your area today. Don\'t miss it!',
     },
     {
       'title': '✅ Delivery Update',
-      'body': 'Your area is next on the route. Approx 15 mins!'
+      'body': 'Your area is next on the route. Approx 15 mins!',
     },
     {
       'title': '🔔 Service Alert',
-      'body': 'Driver service available in your area today!'
+      'body': 'Driver service available in your area today!',
     },
   ];
 
@@ -182,8 +182,8 @@ class _AdminNotificationControlScreenState
         final d = doc.data();
         final area = d['area'] as String? ?? 'Unknown';
         final city = d['city'] as String? ?? '';
-        final customers = d['customers'] as int? ??
-            d['customerCount'] as int? ?? 0;
+        final customers =
+            d['customers'] as int? ?? d['customerCount'] as int? ?? 0;
 
         streetList.add({...d, 'id': doc.id});
 
@@ -228,22 +228,25 @@ class _AdminNotificationControlScreenState
         .limit(50)
         .snapshots()
         .listen((snap) {
-      if (!mounted) return;
-      setState(() {
-        // Admin sees ONLY admin-relevant notifications:
-        // - Sent by admin (history: source == admin_notification_control)
-        // - Meant for admin (forAdmin flag / new_booking)
-        // NOT customer-specific alerts (booking updates, proximity, etc.)
-        _notifHistory = snap.docs.where((doc) {
-          final d = doc.data();
-          final isSentByAdmin =
-              d['source'] == 'admin_notification_control';
-          final isForAdmin = d['forAdmin'] == true ||
-              d['type'] == 'new_booking';
-          return isSentByAdmin || isForAdmin;
-        }).map(NotificationRecord.fromFirestore).toList();
-      });
-    });
+          if (!mounted) return;
+          setState(() {
+            // Admin sees ONLY admin-relevant notifications:
+            // - Sent by admin (history: source == admin_notification_control)
+            // - Meant for admin (forAdmin flag / new_booking)
+            // NOT customer-specific alerts (booking updates, proximity, etc.)
+            _notifHistory = snap.docs
+                .where((doc) {
+                  final d = doc.data();
+                  final isSentByAdmin =
+                      d['source'] == 'admin_notification_control';
+                  final isForAdmin =
+                      d['forAdmin'] == true || d['type'] == 'new_booking';
+                  return isSentByAdmin || isForAdmin;
+                })
+                .map(NotificationRecord.fromFirestore)
+                .toList();
+          });
+        });
   }
 
   // ── SEND NOTIFICATION ──
@@ -258,9 +261,7 @@ class _AdminNotificationControlScreenState
     }
 
     if (_audience == 'customer') {
-      if (!_sendToAll &&
-          _targetType == 'area' &&
-          _selectedAreaIds.isEmpty) {
+      if (!_sendToAll && _targetType == 'area' && _selectedAreaIds.isEmpty) {
         _showSnack('Please select at least one area', isError: true);
         return;
       }
@@ -270,8 +271,7 @@ class _AdminNotificationControlScreenState
         return;
       }
 
-      if (_targetType == 'custom' &&
-          _customTopicCtrl.text.trim().isEmpty) {
+      if (_targetType == 'custom' && _customTopicCtrl.text.trim().isEmpty) {
         _showSnack('Please enter a custom topic', isError: true);
         return;
       }
@@ -291,27 +291,47 @@ class _AdminNotificationControlScreenState
       List<String> sentTopics = [];
 
       if (_sendToAll) {
-        // Send to ALL areas
-        for (final area in _areas) {
-          final topic =
-              'area_${area.id.toLowerCase().replaceAll(' ', '_')}';
-          final success = await FcmSender.sendToTopic(
-            topic: topic,
-            title: title,
-            body: body,
-            data: {
-              'type': 'admin_notification',
-              'targetType': 'area',
-              'targetId': area.id,
-              'targetName': area.name,
-              'audience': 'customer',
-            },
-            channelId: 'customer_alerts',
-          );
-          if (success) {
-            totalSent++;
-            totalRecipients += area.customerCount;
-            sentTopics.add(topic);
+        // Direct tokens first — topic-only broadcasts never reached
+        // customers who were not subscribed.
+        final allMap = <String, dynamic>{
+          'type': 'admin_notification',
+          'targetType': 'all',
+          'targetId': 'all',
+          'targetName': 'All Areas',
+          'audience': 'customer',
+        };
+        final delivered = await CustomerPushService.sendToAll(
+          title: title,
+          body: body,
+          data: allMap.map((k, v) => MapEntry(k, v.toString())),
+          inbox: allMap,
+        );
+        if (delivered > 0) {
+          totalSent++;
+          totalRecipients += delivered;
+          sentTopics.add('all_customers');
+        } else {
+          // Fallback: area topics
+          for (final area in _areas) {
+            final topic = 'area_${area.id.toLowerCase().replaceAll(' ', '_')}';
+            final success = await FcmSender.sendToTopic(
+              topic: topic,
+              title: title,
+              body: body,
+              data: {
+                'type': 'admin_notification',
+                'targetType': 'area',
+                'targetId': area.id,
+                'targetName': area.name,
+                'audience': 'customer',
+              },
+              channelId: 'customer_alerts',
+            );
+            if (success) {
+              totalSent++;
+              totalRecipients += area.customerCount;
+              sentTopics.add(topic);
+            }
           }
         }
 
@@ -322,35 +342,53 @@ class _AdminNotificationControlScreenState
           targetId: 'all',
           targetName: 'All Areas',
           recipients: totalRecipients,
-          topic: 'all_areas',
+          topic: sentTopics.isNotEmpty ? sentTopics.join(',') : 'all_areas',
           status: totalSent > 0 ? 'sent' : 'failed',
+          delivery: delivered > 0 ? 'token' : 'topic',
         );
       } else if (_targetType == 'area') {
         // Send to selected areas
         for (final areaId in _selectedAreaIds) {
-          final area = _areas.firstWhere((a) => a.id == areaId,
-              orElse: () => AreaModel(
-                  id: areaId,
-                  name: areaId,
-                  city: '',
-                  customerCount: 0,
-                  isActive: true));
-          final topic =
-              'area_${areaId.toLowerCase().replaceAll(' ', '_')}';
-          final success = await FcmSender.sendToTopic(
-            topic: topic,
+          final area = _areas.firstWhere(
+            (a) => a.id == areaId,
+            orElse: () => AreaModel(
+              id: areaId,
+              name: areaId,
+              city: '',
+              customerCount: 0,
+              isActive: true,
+            ),
+          );
+          final topic = 'area_${areaId.toLowerCase().replaceAll(' ', '_')}';
+          final mapData = {
+            'type': 'admin_notification',
+            'targetType': 'area',
+            'targetId': areaId,
+            'targetName': area.name,
+            'area': area.name,
+            'audience': 'customer',
+          };
+          final delivered = await CustomerPushService.sendToArea(
+            area: area.name,
             title: title,
             body: body,
-            data: {
-              'type': 'admin_notification',
-              'targetType': 'area',
-              'targetId': areaId,
-              'targetName': area.name,
-              'audience': 'customer',
-            },
-            channelId: 'customer_alerts',
+            data: mapData,
+            inbox: mapData,
           );
-          totalRecipients += area.customerCount;
+          var success = delivered > 0;
+          if (!success) {
+            success = await FcmSender.sendToTopic(
+              topic: topic,
+              title: title,
+              body: body,
+              data: mapData,
+              channelId: 'customer_alerts',
+            );
+          }
+          final recipients = delivered > 0
+              ? delivered
+              : (success ? area.customerCount : 0);
+          totalRecipients += recipients;
 
           await _saveNotification(
             title: title,
@@ -358,32 +396,55 @@ class _AdminNotificationControlScreenState
             targetType: 'area',
             targetId: areaId,
             targetName: area.name,
-            recipients: area.customerCount,
+            recipients: recipients,
             topic: topic,
             status: success ? 'sent' : 'failed',
+            area: area.name,
+            delivery: delivered > 0 ? 'token' : 'topic',
           );
           if (success) totalSent++;
         }
       } else if (_targetType == 'street') {
-        final street = _streets
-            .firstWhere((s) => s['id'] == _selectedStreetId);
+        final street = _streets.firstWhere((s) => s['id'] == _selectedStreetId);
         final streetId = street['id'] as String;
         final streetName = street['name'] as String;
+        final streetArea = (street['area'] ?? '').toString();
         final topic = 'street_$streetId';
+        final mapData = {
+          'type': 'admin_notification',
+          'targetType': 'street',
+          'targetId': streetId,
+          'targetName': streetName,
+          'streetId': streetId,
+          'streetName': streetName,
+          'area': streetArea,
+          'audience': 'customer',
+        };
 
-        final success = await FcmSender.sendToTopic(
-          topic: topic,
+        final delivered = await CustomerPushService.sendToStreet(
+          streetId: streetId,
+          streetName: streetName,
           title: title,
           body: body,
-          data: {
-            'type': 'admin_notification',
-            'targetType': 'street',
-            'targetId': streetId,
-            'targetName': streetName,
-            'audience': 'customer',
-          },
-          channelId: 'customer_alerts',
+          data: mapData,
+          inbox: mapData,
         );
+        var success = delivered > 0;
+        if (!success) {
+          success = await FcmSender.sendToTopic(
+            topic: topic,
+            title: title,
+            body: body,
+            data: mapData,
+            channelId: 'customer_alerts',
+          );
+        }
+
+        final streetCustomers = street['customers'];
+        final recipients = delivered > 0
+            ? delivered
+            : (success && streetCustomers is num ? streetCustomers.toInt() : 0);
+        totalRecipients += recipients;
 
         await _saveNotification(
           title: title,
@@ -391,9 +452,13 @@ class _AdminNotificationControlScreenState
           targetType: 'street',
           targetId: streetId,
           targetName: streetName,
-          recipients: street['customers'] ?? 0,
+          recipients: recipients,
           topic: topic,
           status: success ? 'sent' : 'failed',
+          streetId: streetId,
+          streetName: streetName,
+          area: streetArea,
+          delivery: delivered > 0 ? 'token' : 'topic',
         );
         if (success) totalSent++;
       } else if (_targetType == 'custom') {
@@ -427,7 +492,8 @@ class _AdminNotificationControlScreenState
 
       if (totalSent > 0) {
         _showSnack(
-            'Notification sent to $totalSent area(s) — ~$totalRecipients customers');
+          'Notification sent to $totalSent area(s) — ~$totalRecipients customers',
+        );
       } else {
         _showSnack('Failed to send notifications', isError: true);
       }
@@ -479,9 +545,11 @@ class _AdminNotificationControlScreenState
     if (mounted) {
       _titleCtrl.clear();
       _bodyCtrl.clear();
-      _showSnack(success
-          ? 'Sent to ${drivers.size} driver${drivers.size == 1 ? '' : 's'}'
-          : 'Saved for drivers, but push delivery failed');
+      _showSnack(
+        success
+            ? 'Sent to ${drivers.size} driver${drivers.size == 1 ? '' : 's'}'
+            : 'Saved for drivers, but push delivery failed',
+      );
     }
   }
 
@@ -494,6 +562,10 @@ class _AdminNotificationControlScreenState
     required int recipients,
     required String topic,
     required String status,
+    String? streetId,
+    String? streetName,
+    String? area,
+    String? delivery,
   }) async {
     await _firestore.collection('notifications').add({
       'title': title,
@@ -505,11 +577,16 @@ class _AdminNotificationControlScreenState
       'topic': topic,
       'recipientCount': recipients,
       'status': status,
-      'audience': 'customer',
-      'forCustomer': true,
+      'audience': 'admin',
+      'forAdmin': true,
+      'forCustomer': false,
       'forDriver': false,
       'type': 'admin_notification',
       'read': false,
+      if (streetId != null && streetId.isNotEmpty) 'streetId': streetId,
+      if (streetName != null && streetName.isNotEmpty) 'streetName': streetName,
+      if (area != null && area.isNotEmpty) 'area': area,
+      if (delivery != null) 'delivery': delivery,
       'sentAt': FieldValue.serverTimestamp(),
       'createdAt': FieldValue.serverTimestamp(),
       'sentBy': _auth.currentUser?.email ?? 'admin',
@@ -518,15 +595,15 @@ class _AdminNotificationControlScreenState
   }
 
   void _showSnack(String msg, {bool isError = false}) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(msg, style: GoogleFonts.poppins(fontSize: 13)),
-      backgroundColor:
-          isError ? Colors.red.shade700 : Colors.green.shade700,
-      behavior: SnackBarBehavior.floating,
-      shape:
-          RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      margin: const EdgeInsets.all(16),
-    ));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(msg, style: GoogleFonts.poppins(fontSize: 13)),
+        backgroundColor: isError ? Colors.red.shade700 : Colors.green.shade700,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        margin: const EdgeInsets.all(16),
+      ),
+    );
   }
 
   String _timeAgo(DateTime dt) {
@@ -590,14 +667,11 @@ class _AdminNotificationControlScreenState
           Expanded(
             child: _isLoading
                 ? Center(
-                    child: CircularProgressIndicator(
-                        color: AppColors.accent))
+                    child: CircularProgressIndicator(color: AppColors.accent),
+                  )
                 : TabBarView(
                     controller: _tabController,
-                    children: [
-                      _buildSendTab(),
-                      _buildHistoryTab(),
-                    ],
+                    children: [_buildSendTab(), _buildHistoryTab()],
                   ),
           ),
         ],
@@ -623,8 +697,7 @@ class _AdminNotificationControlScreenState
         padding: const EdgeInsets.symmetric(vertical: 14),
         decoration: BoxDecoration(
           gradient: selected
-              ? const LinearGradient(
-                  colors: [AppColors.accent, AppColors.blue])
+              ? const LinearGradient(colors: [AppColors.accent, AppColors.blue])
               : null,
           color: selected ? null : Colors.black.withValues(alpha: 0.2),
           borderRadius: BorderRadius.circular(12),
@@ -635,9 +708,11 @@ class _AdminNotificationControlScreenState
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon,
-                size: 16,
-                color: selected ? Colors.white : AppColors.textMuted),
+            Icon(
+              icon,
+              size: 16,
+              color: selected ? Colors.white : AppColors.textMuted,
+            ),
             const SizedBox(width: 8),
             Text(
               label,
@@ -650,8 +725,7 @@ class _AdminNotificationControlScreenState
             if (badge != null) ...[
               const SizedBox(width: 6),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                 decoration: BoxDecoration(
                   color: selected
                       ? Colors.white.withValues(alpha: 0.25)
@@ -784,11 +858,14 @@ class _AdminNotificationControlScreenState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Send to',
-              style: GoogleFonts.poppins(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textPrimary)),
+          Text(
+            'Send to',
+            style: GoogleFonts.poppins(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textPrimary,
+            ),
+          ),
           const SizedBox(height: 10),
           Row(
             children: [
@@ -827,8 +904,7 @@ class _AdminNotificationControlScreenState
         padding: const EdgeInsets.symmetric(vertical: 12),
         decoration: BoxDecoration(
           gradient: selected
-              ? const LinearGradient(
-                  colors: [AppColors.accent, AppColors.blue])
+              ? const LinearGradient(colors: [AppColors.accent, AppColors.blue])
               : null,
           color: selected ? null : Colors.black.withValues(alpha: 0.2),
           borderRadius: BorderRadius.circular(12),
@@ -839,9 +915,11 @@ class _AdminNotificationControlScreenState
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon,
-                size: 16,
-                color: selected ? Colors.white : AppColors.textMuted),
+            Icon(
+              icon,
+              size: 16,
+              color: selected ? Colors.white : AppColors.textMuted,
+            ),
             const SizedBox(width: 8),
             Text(
               label,
@@ -861,15 +939,17 @@ class _AdminNotificationControlScreenState
     final titleBlock = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Compose Notification',
-            style: GoogleFonts.poppins(
-                fontSize: isNarrow ? 18 : 22,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary)),
+        Text(
+          'Compose Notification',
+          style: GoogleFonts.poppins(
+            fontSize: isNarrow ? 18 : 22,
+            fontWeight: FontWeight.w700,
+            color: AppColors.textPrimary,
+          ),
+        ),
         Text(
           '${_areas.length} areas • $_totalAreaCustomers total customers',
-          style: GoogleFonts.poppins(
-              fontSize: 13, color: AppColors.textMuted),
+          style: GoogleFonts.poppins(fontSize: 13, color: AppColors.textMuted),
         ),
       ],
     );
@@ -878,21 +958,25 @@ class _AdminNotificationControlScreenState
       spacing: 10,
       runSpacing: 8,
       children: [
-        _statBadge(Icons.people_rounded, '$_totalAreaCustomers', 'Reachable',
-            AppColors.accent),
-        _statBadge(Icons.location_city_rounded, '${_areas.length}', 'Areas',
-            AppColors.blue),
+        _statBadge(
+          Icons.people_rounded,
+          '$_totalAreaCustomers',
+          'Reachable',
+          AppColors.accent,
+        ),
+        _statBadge(
+          Icons.location_city_rounded,
+          '${_areas.length}',
+          'Areas',
+          AppColors.blue,
+        ),
       ],
     );
 
     if (isNarrow) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          titleBlock,
-          const SizedBox(height: 12),
-          badges,
-        ],
+        children: [titleBlock, const SizedBox(height: 12), badges],
       );
     }
 
@@ -905,11 +989,9 @@ class _AdminNotificationControlScreenState
     );
   }
 
-  Widget _statBadge(
-      IconData icon, String value, String label, Color color) {
+  Widget _statBadge(IconData icon, String value, String label, Color color) {
     return Container(
-      padding:
-          const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(12),
@@ -923,14 +1005,21 @@ class _AdminNotificationControlScreenState
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(value,
-                  style: GoogleFonts.poppins(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: color)),
-              Text(label,
-                  style: GoogleFonts.poppins(
-                      fontSize: 9, color: AppColors.textMuted)),
+              Text(
+                value,
+                style: GoogleFonts.poppins(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: color,
+                ),
+              ),
+              Text(
+                label,
+                style: GoogleFonts.poppins(
+                  fontSize: 9,
+                  color: AppColors.textMuted,
+                ),
+              ),
             ],
           ),
         ],
@@ -944,14 +1033,20 @@ class _AdminNotificationControlScreenState
       children: [
         Row(
           children: [
-            const Icon(Icons.flash_on_rounded,
-                color: AppColors.accent, size: 16),
+            const Icon(
+              Icons.flash_on_rounded,
+              color: AppColors.accent,
+              size: 16,
+            ),
             const SizedBox(width: 6),
-            Text('Quick Templates',
-                style: GoogleFonts.poppins(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary)),
+            Text(
+              'Quick Templates',
+              style: GoogleFonts.poppins(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary,
+              ),
+            ),
           ],
         ),
         const SizedBox(height: 10),
@@ -961,10 +1056,12 @@ class _AdminNotificationControlScreenState
             if (narrow) {
               return Column(
                 children: _templates
-                    .map((t) => Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: _templateChip(t, fullWidth: true),
-                        ))
+                    .map(
+                      (t) => Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: _templateChip(t, fullWidth: true),
+                      ),
+                    )
                     .toList(),
               );
             }
@@ -972,10 +1069,12 @@ class _AdminNotificationControlScreenState
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: _templates
-                    .map((t) => Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: _templateChip(t),
-                        ))
+                    .map(
+                      (t) => Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: _templateChip(t),
+                      ),
+                    )
                     .toList(),
               ),
             );
@@ -1004,19 +1103,26 @@ class _AdminNotificationControlScreenState
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(t['title']!,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.poppins(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary)),
+            Text(
+              t['title']!,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.poppins(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary,
+              ),
+            ),
             const SizedBox(height: 2),
-            Text(t['body']!,
-                style: GoogleFonts.poppins(
-                    fontSize: 10, color: AppColors.textMuted),
-                maxLines: fullWidth ? 2 : 1,
-                overflow: TextOverflow.ellipsis),
+            Text(
+              t['body']!,
+              style: GoogleFonts.poppins(
+                fontSize: 10,
+                color: AppColors.textMuted,
+              ),
+              maxLines: fullWidth ? 2 : 1,
+              overflow: TextOverflow.ellipsis,
+            ),
           ],
         ),
       ),
@@ -1036,22 +1142,28 @@ class _AdminNotificationControlScreenState
         children: [
           Row(
             children: [
-              const Icon(Icons.edit_rounded,
-                  color: AppColors.accent, size: 16),
+              const Icon(Icons.edit_rounded, color: AppColors.accent, size: 16),
               const SizedBox(width: 8),
-              Text('Message Content',
-                  style: GoogleFonts.poppins(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textPrimary)),
+              Text(
+                'Message Content',
+                style: GoogleFonts.poppins(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 14),
 
           // Title field
-          Text('Notification Title',
-              style: GoogleFonts.poppins(
-                  fontSize: 12, color: AppColors.textMuted)),
+          Text(
+            'Notification Title',
+            style: GoogleFonts.poppins(
+              fontSize: 12,
+              color: AppColors.textMuted,
+            ),
+          ),
           const SizedBox(height: 6),
           _inputField(
             controller: _titleCtrl,
@@ -1061,9 +1173,13 @@ class _AdminNotificationControlScreenState
           const SizedBox(height: 14),
 
           // Body field
-          Text('Message Body',
-              style: GoogleFonts.poppins(
-                  fontSize: 12, color: AppColors.textMuted)),
+          Text(
+            'Message Body',
+            style: GoogleFonts.poppins(
+              fontSize: 12,
+              color: AppColors.textMuted,
+            ),
+          ),
           const SizedBox(height: 6),
           Container(
             decoration: BoxDecoration(
@@ -1076,21 +1192,28 @@ class _AdminNotificationControlScreenState
               maxLines: 4,
               minLines: 3,
               style: GoogleFonts.poppins(
-                  color: AppColors.textPrimary, fontSize: 14),
+                color: AppColors.textPrimary,
+                fontSize: 14,
+              ),
               onChanged: (_) => setState(() {}),
               textAlignVertical: TextAlignVertical.top,
               decoration: InputDecoration(
                 hintText: 'Enter your message here...',
                 hintStyle: GoogleFonts.poppins(
-                    color: AppColors.textMuted, fontSize: 13),
+                  color: AppColors.textMuted,
+                  fontSize: 13,
+                ),
                 prefixIcon: const Align(
                   alignment: Alignment.topCenter,
                   widthFactor: 1.0,
                   heightFactor: 1.0,
                   child: Padding(
                     padding: EdgeInsets.only(top: 14, left: 8, right: 8),
-                    child: Icon(Icons.message_rounded,
-                        color: AppColors.accent, size: 18),
+                    child: Icon(
+                      Icons.message_rounded,
+                      color: AppColors.accent,
+                      size: 18,
+                    ),
                   ),
                 ),
                 prefixIconConstraints: const BoxConstraints(
@@ -1120,14 +1243,20 @@ class _AdminNotificationControlScreenState
         children: [
           Row(
             children: [
-              const Icon(Icons.my_location_rounded,
-                  color: AppColors.blue, size: 16),
+              const Icon(
+                Icons.my_location_rounded,
+                color: AppColors.blue,
+                size: 16,
+              ),
               const SizedBox(width: 8),
-              Text('Target Audience',
-                  style: GoogleFonts.poppins(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textPrimary)),
+              Text(
+                'Target Audience',
+                style: GoogleFonts.poppins(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 14),
@@ -1154,9 +1283,7 @@ class _AdminNotificationControlScreenState
                     width: 22,
                     height: 22,
                     decoration: BoxDecoration(
-                      color: _sendToAll
-                          ? AppColors.accent
-                          : Colors.transparent,
+                      color: _sendToAll ? AppColors.accent : Colors.transparent,
                       borderRadius: BorderRadius.circular(6),
                       border: Border.all(
                         color: _sendToAll
@@ -1166,8 +1293,11 @@ class _AdminNotificationControlScreenState
                       ),
                     ),
                     child: _sendToAll
-                        ? const Icon(Icons.check_rounded,
-                            size: 14, color: Colors.white)
+                        ? const Icon(
+                            Icons.check_rounded,
+                            size: 14,
+                            color: Colors.white,
+                          )
                         : null,
                   ),
                   const SizedBox(width: 12),
@@ -1175,18 +1305,22 @@ class _AdminNotificationControlScreenState
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('🌍 Send to ALL customers',
-                            style: GoogleFonts.poppins(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: _sendToAll
-                                    ? AppColors.textPrimary
-                                    : AppColors.textMuted)),
+                        Text(
+                          '🌍 Send to ALL customers',
+                          style: GoogleFonts.poppins(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: _sendToAll
+                                ? AppColors.textPrimary
+                                : AppColors.textMuted,
+                          ),
+                        ),
                         Text(
                           'Notify all $_totalAreaCustomers customers across ${_areas.length} areas',
                           style: GoogleFonts.poppins(
-                              fontSize: 11,
-                              color: AppColors.textMuted),
+                            fontSize: 11,
+                            color: AppColors.textMuted,
+                          ),
                         ),
                       ],
                     ),
@@ -1194,16 +1328,21 @@ class _AdminNotificationControlScreenState
                   if (_sendToAll)
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 3),
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
                       decoration: BoxDecoration(
                         color: AppColors.accent.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: Text('$_totalAreaCustomers people',
-                          style: GoogleFonts.poppins(
-                              fontSize: 10,
-                              color: AppColors.accent,
-                              fontWeight: FontWeight.w600)),
+                      child: Text(
+                        '$_totalAreaCustomers people',
+                        style: GoogleFonts.poppins(
+                          fontSize: 10,
+                          color: AppColors.accent,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ),
                 ],
               ),
@@ -1250,26 +1389,24 @@ class _AdminNotificationControlScreenState
           decoration: BoxDecoration(
             gradient: isSelected
                 ? const LinearGradient(
-                    colors: [AppColors.accent, AppColors.blue])
+                    colors: [AppColors.accent, AppColors.blue],
+                  )
                 : null,
             color: isSelected ? null : Colors.black.withValues(alpha: 0.2),
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
-              color: isSelected
-                  ? Colors.transparent
-                  : AppColors.border,
+              color: isSelected ? Colors.transparent : AppColors.border,
             ),
           ),
           child: Center(
-            child: Text(label,
-                style: GoogleFonts.poppins(
-                    fontSize: 11,
-                    fontWeight: isSelected
-                        ? FontWeight.w600
-                        : FontWeight.w400,
-                    color: isSelected
-                        ? Colors.white
-                        : AppColors.textMuted)),
+            child: Text(
+              label,
+              style: GoogleFonts.poppins(
+                fontSize: 11,
+                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+                color: isSelected ? Colors.white : AppColors.textMuted,
+              ),
+            ),
           ),
         ),
       ),
@@ -1278,9 +1415,10 @@ class _AdminNotificationControlScreenState
 
   Widget _buildAreaSelector() {
     if (_areas.isEmpty) {
-      return Text('No areas found',
-          style: GoogleFonts.poppins(
-              fontSize: 12, color: AppColors.textMuted));
+      return Text(
+        'No areas found',
+        style: GoogleFonts.poppins(fontSize: 12, color: AppColors.textMuted),
+      );
     }
 
     return Column(
@@ -1288,17 +1426,20 @@ class _AdminNotificationControlScreenState
       children: [
         Row(
           children: [
-            Text('Select Areas (multi-select):',
-                style: GoogleFonts.poppins(
-                    fontSize: 12, color: AppColors.textMuted)),
+            Text(
+              'Select Areas (multi-select):',
+              style: GoogleFonts.poppins(
+                fontSize: 12,
+                color: AppColors.textMuted,
+              ),
+            ),
             const Spacer(),
             GestureDetector(
               onTap: () => setState(() {
                 if (_selectedAreaIds.length == _areas.length) {
                   _selectedAreaIds.clear();
                 } else {
-                  _selectedAreaIds =
-                      _areas.map((a) => a.id).toSet();
+                  _selectedAreaIds = _areas.map((a) => a.id).toSet();
                 }
               }),
               child: Text(
@@ -1306,7 +1447,9 @@ class _AdminNotificationControlScreenState
                     ? 'Deselect all'
                     : 'Select all',
                 style: GoogleFonts.poppins(
-                    fontSize: 11, color: AppColors.accent),
+                  fontSize: 11,
+                  color: AppColors.accent,
+                ),
               ),
             ),
           ],
@@ -1326,7 +1469,9 @@ class _AdminNotificationControlScreenState
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 150),
                 padding: const EdgeInsets.symmetric(
-                    horizontal: 12, vertical: 8),
+                  horizontal: 12,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
                   color: isSelected
                       ? AppColors.accent.withValues(alpha: 0.15)
@@ -1344,27 +1489,34 @@ class _AdminNotificationControlScreenState
                     if (isSelected)
                       Padding(
                         padding: const EdgeInsets.only(right: 5),
-                        child: Icon(Icons.check_rounded,
-                            size: 12,
-                            color: AppColors.accent),
+                        child: Icon(
+                          Icons.check_rounded,
+                          size: 12,
+                          color: AppColors.accent,
+                        ),
                       ),
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(area.name,
-                            style: GoogleFonts.poppins(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: isSelected
-                                    ? AppColors.textPrimary
-                                    : AppColors.textMuted)),
-                        Text('${area.customerCount} customers',
-                            style: GoogleFonts.poppins(
-                                fontSize: 9,
-                                color: isSelected
-                                    ? AppColors.accent
-                                    : AppColors.textMuted
-                                        .withValues(alpha: 0.6))),
+                        Text(
+                          area.name,
+                          style: GoogleFonts.poppins(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: isSelected
+                                ? AppColors.textPrimary
+                                : AppColors.textMuted,
+                          ),
+                        ),
+                        Text(
+                          '${area.customerCount} customers',
+                          style: GoogleFonts.poppins(
+                            fontSize: 9,
+                            color: isSelected
+                                ? AppColors.accent
+                                : AppColors.textMuted.withValues(alpha: 0.6),
+                          ),
+                        ),
                       ],
                     ),
                   ],
@@ -1376,16 +1528,14 @@ class _AdminNotificationControlScreenState
         if (_selectedAreaIds.isNotEmpty) ...[
           const SizedBox(height: 8),
           Container(
-            padding: const EdgeInsets.symmetric(
-                horizontal: 10, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
               color: AppColors.accent.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(8),
             ),
             child: Text(
               '${_selectedAreaIds.length} areas selected • ~${_areas.where((a) => _selectedAreaIds.contains(a.id)).fold(0, (s, a) => s + a.customerCount)} customers',
-              style: GoogleFonts.poppins(
-                  fontSize: 11, color: AppColors.accent),
+              style: GoogleFonts.poppins(fontSize: 11, color: AppColors.accent),
             ),
           ),
         ],
@@ -1395,17 +1545,19 @@ class _AdminNotificationControlScreenState
 
   Widget _buildStreetSelector() {
     if (_streets.isEmpty) {
-      return Text('No streets found',
-          style: GoogleFonts.poppins(
-              fontSize: 12, color: AppColors.textMuted));
+      return Text(
+        'No streets found',
+        style: GoogleFonts.poppins(fontSize: 12, color: AppColors.textMuted),
+      );
     }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Select Street:',
-            style: GoogleFonts.poppins(
-                fontSize: 12, color: AppColors.textMuted)),
+        Text(
+          'Select Street:',
+          style: GoogleFonts.poppins(fontSize: 12, color: AppColors.textMuted),
+        ),
         const SizedBox(height: 8),
         Container(
           decoration: BoxDecoration(
@@ -1418,9 +1570,13 @@ class _AdminNotificationControlScreenState
               value: _selectedStreetId,
               hint: Padding(
                 padding: const EdgeInsets.only(left: 12),
-                child: Text('Choose a street...',
-                    style: GoogleFonts.poppins(
-                        fontSize: 13, color: AppColors.textMuted)),
+                child: Text(
+                  'Choose a street...',
+                  style: GoogleFonts.poppins(
+                    fontSize: 13,
+                    color: AppColors.textMuted,
+                  ),
+                ),
               ),
               isExpanded: true,
               dropdownColor: const Color(0xFF0D1824),
@@ -1431,23 +1587,31 @@ class _AdminNotificationControlScreenState
                   value: street['id'] as String,
                   child: Row(
                     children: [
-                      const Icon(Icons.streetview_rounded,
-                          size: 14, color: AppColors.accent),
+                      const Icon(
+                        Icons.streetview_rounded,
+                        size: 14,
+                        color: AppColors.accent,
+                      ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Text(street['name'] ?? '',
-                                style: GoogleFonts.poppins(
-                                    fontSize: 13,
-                                    color: AppColors.textPrimary)),
                             Text(
-                                '${street['area']} • ${street['customers'] ?? 0} customers',
-                                style: GoogleFonts.poppins(
-                                    fontSize: 10,
-                                    color: AppColors.textMuted)),
+                              street['name'] ?? '',
+                              style: GoogleFonts.poppins(
+                                fontSize: 13,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                            Text(
+                              '${street['area']} • ${street['customers'] ?? 0} customers',
+                              style: GoogleFonts.poppins(
+                                fontSize: 10,
+                                color: AppColors.textMuted,
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -1455,8 +1619,7 @@ class _AdminNotificationControlScreenState
                   ),
                 );
               }).toList(),
-              onChanged: (v) =>
-                  setState(() => _selectedStreetId = v),
+              onChanged: (v) => setState(() => _selectedStreetId = v),
             ),
           ),
         ),
@@ -1468,9 +1631,10 @@ class _AdminNotificationControlScreenState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Custom FCM Topic:',
-            style: GoogleFonts.poppins(
-                fontSize: 12, color: AppColors.textMuted)),
+        Text(
+          'Custom FCM Topic:',
+          style: GoogleFonts.poppins(fontSize: 12, color: AppColors.textMuted),
+        ),
         const SizedBox(height: 6),
         _inputField(
           controller: _customTopicCtrl,
@@ -1480,35 +1644,31 @@ class _AdminNotificationControlScreenState
         const SizedBox(height: 6),
         Text(
           'Customers must be subscribed to this exact topic',
-          style: GoogleFonts.poppins(
-              fontSize: 10, color: AppColors.textMuted),
+          style: GoogleFonts.poppins(fontSize: 10, color: AppColors.textMuted),
         ),
       ],
     );
   }
 
   Widget _buildSendButton() {
-    final canSend = _titleCtrl.text.isNotEmpty &&
+    final canSend =
+        _titleCtrl.text.isNotEmpty &&
         _bodyCtrl.text.isNotEmpty &&
         (_sendToAll ||
             (_targetType == 'area' && _selectedAreaIds.isNotEmpty) ||
             (_targetType == 'street' && _selectedStreetId != null) ||
-            (_targetType == 'custom' &&
-                _customTopicCtrl.text.isNotEmpty));
+            (_targetType == 'custom' && _customTopicCtrl.text.isNotEmpty));
 
     return Container(
       width: double.infinity,
       height: 56,
       decoration: BoxDecoration(
         gradient: canSend
-            ? const LinearGradient(
-                colors: [AppColors.accent, AppColors.blue])
+            ? const LinearGradient(colors: [AppColors.accent, AppColors.blue])
             : null,
         color: canSend ? null : AppColors.card,
         borderRadius: BorderRadius.circular(16),
-        border: canSend
-            ? null
-            : Border.all(color: AppColors.border),
+        border: canSend ? null : Border.all(color: AppColors.border),
         boxShadow: canSend
             ? [
                 BoxShadow(
@@ -1533,14 +1693,19 @@ class _AdminNotificationControlScreenState
                         width: 20,
                         height: 20,
                         child: CircularProgressIndicator(
-                            color: Colors.white, strokeWidth: 2.5),
+                          color: Colors.white,
+                          strokeWidth: 2.5,
+                        ),
                       ),
                       const SizedBox(width: 12),
-                      Text('Sending...',
-                          style: GoogleFonts.poppins(
-                              fontSize: 15,
-                              color: Colors.white,
-                              fontWeight: FontWeight.w600)),
+                      Text(
+                        'Sending...',
+                        style: GoogleFonts.poppins(
+                          fontSize: 15,
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ],
                   )
                 : Row(
@@ -1548,8 +1713,7 @@ class _AdminNotificationControlScreenState
                     children: [
                       Icon(
                         Icons.send_rounded,
-                        color:
-                            canSend ? Colors.white : AppColors.textMuted,
+                        color: canSend ? Colors.white : AppColors.textMuted,
                         size: 20,
                       ),
                       const SizedBox(width: 10),
@@ -1558,11 +1722,10 @@ class _AdminNotificationControlScreenState
                             ? 'Send Notification Now'
                             : 'Fill in all fields to send',
                         style: GoogleFonts.poppins(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                            color: canSend
-                                ? Colors.white
-                                : AppColors.textMuted),
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: canSend ? Colors.white : AppColors.textMuted,
+                        ),
                       ),
                     ],
                   ),
@@ -1587,14 +1750,20 @@ class _AdminNotificationControlScreenState
         children: [
           Row(
             children: [
-              const Icon(Icons.phone_android_rounded,
-                  color: AppColors.accent, size: 15),
+              const Icon(
+                Icons.phone_android_rounded,
+                color: AppColors.accent,
+                size: 15,
+              ),
               const SizedBox(width: 6),
-              Text('Notification Preview',
-                  style: GoogleFonts.poppins(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textPrimary)),
+              Text(
+                'Notification Preview',
+                style: GoogleFonts.poppins(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 12),
@@ -1605,7 +1774,8 @@ class _AdminNotificationControlScreenState
               color: Colors.black.withValues(alpha: 0.3),
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
-                  color: AppColors.border.withValues(alpha: 0.5)),
+                color: AppColors.border.withValues(alpha: 0.5),
+              ),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1615,11 +1785,15 @@ class _AdminNotificationControlScreenState
                   height: 36,
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
-                        colors: [AppColors.accent, AppColors.blue]),
+                      colors: [AppColors.accent, AppColors.blue],
+                    ),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: const Icon(Icons.local_shipping_rounded,
-                      color: Colors.white, size: 18),
+                  child: const Icon(
+                    Icons.local_shipping_rounded,
+                    color: Colors.white,
+                    size: 18,
+                  ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -1631,9 +1805,10 @@ class _AdminNotificationControlScreenState
                             ? 'Notification title...'
                             : _titleCtrl.text,
                         style: GoogleFonts.poppins(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.textPrimary),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -1643,17 +1818,20 @@ class _AdminNotificationControlScreenState
                             ? 'Message body...'
                             : _bodyCtrl.text,
                         style: GoogleFonts.poppins(
-                            fontSize: 11,
-                            color: AppColors.textMuted),
+                          fontSize: 11,
+                          color: AppColors.textMuted,
+                        ),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
                       const SizedBox(height: 4),
-                      Text('WhippyBois • now',
-                          style: GoogleFonts.poppins(
-                              fontSize: 9,
-                              color: AppColors.textMuted
-                                  .withValues(alpha: 0.6))),
+                      Text(
+                        'WhippyBois • now',
+                        style: GoogleFonts.poppins(
+                          fontSize: 9,
+                          color: AppColors.textMuted.withValues(alpha: 0.6),
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -1670,21 +1848,25 @@ class _AdminNotificationControlScreenState
             ),
             child: Column(
               children: [
-                _previewRow(Icons.people_rounded, 'Recipients',
-                    _getRecipientText()),
+                _previewRow(
+                  Icons.people_rounded,
+                  'Recipients',
+                  _getRecipientText(),
+                ),
                 const SizedBox(height: 4),
                 _previewRow(
-                    Icons.topic_rounded,
-                    'FCM Topic',
-                    _sendToAll
-                        ? 'all_areas'
-                        : _targetType == 'area'
-                            ? '${_selectedAreaIds.length} topics'
-                            : _targetType == 'street'
-                                ? 'street_${_selectedStreetId ?? "..."}' .substring(0, 16)
-                                : _customTopicCtrl.text.isEmpty
-                                    ? '...'
-                                    : _customTopicCtrl.text),
+                  Icons.topic_rounded,
+                  'FCM Topic',
+                  _sendToAll
+                      ? 'all_areas'
+                      : _targetType == 'area'
+                      ? '${_selectedAreaIds.length} topics'
+                      : _targetType == 'street'
+                      ? 'street_${_selectedStreetId ?? "..."}'.substring(0, 16)
+                      : _customTopicCtrl.text.isEmpty
+                      ? '...'
+                      : _customTopicCtrl.text,
+                ),
               ],
             ),
           ),
@@ -1702,8 +1884,7 @@ class _AdminNotificationControlScreenState
       return '~$count customers';
     }
     if (_targetType == 'street' && _selectedStreetId != null) {
-      final street = _streets
-          .firstWhere((s) => s['id'] == _selectedStreetId);
+      final street = _streets.firstWhere((s) => s['id'] == _selectedStreetId);
       return '${street['customers'] ?? 0} customers';
     }
     return 'Select target first';
@@ -1714,17 +1895,21 @@ class _AdminNotificationControlScreenState
       children: [
         Icon(icon, size: 11, color: AppColors.textMuted),
         const SizedBox(width: 6),
-        Text('$label: ',
-            style: GoogleFonts.poppins(
-                fontSize: 10, color: AppColors.textMuted)),
+        Text(
+          '$label: ',
+          style: GoogleFonts.poppins(fontSize: 10, color: AppColors.textMuted),
+        ),
         Expanded(
-          child: Text(value,
-              style: GoogleFonts.poppins(
-                  fontSize: 10,
-                  color: AppColors.textPrimary,
-                  fontWeight: FontWeight.w500),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis),
+          child: Text(
+            value,
+            style: GoogleFonts.poppins(
+              fontSize: 10,
+              color: AppColors.textPrimary,
+              fontWeight: FontWeight.w500,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
         ),
       ],
     );
@@ -1736,52 +1921,68 @@ class _AdminNotificationControlScreenState
       children: [
         Row(
           children: [
-            const Icon(Icons.location_city_rounded,
-                color: AppColors.blue, size: 15),
+            const Icon(
+              Icons.location_city_rounded,
+              color: AppColors.blue,
+              size: 15,
+            ),
             const SizedBox(width: 6),
-            Text('Area Overview',
-                style: GoogleFonts.poppins(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary)),
+            Text(
+              'Area Overview',
+              style: GoogleFonts.poppins(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary,
+              ),
+            ),
           ],
         ),
         const SizedBox(height: 10),
         if (_areas.isEmpty)
-          Text('No areas found',
-              style: GoogleFonts.poppins(
-                  fontSize: 12, color: AppColors.textMuted))
+          Text(
+            'No areas found',
+            style: GoogleFonts.poppins(
+              fontSize: 12,
+              color: AppColors.textMuted,
+            ),
+          )
         else
           ..._areas.map((area) {
             final maxCount = _areas.isEmpty
                 ? 1
                 : _areas
-                    .map((a) => a.customerCount)
-                    .reduce((a, b) => a > b ? a : b);
-            final fraction =
-                maxCount == 0 ? 0.0 : area.customerCount / maxCount;
+                      .map((a) => a.customerCount)
+                      .reduce((a, b) => a > b ? a : b);
+            final fraction = maxCount == 0
+                ? 0.0
+                : area.customerCount / maxCount;
             return Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
-                    mainAxisAlignment:
-                        MainAxisAlignment.spaceBetween,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Expanded(
-                        child: Text(area.name,
-                            style: GoogleFonts.poppins(
-                                fontSize: 11,
-                                color: AppColors.textPrimary),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis),
-                      ),
-                      Text('${area.customerCount}',
+                        child: Text(
+                          area.name,
                           style: GoogleFonts.poppins(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.accent)),
+                            fontSize: 11,
+                            color: AppColors.textPrimary,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      Text(
+                        '${area.customerCount}',
+                        style: GoogleFonts.poppins(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.accent,
+                        ),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 4),
@@ -1790,8 +1991,9 @@ class _AdminNotificationControlScreenState
                       Container(
                         height: 5,
                         decoration: BoxDecoration(
-                            color: AppColors.border,
-                            borderRadius: BorderRadius.circular(4)),
+                          color: AppColors.border,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
                       ),
                       FractionallySizedBox(
                         widthFactor: fraction,
@@ -1799,10 +2001,8 @@ class _AdminNotificationControlScreenState
                           height: 5,
                           decoration: BoxDecoration(
                             gradient: const LinearGradient(
-                                colors: [
-                                  AppColors.accent,
-                                  AppColors.blue
-                                ]),
+                              colors: [AppColors.accent, AppColors.blue],
+                            ),
                             borderRadius: BorderRadius.circular(4),
                           ),
                         ),
@@ -1827,19 +2027,27 @@ class _AdminNotificationControlScreenState
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.history_rounded,
-                size: 64,
-                color: AppColors.textMuted.withValues(alpha: 0.25)),
+            Icon(
+              Icons.history_rounded,
+              size: 64,
+              color: AppColors.textMuted.withValues(alpha: 0.25),
+            ),
             const SizedBox(height: 16),
-            Text('No notifications sent yet',
-                style: GoogleFonts.poppins(
-                    fontSize: 15, color: AppColors.textMuted)),
+            Text(
+              'No notifications sent yet',
+              style: GoogleFonts.poppins(
+                fontSize: 15,
+                color: AppColors.textMuted,
+              ),
+            ),
             const SizedBox(height: 6),
-            Text('Sent notifications will appear here',
-                style: GoogleFonts.poppins(
-                    fontSize: 12,
-                    color:
-                        AppColors.textMuted.withValues(alpha: 0.6))),
+            Text(
+              'Sent notifications will appear here',
+              style: GoogleFonts.poppins(
+                fontSize: 12,
+                color: AppColors.textMuted.withValues(alpha: 0.6),
+              ),
+            ),
           ],
         ),
       );
@@ -1851,36 +2059,53 @@ class _AdminNotificationControlScreenState
         return SingleChildScrollView(
           physics: const BouncingScrollPhysics(),
           padding: EdgeInsets.fromLTRB(
-              isNarrow ? 12 : 24, isNarrow ? 12 : 24, isNarrow ? 12 : 24, 24),
+            isNarrow ? 12 : 24,
+            isNarrow ? 12 : 24,
+            isNarrow ? 12 : 24,
+            24,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
                   Expanded(
-                    child: Text('Notification History',
-                        style: GoogleFonts.poppins(
-                            fontSize: isNarrow ? 18 : 20,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.textPrimary)),
+                    child: Text(
+                      'Notification History',
+                      style: GoogleFonts.poppins(
+                        fontSize: isNarrow ? 18 : 20,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
                   ),
                   Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 10, vertical: 4),
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: AppColors.accent.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(20),
                     ),
-                    child: Text('${_notifHistory.length} records',
-                        style: GoogleFonts.poppins(
-                            fontSize: 11, color: AppColors.accent)),
+                    child: Text(
+                      '${_notifHistory.length} records',
+                      style: GoogleFonts.poppins(
+                        fontSize: 11,
+                        color: AppColors.accent,
+                      ),
+                    ),
                   ),
                 ],
               ),
               const SizedBox(height: 6),
-              Text('Last 50 notifications sent',
-                  style: GoogleFonts.poppins(
-                      fontSize: 12, color: AppColors.textMuted)),
+              Text(
+                'Last 50 notifications sent',
+                style: GoogleFonts.poppins(
+                  fontSize: 12,
+                  color: AppColors.textMuted,
+                ),
+              ),
               const SizedBox(height: 16),
               if (isNarrow)
                 ..._notifHistory.map(_buildHistoryCard)
@@ -1895,8 +2120,7 @@ class _AdminNotificationControlScreenState
   }
 
   Widget _buildHistoryCard(NotificationRecord n) {
-    final statusColor =
-        n.status == 'sent' ? Colors.green : Colors.red;
+    final statusColor = n.status == 'sent' ? Colors.green : Colors.red;
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.only(bottom: 10),
@@ -1916,29 +2140,34 @@ class _AdminNotificationControlScreenState
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(n.title,
-                        style: GoogleFonts.poppins(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.textPrimary),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis),
+                    Text(
+                      n.title,
+                      style: GoogleFonts.poppins(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                     if (n.body.isNotEmpty) ...[
                       const SizedBox(height: 4),
-                      Text(n.body,
-                          style: GoogleFonts.poppins(
-                              fontSize: 11,
-                              color: AppColors.textMuted),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis),
+                      Text(
+                        n.body,
+                        style: GoogleFonts.poppins(
+                          fontSize: 11,
+                          color: AppColors.textMuted,
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ],
                   ],
                 ),
               ),
               const SizedBox(width: 8),
               Container(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 8, vertical: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
                   color: statusColor.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(8),
@@ -1957,9 +2186,10 @@ class _AdminNotificationControlScreenState
                     Text(
                       n.status == 'sent' ? 'Sent' : 'Failed',
                       style: GoogleFonts.poppins(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w600,
-                          color: statusColor),
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600,
+                        color: statusColor,
+                      ),
                     ),
                   ],
                 ),
@@ -1975,22 +2205,16 @@ class _AdminNotificationControlScreenState
                 n.targetType == 'all'
                     ? Icons.public_rounded
                     : n.targetType == 'area'
-                        ? Icons.location_city_rounded
-                        : Icons.streetview_rounded,
+                    ? Icons.location_city_rounded
+                    : Icons.streetview_rounded,
                 n.targetName,
               ),
               _historyMetaChip(
                 Icons.people_rounded,
                 '${n.recipientCount} recipients',
               ),
-              _historyMetaChip(
-                Icons.schedule_rounded,
-                _timeAgo(n.sentAt),
-              ),
-              _historyMetaChip(
-                Icons.person_outline_rounded,
-                n.sentBy,
-              ),
+              _historyMetaChip(Icons.schedule_rounded, _timeAgo(n.sentAt)),
+              _historyMetaChip(Icons.person_outline_rounded, n.sentBy),
             ],
           ),
         ],
@@ -2016,7 +2240,9 @@ class _AdminNotificationControlScreenState
             child: Text(
               label,
               style: GoogleFonts.poppins(
-                  fontSize: 10, color: AppColors.textPrimary),
+                fontSize: 10,
+                color: AppColors.textPrimary,
+              ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -2042,22 +2268,17 @@ class _AdminNotificationControlScreenState
               children: [
                 Container(
                   padding: const EdgeInsets.symmetric(
-                      horizontal: 16, vertical: 10),
+                    horizontal: 16,
+                    vertical: 10,
+                  ),
                   color: AppColors.card,
                   child: Row(
                     children: [
-                      SizedBox(
-                          width: 220,
-                          child: _tableHeader('Notification')),
-                      SizedBox(
-                          width: 140, child: _tableHeader('Target')),
-                      SizedBox(
-                          width: 90,
-                          child: _tableHeader('Recipients')),
-                      SizedBox(
-                          width: 90, child: _tableHeader('Status')),
-                      SizedBox(
-                          width: 140, child: _tableHeader('Sent')),
+                      SizedBox(width: 220, child: _tableHeader('Notification')),
+                      SizedBox(width: 140, child: _tableHeader('Target')),
+                      SizedBox(width: 90, child: _tableHeader('Recipients')),
+                      SizedBox(width: 90, child: _tableHeader('Status')),
+                      SizedBox(width: 140, child: _tableHeader('Sent')),
                     ],
                   ),
                 ),
@@ -2066,14 +2287,14 @@ class _AdminNotificationControlScreenState
                   final n = entry.value;
                   return Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 16, vertical: 12),
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
                     decoration: BoxDecoration(
                       color: i % 2 == 0
                           ? AppColors.card
                           : AppColors.card.withValues(alpha: 0.5),
-                      border: Border(
-                        top: BorderSide(color: AppColors.border),
-                      ),
+                      border: Border(top: BorderSide(color: AppColors.border)),
                     ),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -2081,22 +2302,27 @@ class _AdminNotificationControlScreenState
                         SizedBox(
                           width: 220,
                           child: Column(
-                            crossAxisAlignment:
-                                CrossAxisAlignment.start,
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(n.title,
-                                  style: GoogleFonts.poppins(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                      color: AppColors.textPrimary),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis),
-                              Text(n.body,
-                                  style: GoogleFonts.poppins(
-                                      fontSize: 10,
-                                      color: AppColors.textMuted),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis),
+                              Text(
+                                n.title,
+                                style: GoogleFonts.poppins(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.textPrimary,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              Text(
+                                n.body,
+                                style: GoogleFonts.poppins(
+                                  fontSize: 10,
+                                  color: AppColors.textMuted,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ],
                           ),
                         ),
@@ -2108,32 +2334,36 @@ class _AdminNotificationControlScreenState
                                 n.targetType == 'all'
                                     ? Icons.public_rounded
                                     : n.targetType == 'area'
-                                        ? Icons.location_city_rounded
-                                        : Icons.streetview_rounded,
+                                    ? Icons.location_city_rounded
+                                    : Icons.streetview_rounded,
                                 size: 12,
                                 color: AppColors.textMuted,
                               ),
                               const SizedBox(width: 5),
                               Expanded(
-                                child: Text(n.targetName,
-                                    style: GoogleFonts.poppins(
-                                        fontSize: 11,
-                                        color:
-                                            AppColors.textPrimary),
-                                    maxLines: 1,
-                                    overflow:
-                                        TextOverflow.ellipsis),
+                                child: Text(
+                                  n.targetName,
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 11,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
                             ],
                           ),
                         ),
                         SizedBox(
                           width: 90,
-                          child: Text('${n.recipientCount}',
-                              style: GoogleFonts.poppins(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.accent)),
+                          child: Text(
+                            '${n.recipientCount}',
+                            style: GoogleFonts.poppins(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.accent,
+                            ),
+                          ),
                         ),
                         SizedBox(
                           width: 90,
@@ -2141,13 +2371,14 @@ class _AdminNotificationControlScreenState
                             alignment: Alignment.centerLeft,
                             child: Container(
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 7, vertical: 3),
+                                horizontal: 7,
+                                vertical: 3,
+                              ),
                               decoration: BoxDecoration(
                                 color: n.status == 'sent'
                                     ? Colors.green.withValues(alpha: 0.12)
                                     : Colors.red.withValues(alpha: 0.12),
-                                borderRadius:
-                                    BorderRadius.circular(8),
+                                borderRadius: BorderRadius.circular(8),
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
@@ -2155,8 +2386,7 @@ class _AdminNotificationControlScreenState
                                   Icon(
                                     n.status == 'sent'
                                         ? Icons.check_rounded
-                                        : Icons
-                                            .error_outline_rounded,
+                                        : Icons.error_outline_rounded,
                                     size: 10,
                                     color: n.status == 'sent'
                                         ? Colors.green
@@ -2164,15 +2394,14 @@ class _AdminNotificationControlScreenState
                                   ),
                                   const SizedBox(width: 3),
                                   Text(
-                                    n.status == 'sent'
-                                        ? 'Sent'
-                                        : 'Failed',
+                                    n.status == 'sent' ? 'Sent' : 'Failed',
                                     style: GoogleFonts.poppins(
-                                        fontSize: 9,
-                                        fontWeight: FontWeight.w600,
-                                        color: n.status == 'sent'
-                                            ? Colors.green
-                                            : Colors.red),
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.w600,
+                                      color: n.status == 'sent'
+                                          ? Colors.green
+                                          : Colors.red,
+                                    ),
                                   ),
                                 ],
                               ),
@@ -2182,20 +2411,24 @@ class _AdminNotificationControlScreenState
                         SizedBox(
                           width: 140,
                           child: Column(
-                            crossAxisAlignment:
-                                CrossAxisAlignment.start,
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(_timeAgo(n.sentAt),
-                                  style: GoogleFonts.poppins(
-                                      fontSize: 11,
-                                      color:
-                                          AppColors.textPrimary)),
-                              Text(n.sentBy,
-                                  style: GoogleFonts.poppins(
-                                      fontSize: 9,
-                                      color: AppColors.textMuted),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis),
+                              Text(
+                                _timeAgo(n.sentAt),
+                                style: GoogleFonts.poppins(
+                                  fontSize: 11,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                              Text(
+                                n.sentBy,
+                                style: GoogleFonts.poppins(
+                                  fontSize: 9,
+                                  color: AppColors.textMuted,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ],
                           ),
                         ),
@@ -2212,11 +2445,14 @@ class _AdminNotificationControlScreenState
   }
 
   Widget _tableHeader(String label) {
-    return Text(label,
-        style: GoogleFonts.poppins(
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-            color: AppColors.textMuted));
+    return Text(
+      label,
+      style: GoogleFonts.poppins(
+        fontSize: 11,
+        fontWeight: FontWeight.w600,
+        color: AppColors.textMuted,
+      ),
+    );
   }
 
   // ── REUSABLE ──
@@ -2234,18 +2470,17 @@ class _AdminNotificationControlScreenState
       ),
       child: TextField(
         controller: controller,
-        style: GoogleFonts.poppins(
-            color: AppColors.textPrimary, fontSize: 14),
+        style: GoogleFonts.poppins(color: AppColors.textPrimary, fontSize: 14),
         onChanged: (_) => setState(() {}),
         decoration: InputDecoration(
-          prefixIcon:
-              Icon(icon, color: AppColors.accent, size: 18),
+          prefixIcon: Icon(icon, color: AppColors.accent, size: 18),
           hintText: hint,
           hintStyle: GoogleFonts.poppins(
-              color: AppColors.textMuted, fontSize: 13),
+            color: AppColors.textMuted,
+            fontSize: 13,
+          ),
           border: InputBorder.none,
-          contentPadding:
-              const EdgeInsets.symmetric(vertical: 14),
+          contentPadding: const EdgeInsets.symmetric(vertical: 14),
         ),
       ),
     );
