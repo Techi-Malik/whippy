@@ -107,16 +107,31 @@ class CustomerPushService {
   /// One inbox document per recipient. Shared broadcast docs cannot be used:
   /// the customer app only listens on `userId`/`customerId == uid` (plus a
   /// read-only legacy `streetId` fallback), so every alert is fanned out.
+  ///
+  /// Title/body are always injected so an inbox card can never render empty
+  /// (admin callers used to pass a payload map without them).
   static Future<void> _writeInbox(
     List<QueryDocumentSnapshot> docs,
-    Map<String, dynamic> data,
-  ) async {
+    Map<String, dynamic> data, {
+    required String title,
+    required String body,
+  }) async {
+    final inboxData = Map<String, dynamic>.from(data);
+    if ((inboxData['title'] ?? '').toString().trim().isEmpty) {
+      inboxData['title'] = title;
+    }
+    if ((inboxData['body'] ?? '').toString().trim().isEmpty) {
+      inboxData['body'] = body;
+    }
+    if ((inboxData['message'] ?? '').toString().trim().isEmpty) {
+      inboxData['message'] = body;
+    }
     const chunk = 400;
     for (var i = 0; i < docs.length; i += chunk) {
       final batch = _db.batch();
       for (final doc in docs.skip(i).take(chunk)) {
         batch.set(_db.collection('notifications').doc(), {
-          ...data,
+          ...inboxData,
           'userId': doc.id,
           'customerId': doc.id,
           'audience': 'customer',
@@ -180,7 +195,7 @@ class CustomerPushService {
       }
       if (inbox != null) {
         try {
-          await _writeInbox(docs, inbox);
+          await _writeInbox(docs, inbox, title: title, body: body);
         } catch (e) {
           debugPrint('Street inbox error ($streetName): $e');
         }
@@ -214,7 +229,9 @@ class CustomerPushService {
   }) async {
     try {
       final docs = await customersForArea(area);
-      if (inbox != null) await _writeInbox(docs, inbox);
+      if (inbox != null) {
+        await _writeInbox(docs, inbox, title: title, body: body);
+      }
       final sent = await _sendToDocs(
         docs,
         title: title,
@@ -240,7 +257,9 @@ class CustomerPushService {
   }) async {
     try {
       final docs = await allCustomers();
-      if (inbox != null) await _writeInbox(docs, inbox);
+      if (inbox != null) {
+        await _writeInbox(docs, inbox, title: title, body: body);
+      }
       final sent = await _sendToDocs(
         docs,
         title: title,

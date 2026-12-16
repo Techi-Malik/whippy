@@ -74,6 +74,13 @@ const Set<String> _loyaltyTapTypes = {
   'voucher_redeemed',
 };
 
+const Set<String> _driverTapTypes = {
+  'driver_notification',
+  'route_time_slot',
+  'proximity_notification',
+  'driver_coming',
+};
+
 void _routeNotificationTap(Map<String, dynamic> data) {
   final code = (data['code'] ?? '').toString().trim();
   if (code.isNotEmpty) {
@@ -88,6 +95,11 @@ void _routeNotificationTap(Map<String, dynamic> data) {
   final type = (data['type'] ?? '').toString();
   if (_loyaltyTapTypes.contains(type)) {
     requestedCustomerTab.value = 2;
+    return;
+  }
+  // Route/driver alerts are actionable on the home tab (nearby drivers).
+  if (_driverTapTypes.contains(type)) {
+    requestedCustomerTab.value = 0;
   }
 }
 

@@ -1426,6 +1426,11 @@ class NotificationsService {
           if (hiddenIds.contains(doc.id)) continue;
           try {
             final notif = AppNotification.fromGlobalFirestore(doc);
+            // Never render a blank card (old admin fan-out docs were written
+            // without title/body/message).
+            if (notif.title.trim().isEmpty && notif.message.trim().isEmpty) {
+              continue;
+            }
             list.add(readIds.contains(doc.id) ? notif.asRead() : notif);
           } catch (_) {
             // Skip malformed notification docs
@@ -1707,6 +1712,16 @@ class _NotificationsScreenState extends State<NotificationsScreen>
       'voucher_issued',
       'voucher_redeemed',
     };
+    const driverTypes = {
+      'driver_notification',
+      'route_time_slot',
+      'proximity_notification',
+      'driver_coming',
+    };
+    if (driverTypes.contains(n.type)) {
+      CustomerMainScreen.goToTab(context, 0);
+      return;
+    }
     if (loyaltyTypes.contains(n.type)) {
       CustomerMainScreen.goToTab(context, 2);
     }

@@ -7018,6 +7018,19 @@ class _HomeScreenState extends State<HomeScreen>
           if (!mounted) return;
           CustomerMainScreen.goToTab(context, 2);
         });
+        return;
+      }
+      const driverTypes = {
+        'driver_notification',
+        'route_time_slot',
+        'proximity_notification',
+        'driver_coming',
+      };
+      if (driverTypes.contains(type)) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          CustomerMainScreen.goToTab(context, 0);
+        });
       }
       return;
     }

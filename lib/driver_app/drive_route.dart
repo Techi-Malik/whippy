@@ -3199,9 +3199,10 @@ class RouteFirebaseService {
     final notifiedCustomerIds = <String>{};
     for (final street in selectedStreets) {
       final existingSlot = slotByStreet[street.id];
+      Map<String, dynamic>? existingSlotData;
       if (existingSlot != null) {
-        final slotData = existingSlot.data();
-        final oldRouteId = (slotData['routeId'] ?? '').toString();
+        existingSlotData = existingSlot.data();
+        final oldRouteId = (existingSlotData['routeId'] ?? '').toString();
         slotBatch.update(existingSlot.reference, {
           'status': 'active',
           'routeId': routeRef.id,
@@ -3221,10 +3222,20 @@ class RouteFirebaseService {
           );
         }
         slotBatchHasWrites = true;
-        continue;
+
+        // Slots created by older builds (or whose notification failed) have
+        // no notificationSent flag — those are retried here so starting a
+        // route always reaches customers exactly once.
+        if (existingSlotData['notificationSent'] == true) continue;
       }
-      final streetWindow =
-          streetWindows[street.id] ?? {'start': windowStart, 'end': windowEnd};
+      final streetWindow = existingSlotData != null
+          ? {
+              'start': (existingSlotData['windowStart'] ?? windowStart)
+                  .toString(),
+              'end': (existingSlotData['windowEnd'] ?? windowEnd).toString(),
+            }
+          : (streetWindows[street.id] ??
+                {'start': windowStart, 'end': windowEnd});
       final streetStart = streetWindow['start'] ?? windowStart;
       final streetEnd = streetWindow['end'] ?? windowEnd;
       final windowLabel = _windowLabel(streetStart, streetEnd);
@@ -3246,13 +3257,18 @@ class RouteFirebaseService {
       // Skip streets with no new recipients (e.g. a customer whose profile
       // matches two duplicate street docs). This also prevents the topic
       // fallback below from re-broadcasting the same announcement.
-      final streetCustomers = await CustomerPushService.customersForStreet(
-        streetId: street.id,
-        streetName: street.name,
-      );
-      final hasFreshCustomers = streetCustomers.any(
-        (doc) => !notifiedCustomerIds.contains(doc.id),
-      );
+      var hasFreshCustomers = true;
+      try {
+        final streetCustomers = await CustomerPushService.customersForStreet(
+          streetId: street.id,
+          streetName: street.name,
+        );
+        hasFreshCustomers = streetCustomers.any(
+          (doc) => !notifiedCustomerIds.contains(doc.id),
+        );
+      } catch (e) {
+        debugPrint('Route start recipient pre-check error: $e');
+      }
       if (!hasFreshCustomers) continue;
 
       // Direct token fan-out is the primary channel — topic subscription is
@@ -3281,6 +3297,16 @@ class RouteFirebaseService {
       notifCount += delivered > 0
           ? delivered
           : (topicFallback ? street.customerCount : 0);
+
+      // Remember that this slot's customers were actually notified so the
+      // next route start does not send the same announcement again.
+      if (existingSlot != null && (delivered > 0 || topicFallback)) {
+        slotBatch.update(existingSlot.reference, {
+          'notificationSent': true,
+          'notifiedAt': FieldValue.serverTimestamp(),
+        });
+        slotBatchHasWrites = true;
+      }
 
       // Audit record only — each matched customer gets their own inbox doc in
       // _sendRouteStartToCustomerTokens below. audience:'admin' + forAdmin:false

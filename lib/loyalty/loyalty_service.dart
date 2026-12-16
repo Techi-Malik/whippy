@@ -936,6 +936,18 @@ class LoyaltyService {
         data: data,
       );
     }
+    // Track success on the slot so starting the route later does not resend
+    // the same alert. Failed sends stay unflagged and are retried at start.
+    if (delivered > 0 || topicSent) {
+      try {
+        await _db.collection('route_time_slots').doc(slotId).update({
+          'notificationSent': true,
+          'notifiedAt': FieldValue.serverTimestamp(),
+        });
+      } catch (e) {
+        debugPrint('scheduleRoute notification flag error: $e');
+      }
+    }
     await _db.collection('active_routes').doc(routeId).set({
       'totalNotificationsSent': creatingRoute
           ? delivered

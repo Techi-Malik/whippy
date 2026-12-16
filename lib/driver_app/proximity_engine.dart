@@ -6,10 +6,9 @@ import '../utlis/fcm_sender.dart';
 
 /// 100-meter proximity notification.
 ///
-/// Driver ki current location se customer ki last stored location
-/// (currentLocation ya location — jo bhi ho) match hoti hai.
-/// 100m ke andar ho to FCM push jaati hai.
-/// Customer ki app band ho ya khuli — FCM dono me deliver hoti hai.
+/// Sirf un customers ko alert jata hai jo driver ke current active route ki
+/// selected streets par rehte hain — 100m ke andar hone bhar se doosri street
+/// ke customers ko "driver outside" nahi jata.
 class DriverProximityEngine {
   static final _db = FirebaseFirestore.instance;
 
@@ -17,6 +16,9 @@ class DriverProximityEngine {
 
   /// Same customer ko dubara notify hone se 10 min ruk.
   static const Duration _cooldown = Duration(minutes: 10);
+
+  static String _norm(String value) =>
+      value.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
 
   // Customer list 60s cache — baar baar Firestore mat padho
   static List<Map<String, dynamic>> _cachedCustomers = [];
@@ -38,6 +40,32 @@ class DriverProximityEngine {
     return _cachedCustomers;
   }
 
+  /// Streets of the driver's currently active route. Null means "do not send
+  /// proximity alerts" (no active route / not on route).
+  static Future<({Set<String> ids, Set<String> names})?> _activeRouteStreets(
+    String driverId,
+  ) async {
+    final driverSnap = await _db.collection('drivers').doc(driverId).get();
+    final routeId = (driverSnap.data()?['currentRouteId'] ?? '').toString();
+    if (routeId.isEmpty) return null;
+    final routeSnap = await _db.collection('active_routes').doc(routeId).get();
+    if (!routeSnap.exists) return null;
+    final data = routeSnap.data() ?? {};
+    if ((data['status'] ?? '').toString() != 'active') return null;
+    final ids = <String>{};
+    final names = <String>{};
+    for (final value in (data['selectedStreetIds'] as List?) ?? const []) {
+      final id = value.toString().trim();
+      if (id.isNotEmpty) ids.add(id);
+    }
+    for (final value in (data['selectedStreetNames'] as List?) ?? const []) {
+      final name = _norm(value.toString());
+      if (name.isNotEmpty) names.add(name);
+    }
+    if (ids.isEmpty && names.isEmpty) return null;
+    return (ids: ids, names: names);
+  }
+
   static Future<void> checkAndNotify({
     required String driverId,
     required String driverName,
@@ -46,6 +74,9 @@ class DriverProximityEngine {
   }) async {
     if (driverId.isEmpty) return;
     try {
+      final routeStreets = await _activeRouteStreets(driverId);
+      if (routeStreets == null) return;
+
       final customers = await _getCustomers();
       final now = DateTime.now();
 
@@ -53,6 +84,18 @@ class DriverProximityEngine {
         if (d['isActive'] == false) continue;
         final customerId = d['_id'] as String;
         if (customerId == driverId) continue;
+
+        // Only customers on this route's selected streets are eligible.
+        final savedStreetId = (d['streetId'] ?? '').toString().trim();
+        final savedStreetName = _norm(
+          (d['street'] ?? d['streetName'] ?? '').toString(),
+        );
+        final onRoute =
+            (savedStreetId.isNotEmpty &&
+                routeStreets.ids.contains(savedStreetId)) ||
+            (savedStreetName.isNotEmpty &&
+                routeStreets.names.contains(savedStreetName));
+        if (!onRoute) continue;
 
         // Customer ki last stored location — live ya home, jo bhi mile
         GeoPoint? target;
@@ -139,8 +182,7 @@ class DriverProximityEngine {
     final place = streetName.isNotEmpty ? streetName : 'your area';
     const title = '🚨 Driver is right outside!';
     final distanceStr = formatDistance(distanceMeters);
-    final body =
-        '$driverName is $distanceStr from $place. Come outside now!';
+    final body = '$driverName is $distanceStr from $place. Come outside now!';
     final data = <String, String>{
       'type': 'proximity_notification',
       'streetName': streetName,
