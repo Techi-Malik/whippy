@@ -1114,6 +1114,7 @@ class DashboardService {
     await _db.collection('drivers').doc(id).update({
       'location': GeoPoint(lat, lng),
       'currentLocation': GeoPoint(lat, lng),
+      'lastLocationUpdate': FieldValue.serverTimestamp(),
       'lastSeen': FieldValue.serverTimestamp(),
     });
   }

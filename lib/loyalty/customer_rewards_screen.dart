@@ -583,11 +583,18 @@ class _CustomerRewardsScreenState extends State<CustomerRewardsScreen> {
                 .snapshots(),
             builder: (context, customerSnap) {
               final data = customerSnap.data?.data() as Map<String, dynamic>?;
+              final primaryStreetId = stringOf(data?['streetId']);
+              final legacyStreetIds = data?['streetIds'];
+              final singleLegacyStreetId =
+                  legacyStreetIds is Iterable && legacyStreetIds.length == 1
+                  ? stringOf(legacyStreetIds.first)
+                  : '';
               final savedStreetIds = <String>{
-                stringOf(data?['streetId']),
-                if (data?['streetIds'] is Iterable)
-                  ...(data!['streetIds'] as Iterable).map((e) => e.toString()),
-              }..removeWhere((e) => e.isEmpty);
+                if (primaryStreetId.isNotEmpty)
+                  primaryStreetId
+                else if (singleLegacyStreetId.isNotEmpty)
+                  singleLegacyStreetId,
+              };
               final street = stringOf(
                 data?['street'] ?? data?['streetName'],
               ).toLowerCase().trim();

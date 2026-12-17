@@ -6323,6 +6323,7 @@ import 'package:whippy_bois/customer_app/order_screen.dart';
 import 'package:whippy_bois/utlis/app_theme.dart';
 import 'package:whippy_bois/utlis/customer_push_service.dart';
 import 'package:whippy_bois/utlis/fcm_bootstrap.dart';
+import 'package:whippy_bois/utlis/location_freshness.dart';
 
 // ============================================================
 //  CUSTOMER PROXIMITY SERVICE
@@ -6371,34 +6372,29 @@ class CustomerProximityService {
 
       debugPrint('📋 Active routes found: ${routesSnap.docs.length}');
 
-      // Customer's saved street(s) — a driver only counts as "nearby" when
-      // their route actually covers this customer's street.
-      final savedStreetIds = <String>{};
+      // Customer's saved primary street — a driver only counts as "nearby"
+      // when their route actually covers this street. Legacy name matching is
+      // only used when no street id has been saved.
+      var savedStreetId = '';
       var savedStreetName = '';
       final uid = _auth.currentUser?.uid;
       if (uid != null) {
         try {
           final profile = await _db.collection('customers').doc(uid).get();
           final profileData = profile.data() ?? <String, dynamic>{};
-          final ids = profileData['streetIds'];
-          if (ids is Iterable) {
-            savedStreetIds.addAll(
-              ids.map((e) => e.toString().trim()).where((e) => e.isNotEmpty),
+          savedStreetId = CustomerPushService.primaryStreetId(profileData);
+          if (savedStreetId.isEmpty) {
+            savedStreetName = CustomerPushService.normalize(
+              (profileData['street'] ?? profileData['streetName'] ?? '')
+                  .toString(),
             );
           }
-          final singleId = (profileData['streetId'] ?? '').toString().trim();
-          if (singleId.isNotEmpty) savedStreetIds.add(singleId);
-          savedStreetName =
-              (profileData['street'] ?? profileData['streetName'] ?? '')
-                  .toString()
-                  .trim()
-                  .toLowerCase();
         } catch (e) {
           debugPrint('getNearbyDrivers profile error: $e');
         }
       }
       final hasStreetFilter =
-          savedStreetIds.isNotEmpty || savedStreetName.isNotEmpty;
+          savedStreetId.isNotEmpty || savedStreetName.isNotEmpty;
 
       final List<NearbyDriver> nearby = [];
 
@@ -6409,21 +6405,23 @@ class CustomerProximityService {
         debugPrint('🚗 Checking driver: $driverId');
 
         final routeStreetIds = (data['selectedStreetIds'] as List? ?? const [])
-            .map((e) => e.toString())
+            .map((e) => e.toString().trim())
+            .where((e) => e.isNotEmpty)
             .toList();
         final routeStreetNames =
             (data['selectedStreetNames'] as List? ?? const [])
-                .map((e) => e.toString().trim().toLowerCase())
+                .map((e) => CustomerPushService.normalize(e.toString()))
+                .where((e) => e.isNotEmpty)
                 .toList();
 
         // Never show a driver whose route does not cover the customer's
-        // street — otherwise responses get filed against the wrong street.
+        // primary street — otherwise responses get filed against the wrong
+        // street.
         if (hasStreetFilter) {
-          final idMatch = routeStreetIds.any(savedStreetIds.contains);
-          final nameMatch =
-              savedStreetName.isNotEmpty &&
-              routeStreetNames.contains(savedStreetName);
-          if (!idMatch && !nameMatch) continue;
+          final matches = savedStreetId.isNotEmpty
+              ? routeStreetIds.contains(savedStreetId)
+              : routeStreetNames.contains(savedStreetName);
+          if (!matches) continue;
         }
 
         final driverDoc = await _db.collection('drivers').doc(driverId).get();
@@ -6433,6 +6431,13 @@ class CustomerProximityService {
         }
 
         final driverData = driverDoc.data()!;
+
+        // Ignore drivers whose saved location is too old or inaccurate.
+        if (driverData['isOnline'] == false ||
+            !LocationFreshness.isConfirmedCurrent(driverData)) {
+          debugPrint('⚠️ Driver location stale/offline: $driverId');
+          continue;
+        }
 
         GeoPoint? gp;
         if (driverData['currentLocation'] != null) {
@@ -6459,12 +6464,11 @@ class CustomerProximityService {
 
         if (distM <= proximityRadiusMeters) {
           debugPrint('🎯 Driver is within proximity!');
-          // Use the customer's own street from the route (not always the
-          // first one) so "I'm interested" is filed against the right street.
-          var matchedIndex = routeStreetIds.indexWhere(savedStreetIds.contains);
-          if (matchedIndex < 0 && savedStreetName.isNotEmpty) {
-            matchedIndex = routeStreetNames.indexOf(savedStreetName);
-          }
+          // Use the customer's own primary street from the route so
+          // "I'm interested" is filed against the right street.
+          final matchedIndex = savedStreetId.isNotEmpty
+              ? routeStreetIds.indexOf(savedStreetId)
+              : routeStreetNames.indexOf(savedStreetName);
           final streetId =
               matchedIndex >= 0 && matchedIndex < routeStreetIds.length
               ? routeStreetIds[matchedIndex]
@@ -6604,10 +6608,6 @@ class CustomerProximityService {
       if (!userDoc.exists) return;
 
       final data = userDoc.data() ?? {};
-      final streetIds = (data['streetIds'] as List? ?? [])
-          .map((e) => e.toString())
-          .where((e) => e.isNotEmpty)
-          .toList();
       final streetName = (data['street'] as String? ?? '').trim();
 
       // One managed sync: repairs stale streetIds, stores the street's area and
@@ -6615,7 +6615,7 @@ class CustomerProximityService {
       await CustomerPushService.syncCustomerStreetId(
         customerId: uid,
         streetName: streetName,
-        streetId: streetIds.length == 1 ? streetIds.first : '',
+        streetId: CustomerPushService.primaryStreetId(data),
       );
     } catch (e) {
       debugPrint('subscribeToCustomerStreets error: $e');
@@ -6639,7 +6639,7 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late AnimationController _animController;
   late Animation<double> _fadeAnim;
   late Animation<Offset> _slideAnim;
@@ -6649,8 +6649,7 @@ class _HomeScreenState extends State<HomeScreen>
   LatLng? _customerPosition;
   List<NearbyDriver> _nearbyDrivers = [];
   bool _locationGranted = false;
-  bool _isLoadingLocation = true;
-  bool _homeLocHealed = false;
+  bool _requestingLocation = false;
   bool _showMap = false;
 
   bool _showNotificationBanner = false;
@@ -6693,32 +6692,74 @@ class _HomeScreenState extends State<HomeScreen>
       end: Offset.zero,
     ).animate(CurvedAnimation(parent: _animController, curve: Curves.easeOut));
     _animController.forward();
+    WidgetsBinding.instance.addObserver(this);
     _initCustomer();
     _setupFCM();
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed || !mounted) return;
+    if (!LocationConsentService().isGrantEnabled) return;
+    unawaited(_resumeLocationFeatures());
+  }
+
+  Future<void> _resumeLocationFeatures() async {
+    if (!mounted) return;
+    try {
+      final permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        return;
+      }
+      // Restart tracking after the user grants permission from system settings.
+      await CustomerStreetTracker().startTracking();
+      if (!_locationGranted && mounted) {
+        await _requestLocation();
+      }
+    } catch (e) {
+      debugPrint('Home resume location error: $e');
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _animController.dispose();
     _locationSub?.cancel();
     _proximityCheckTimer?.cancel();
     _ordersRefreshTimer?.cancel();
     _fcmMessageSub?.cancel();
-    CustomerStreetTracker().stopTracking();
+    unawaited(CustomerStreetTracker().stopTracking());
     super.dispose();
   }
 
   Future<void> _initCustomer() async {
-    await FcmBootstrap.ensureInitialized();
-    // Persist this device's FCM token to the signed-in customer's document
-    // so direct-token pushes (proximity, booking updates) can reach them.
-    await FcmBootstrap.syncToken();
-    await _loadCustomerName();
-    await _requestLocation();
-    await CustomerProximityService.subscribeToCustomerStreets();
-    await _loadTodayOrders();
-    // Start automatic street name detection and Firebase updates
+    // Tracking and location are independent of FCM. Start them first so a slow
+    // token refresh or notification setup can never block location tracking.
     await CustomerStreetTracker().startTracking();
+    await _requestLocation();
+
+    try {
+      await FcmBootstrap.ensureInitialized();
+      // Persist this device's FCM token to the signed-in customer's document
+      // so direct-token pushes (proximity, booking updates) can reach them.
+      await FcmBootstrap.syncToken();
+    } catch (e) {
+      debugPrint('Home FCM init error: $e');
+    }
+    await _loadCustomerName();
+    try {
+      await CustomerProximityService.subscribeToCustomerStreets();
+    } catch (e) {
+      debugPrint('Home subscribeToCustomerStreets error: $e');
+    }
+    try {
+      await _loadTodayOrders();
+    } catch (e) {
+      debugPrint('Home initial orders load error: $e');
+    }
+    if (!mounted) return;
     // Refresh orders every 2 minutes — not on every Firestore write
     _ordersRefreshTimer = Timer.periodic(
       const Duration(minutes: 2),
@@ -6807,108 +6848,86 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   Future<void> _requestLocation() async {
-    // ✅ Consent gate: location access only after user accepts the prominent
-    // disclosure. This satisfies Google Play policy for "Inadequate Prominent
-    // Disclosure - Location Data".
-    if (!LocationConsentService().isGrantEnabled) {
-      debugPrint('Location access denied by user — skipping location features');
-      if (mounted) setState(() => _isLoadingLocation = false);
-      return;
-    }
+    if (_requestingLocation) return;
+    _requestingLocation = true;
+    try {
+      // ✅ Consent gate: location access only after user accepts the prominent
+      // disclosure. This satisfies Google Play policy for "Inadequate Prominent
+      // Disclosure - Location Data".
+      if (!LocationConsentService().isGrantEnabled) {
+        debugPrint(
+          'Location access denied by user — skipping location features',
+        );
+        return;
+      }
 
-    bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
-    if (!serviceEnabled) {
-      if (mounted) setState(() => _isLoadingLocation = false);
-      return;
-    }
+      bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) {
+        return;
+      }
 
-    LocationPermission perm = await Geolocator.checkPermission();
-    if (perm == LocationPermission.denied) {
-      perm = await Geolocator.requestPermission();
-    }
+      LocationPermission perm = await Geolocator.checkPermission();
+      if (perm == LocationPermission.denied) {
+        perm = await Geolocator.requestPermission();
+      }
 
-    if (perm == LocationPermission.deniedForever ||
-        perm == LocationPermission.denied) {
-      if (mounted) setState(() => _isLoadingLocation = false);
-      return;
-    }
+      if (perm == LocationPermission.deniedForever ||
+          perm == LocationPermission.denied) {
+        return;
+      }
 
-    if (mounted) setState(() => _locationGranted = true);
+      // Permission may have just been granted here; startTracking returned
+      // early during init when the permission was still missing.
+      await CustomerStreetTracker().startTracking();
+      if (!mounted) return;
+      setState(() => _locationGranted = true);
 
-    final pos = await Geolocator.getCurrentPosition(
-      desiredAccuracy: LocationAccuracy.high,
-    );
-    if (mounted) {
-      setState(() {
-        _customerPosition = LatLng(pos.latitude, pos.longitude);
-        _isLoadingLocation = false;
-      });
-      _checkNearbyDrivers();
-      _selfHealHomeLocation(pos);
-    }
-    _pushLiveLocation(pos.latitude, pos.longitude);
-
-    _locationSub =
-        Geolocator.getPositionStream(
+      try {
+        final pos = await Geolocator.getCurrentPosition(
           locationSettings: const LocationSettings(
             accuracy: LocationAccuracy.high,
-            distanceFilter: 20,
+            timeLimit: Duration(seconds: 20),
           ),
-        ).listen((p) {
-          if (!mounted) return;
-          setState(() => _customerPosition = LatLng(p.latitude, p.longitude));
-          _pushLiveLocation(p.latitude, p.longitude);
-        });
+        );
+        if (mounted) {
+          setState(() {
+            _customerPosition = LatLng(pos.latitude, pos.longitude);
+          });
+          _checkNearbyDrivers();
+        }
+      } catch (e) {
+        debugPrint('Home current position unavailable: $e');
+      }
 
-    _proximityCheckTimer = Timer.periodic(
-      const Duration(seconds: 15),
-      (_) => _checkNearbyDrivers(),
-    );
-  }
+      if (!mounted) return;
+      await _locationSub?.cancel();
+      _locationSub =
+          Geolocator.getPositionStream(
+            locationSettings: const LocationSettings(
+              accuracy: LocationAccuracy.high,
+              distanceFilter: 20,
+            ),
+          ).listen(
+            (p) {
+              if (!mounted) return;
+              setState(
+                () => _customerPosition = LatLng(p.latitude, p.longitude),
+              );
+            },
+            onError: (Object e) {
+              debugPrint('Home position stream error: $e');
+            },
+          );
 
-  /// App open hone par aur har GPS update par customer ki exact location
-  /// Firestore me turant push hoti hai (driver tracking + proximity ke liye).
-  DateTime? _lastLocPush;
-  Future<void> _pushLiveLocation(double lat, double lng) async {
-    final now = DateTime.now();
-    if (_lastLocPush != null &&
-        now.difference(_lastLocPush!) < const Duration(seconds: 10)) {
-      return;
-    }
-    _lastLocPush = now;
-    try {
-      final uid = FirebaseAuth.instance.currentUser?.uid;
-      if (uid == null) return;
-      await FirebaseFirestore.instance.collection('customers').doc(uid).set({
-        'currentLocation': GeoPoint(lat, lng),
-        'lastSeen': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
-      debugPrint('Customer live location pushed: $lat, $lng');
+      _proximityCheckTimer?.cancel();
+      _proximityCheckTimer = Timer.periodic(
+        const Duration(seconds: 15),
+        (_) => _checkNearbyDrivers(),
+      );
     } catch (e) {
-      debugPrint('pushLiveLocation error: $e');
-    }
-  }
-
-  /// Purane accounts me 'location' field text (junk) hoti hai — pehli dafa GPS
-  /// milne par usse GeoPoint me theek kar dete hain taake driver ka 100m check
-  /// chal sake.
-  Future<void> _selfHealHomeLocation(Position pos) async {
-    if (_homeLocHealed) return;
-    _homeLocHealed = true;
-    try {
-      final uid = FirebaseAuth.instance.currentUser?.uid;
-      if (uid == null) return;
-      final ref = FirebaseFirestore.instance.collection('customers').doc(uid);
-      final doc = await ref.get();
-      if (!doc.exists) return;
-      if (doc.data()?['currentLocation'] is GeoPoint) return;
-      await ref.set({
-        'currentLocation': GeoPoint(pos.latitude, pos.longitude),
-        'updatedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
-      debugPrint('Home location healed → currentLocation stored');
-    } catch (e) {
-      debugPrint('home location heal error: $e');
+      debugPrint('Home location request error: $e');
+    } finally {
+      _requestingLocation = false;
     }
   }
 

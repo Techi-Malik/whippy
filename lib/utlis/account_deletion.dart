@@ -7,7 +7,9 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:whippy_bois/auth/role_login.dart';
 import 'package:whippy_bois/utlis/app_theme.dart';
+import 'package:whippy_bois/utlis/customer_location_processor.dart';
 import 'package:whippy_bois/utlis/customer_push_service.dart';
+import 'package:whippy_bois/utlis/customer_street_tracker.dart';
 import 'package:whippy_bois/utlis/fcm_bootstrap.dart';
 
 /// Permanent account deletion for App Store Guideline 5.1.1(v).
@@ -117,6 +119,13 @@ class AccountDeletionService {
       password: password,
     );
     await user.reauthenticateWithCredential(credential);
+
+    try {
+      await CustomerStreetTracker().stopTracking();
+      await CustomerLocationProcessor.clearSnapshot();
+    } catch (e) {
+      debugPrint('Customer tracking stop during deletion error: $e');
+    }
 
     try {
       final customerSnap = await _db.collection('customers').doc(uid).get();

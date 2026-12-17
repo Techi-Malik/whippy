@@ -2,7 +2,21 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 
+import '../utlis/customer_push_service.dart';
 import '../utlis/fcm_sender.dart';
+import '../utlis/location_freshness.dart';
+
+class _RouteTarget {
+  final String routeId;
+  final Set<String> streetIds;
+  final Set<String> streetNames;
+
+  const _RouteTarget({
+    required this.routeId,
+    required this.streetIds,
+    required this.streetNames,
+  });
+}
 
 /// 100-meter proximity notification.
 ///
@@ -17,53 +31,94 @@ class DriverProximityEngine {
   /// Same customer ko dubara notify hone se 10 min ruk.
   static const Duration _cooldown = Duration(minutes: 10);
 
-  static String _norm(String value) =>
-      value.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+  static String _norm(String value) => CustomerPushService.normalize(value);
 
-  // Customer list 60s cache — baar baar Firestore mat padho
-  static List<Map<String, dynamic>> _cachedCustomers = [];
-  static DateTime? _cacheAt;
-  static const Duration _cacheTTL = Duration(seconds: 60);
-
-  static Future<List<Map<String, dynamic>>> _getCustomers() async {
-    final now = DateTime.now();
-    if (_cacheAt != null && now.difference(_cacheAt!) < _cacheTTL) {
-      return _cachedCustomers;
+  static Set<String> _parseStreetIds(dynamic raw) {
+    final out = <String>{};
+    if (raw is Iterable) {
+      for (final value in raw) {
+        final id = value?.toString().trim() ?? '';
+        if (id.isNotEmpty) out.add(id);
+      }
     }
-    final snap = await _db.collection('customers').get();
-    _cachedCustomers = snap.docs.map((doc) {
-      final d = doc.data();
-      d['_id'] = doc.id;
-      return d;
-    }).toList();
-    _cacheAt = now;
-    return _cachedCustomers;
+    return out;
+  }
+
+  static Set<String> _parseStreetNames(dynamic raw) {
+    final out = <String>{};
+    if (raw is Iterable) {
+      for (final value in raw) {
+        final name = _norm(value?.toString() ?? '');
+        if (name.isNotEmpty) out.add(name);
+      }
+    }
+    return out;
+  }
+
+  static _RouteTarget? _routeTargetFromData(
+    Map<String, dynamic> data,
+    String routeId,
+  ) {
+    if ((data['status'] ?? '').toString() != 'active') return null;
+    final ids = _parseStreetIds(data['selectedStreetIds']);
+    final names = _parseStreetNames(data['selectedStreetNames']);
+    if (ids.isEmpty && names.isEmpty) return null;
+    return _RouteTarget(routeId: routeId, streetIds: ids, streetNames: names);
+  }
+
+  /// Pure street matching used by outer scan and transaction revalidation.
+  ///
+  /// The saved primary `streetId` is authoritative; the street name is only a
+  /// fallback for legacy profiles that never had an id saved.
+  static bool customerOnActiveRoute(
+    Map<String, dynamic> data, {
+    required Set<String> streetIds,
+    required Set<String> streetNames,
+  }) {
+    if (data['isActive'] == false) return false;
+    final primaryId = CustomerPushService.primaryStreetId(data);
+    if (primaryId.isNotEmpty) return streetIds.contains(primaryId);
+    final name = _norm((data['street'] ?? data['streetName'] ?? '').toString());
+    return name.isNotEmpty && streetNames.contains(name);
+  }
+
+  static GeoPoint? customerLocation(Map<String, dynamic> data) {
+    GeoPoint? point;
+    if (data['currentLocation'] is GeoPoint) {
+      point = data['currentLocation'] as GeoPoint;
+    } else if (data['location'] is GeoPoint) {
+      point = data['location'] as GeoPoint;
+    }
+    if (point == null) return null;
+    if (!point.latitude.isFinite ||
+        !point.longitude.isFinite ||
+        point.latitude.abs() > 90 ||
+        point.longitude.abs() > 180 ||
+        (point.latitude == 0 && point.longitude == 0)) {
+      return null;
+    }
+    return point;
+  }
+
+  /// A customer only counts as nearby when their saved location is recent
+  /// enough and was captured with acceptable GPS accuracy.
+  static bool customerHasFreshLocation(
+    Map<String, dynamic> data, {
+    DateTime? now,
+  }) {
+    return customerLocation(data) != null &&
+        LocationFreshness.isConfirmedCurrent(data, now: now);
   }
 
   /// Streets of the driver's currently active route. Null means "do not send
   /// proximity alerts" (no active route / not on route).
-  static Future<({Set<String> ids, Set<String> names})?> _activeRouteStreets(
-    String driverId,
-  ) async {
+  static Future<_RouteTarget?> _activeRouteStreets(String driverId) async {
     final driverSnap = await _db.collection('drivers').doc(driverId).get();
     final routeId = (driverSnap.data()?['currentRouteId'] ?? '').toString();
     if (routeId.isEmpty) return null;
     final routeSnap = await _db.collection('active_routes').doc(routeId).get();
     if (!routeSnap.exists) return null;
-    final data = routeSnap.data() ?? {};
-    if ((data['status'] ?? '').toString() != 'active') return null;
-    final ids = <String>{};
-    final names = <String>{};
-    for (final value in (data['selectedStreetIds'] as List?) ?? const []) {
-      final id = value.toString().trim();
-      if (id.isNotEmpty) ids.add(id);
-    }
-    for (final value in (data['selectedStreetNames'] as List?) ?? const []) {
-      final name = _norm(value.toString());
-      if (name.isNotEmpty) names.add(name);
-    }
-    if (ids.isEmpty && names.isEmpty) return null;
-    return (ids: ids, names: names);
+    return _routeTargetFromData(routeSnap.data() ?? {}, routeId);
   }
 
   static Future<void> checkAndNotify({
@@ -77,33 +132,27 @@ class DriverProximityEngine {
       final routeStreets = await _activeRouteStreets(driverId);
       if (routeStreets == null) return;
 
-      final customers = await _getCustomers();
+      // Always read customers fresh: a cached list can hold stale street ids
+      // or stale locations and must never trigger proximity notifications.
+      final customersSnap = await _db.collection('customers').get();
       final now = DateTime.now();
 
-      for (final d in customers) {
+      for (final doc in customersSnap.docs) {
+        final d = doc.data();
         if (d['isActive'] == false) continue;
-        final customerId = d['_id'] as String;
+        final customerId = doc.id;
         if (customerId == driverId) continue;
 
-        // Only customers on this route's selected streets are eligible.
-        final savedStreetId = (d['streetId'] ?? '').toString().trim();
-        final savedStreetName = _norm(
-          (d['street'] ?? d['streetName'] ?? '').toString(),
-        );
-        final onRoute =
-            (savedStreetId.isNotEmpty &&
-                routeStreets.ids.contains(savedStreetId)) ||
-            (savedStreetName.isNotEmpty &&
-                routeStreets.names.contains(savedStreetName));
-        if (!onRoute) continue;
-
-        // Customer ki last stored location — live ya home, jo bhi mile
-        GeoPoint? target;
-        if (d['currentLocation'] is GeoPoint) {
-          target = d['currentLocation'] as GeoPoint;
-        } else if (d['location'] is GeoPoint) {
-          target = d['location'] as GeoPoint;
+        if (!customerOnActiveRoute(
+          d,
+          streetIds: routeStreets.streetIds,
+          streetNames: routeStreets.streetNames,
+        )) {
+          continue;
         }
+
+        if (!customerHasFreshLocation(d, now: now)) continue;
+        final target = customerLocation(d);
         if (target == null) continue;
 
         final dist = Geolocator.distanceBetween(
@@ -121,20 +170,62 @@ class DriverProximityEngine {
           if (now.difference(lastAt.toDate()) < _cooldown) continue;
         }
 
-        // Transaction claim — double-send impossible
+        // Transaction claim — double-send impossible. Revalidate route,
+        // street, freshness, 100m radius and cooldown before writing.
         final claimed = await _db.runTransaction<bool>((txn) async {
-          final fresh = await txn.get(
+          final driverSnap = await txn.get(
+            _db.collection('drivers').doc(driverId),
+          );
+          final currentRouteId = (driverSnap.data()?['currentRouteId'] ?? '')
+              .toString();
+          if (currentRouteId.isEmpty ||
+              currentRouteId != routeStreets.routeId) {
+            return false;
+          }
+          final routeSnap = await txn.get(
+            _db.collection('active_routes').doc(currentRouteId),
+          );
+          if (!routeSnap.exists) return false;
+          final freshRoute = _routeTargetFromData(
+            routeSnap.data() ?? {},
+            currentRouteId,
+          );
+          if (freshRoute == null) return false;
+
+          final freshSnap = await txn.get(
             _db.collection('customers').doc(customerId),
           );
-          final data = fresh.data() ?? {};
-          final prevDriver = data['lastNotifiedDriverId']?.toString() ?? '';
-          final prevAt = data['lastNotifiedAt'];
+          if (!freshSnap.exists) return false;
+          final fresh = freshSnap.data() ?? {};
+          if (fresh['isActive'] == false) return false;
+          if (!customerOnActiveRoute(
+            fresh,
+            streetIds: freshRoute.streetIds,
+            streetNames: freshRoute.streetNames,
+          )) {
+            return false;
+          }
+          if (!customerHasFreshLocation(fresh, now: DateTime.now())) {
+            return false;
+          }
+          final freshTarget = customerLocation(fresh);
+          if (freshTarget == null) return false;
+          final freshDist = Geolocator.distanceBetween(
+            lat,
+            lng,
+            freshTarget.latitude,
+            freshTarget.longitude,
+          );
+          if (freshDist > radiusMeters) return false;
+
+          final prevDriver = fresh['lastNotifiedDriverId']?.toString() ?? '';
+          final prevAt = fresh['lastNotifiedAt'];
           if (prevDriver == driverId && prevAt is Timestamp) {
             if (DateTime.now().difference(prevAt.toDate()) < _cooldown) {
               return false;
             }
           }
-          txn.update(fresh.reference, {
+          txn.update(freshSnap.reference, {
             'lastNotifiedDriverId': driverId,
             'lastNotifiedAt': FieldValue.serverTimestamp(),
           });

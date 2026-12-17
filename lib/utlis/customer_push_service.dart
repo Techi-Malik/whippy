@@ -31,7 +31,7 @@ class CustomerPushService {
   /// Legacy profiles may contain a multi-entry `streetIds` array. Treating
   /// every entry as a match fanned one person out to several different street
   /// notifications, so only the primary id (or a single-entry array) counts.
-  static String _primaryStreetId(Map<String, dynamic> data) {
+  static String primaryStreetId(Map<String, dynamic> data) {
     final primary = (data['streetId'] ?? '').toString().trim();
     if (primary.isNotEmpty) return primary;
     final ids = _stringList(data['streetIds']);
@@ -63,8 +63,13 @@ class CustomerPushService {
   }) {
     if (data['isActive'] == false) return false;
 
-    final primaryId = _primaryStreetId(data);
-    if (streetId.isNotEmpty && primaryId == streetId) return true;
+    final primaryId = primaryStreetId(data);
+    final targetId = streetId.trim();
+    if (primaryId.isNotEmpty) {
+      // Saved street id is authoritative; never fall back to a stale name
+      // when the profile already has a primary street id.
+      return targetId.isNotEmpty && primaryId == targetId;
+    }
 
     // Older profiles only have the free-text street name, so an exact
     // normalized name match is the fallback. A legacy multi-street array is
@@ -333,9 +338,13 @@ class CustomerPushService {
     String streetId = '',
   }) async {
     try {
-      var street = await _streetDocByName(streetName);
-      street ??= await _streetDocById(streetId.trim());
-      final id = street?.id ?? streetId.trim();
+      final providedId = streetId.trim();
+      DocumentSnapshot<Map<String, dynamic>>? street;
+      if (providedId.isNotEmpty) {
+        street = await _streetDocById(providedId);
+      }
+      street ??= await _streetDocByName(streetName);
+      final id = street?.id ?? providedId;
       if (id.isNotEmpty) {
         final streetData = street?.data();
         final update = <String, dynamic>{
@@ -378,7 +387,7 @@ class CustomerPushService {
         if (area.isNotEmpty) desired.add(_areaTopic(area));
       }
       final ids = <String>{};
-      final primaryId = _primaryStreetId(data);
+      final primaryId = primaryStreetId(data);
       if (primaryId.isNotEmpty) {
         ids.add(primaryId);
       } else {
@@ -396,6 +405,9 @@ class CustomerPushService {
       }
 
       final prefs = await SharedPreferences.getInstance();
+      try {
+        await prefs.reload();
+      } catch (_) {}
       final previous = (prefs.getStringList(_topicsPrefsKey) ?? const [])
           .toSet();
       final messaging = FirebaseMessaging.instance;

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:geolocator/geolocator.dart';
@@ -80,7 +81,8 @@ class LocationConsentService {
   }) async {
     // Check the REAL Android permission state, not just our stored flag.
     final osPermission = await Geolocator.checkPermission();
-    final osGranted = osPermission == LocationPermission.whileInUse ||
+    final osGranted =
+        osPermission == LocationPermission.whileInUse ||
         osPermission == LocationPermission.always;
 
     // If the prominent disclosure has not been shown for this consent
@@ -90,8 +92,10 @@ class LocationConsentService {
     // "Inadequate Prominent Disclosure" rejection.
     if (_state == ConsentResult.notAsked) {
       if (!context.mounted) return false;
-      final shouldProceed =
-          await _showLocationPermissionDialog(context, roleNote: roleNote);
+      final shouldProceed = await _showLocationPermissionDialog(
+        context,
+        roleNote: roleNote,
+      );
       await setConsent(
         shouldProceed ? ConsentResult.granted : ConsentResult.declined,
       );
@@ -113,8 +117,10 @@ class LocationConsentService {
     // Show the disclosure once more immediately before the system dialog so
     // the disclosure and the permission request are back-to-back.
     if (!context.mounted) return false;
-    final shouldProceed =
-        await _showLocationPermissionDialog(context, roleNote: roleNote);
+    final shouldProceed = await _showLocationPermissionDialog(
+      context,
+      roleNote: roleNote,
+    );
     if (!shouldProceed) {
       await setConsent(ConsentResult.declined);
       return false;
@@ -133,12 +139,30 @@ class LocationConsentService {
     return ensureLocationPermission(context: context, roleNote: roleNote);
   }
 
-  /// Request the raw Android location permission. Call only after the user has
+  /// Request the raw location permission. Call only after the user has
   /// accepted the prominent disclosure.
+  ///
+  /// On Android 10+ the foreground permission is granted first; a second
+  /// request asks for background ("Allow all the time") access so tracking can
+  /// continue while the app is minimized. If the user declines background
+  /// access the app keeps working with foreground fallback.
   static Future<bool> _requestAndroidPermission() async {
     LocationPermission permission = await Geolocator.checkPermission();
     if (permission == LocationPermission.denied) {
       permission = await Geolocator.requestPermission();
+    }
+    if (permission == LocationPermission.whileInUse &&
+        !kIsWeb &&
+        defaultTargetPlatform == TargetPlatform.android) {
+      try {
+        final upgraded = await Geolocator.requestPermission();
+        if (upgraded == LocationPermission.always ||
+            upgraded == LocationPermission.whileInUse) {
+          permission = upgraded;
+        }
+      } catch (e) {
+        debugPrint('Background location permission request error: $e');
+      }
     }
     if (permission == LocationPermission.deniedForever) return false;
     return permission == LocationPermission.whileInUse ||

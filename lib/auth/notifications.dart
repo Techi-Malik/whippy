@@ -1264,43 +1264,44 @@ class NotificationsService {
     return snap.docs.map((d) => d.id).toList();
   }
 
+  /// Street alerts use the customer's single saved primary street only.
   static Future<List<String>> _getUserStreetIds(String uid) async {
     final ids = <String>{};
     try {
       final customer = await _db.collection('customers').doc(uid).get();
       if (customer.exists) {
         final d = customer.data() ?? {};
-        final streetId = d['streetId']?.toString();
-        if (streetId != null && streetId.isNotEmpty) ids.add(streetId);
-        final streetIds = d['streetIds'];
-        if (streetIds is List) {
-          for (final s in streetIds) {
-            final v = s?.toString() ?? '';
-            if (v.isNotEmpty) ids.add(v);
+        final primaryId = (d['streetId']?.toString() ?? '').trim();
+        final legacyIds = d['streetIds'];
+        final singleLegacyId = legacyIds is List && legacyIds.length == 1
+            ? (legacyIds.first?.toString() ?? '').trim()
+            : '';
+        final streetId = primaryId.isNotEmpty ? primaryId : singleLegacyId;
+        if (streetId.isNotEmpty) {
+          ids.add(streetId);
+        } else {
+          // Resolve the saved free-text street name to its document id so
+          // street-targeted alerts also appear on older profiles.
+          final streetName = (d['street'] ?? d['streetName'] ?? '')
+              .toString()
+              .trim();
+          if (streetName.isNotEmpty) {
+            final snap = await _db
+                .collection('streets')
+                .where('name', isEqualTo: streetName)
+                .limit(1)
+                .get();
+            if (snap.docs.isNotEmpty) ids.add(snap.docs.first.id);
           }
         }
-        // Resolve the saved free-text street name to its document id so
-        // street-targeted alerts also appear on older profiles.
-        final streetName = (d['street'] ?? d['streetName'] ?? '')
-            .toString()
-            .trim();
-        if (streetName.isNotEmpty) {
-          final snap = await _db
-              .collection('streets')
-              .where('name', isEqualTo: streetName)
-              .limit(1)
-              .get();
-          if (snap.docs.isNotEmpty) ids.add(snap.docs.first.id);
-        }
       }
-      final user = await _db.collection('users').doc(uid).get();
-      if (user.exists) {
-        final d = user.data() ?? {};
-        final streetIds = d['streetIds'];
-        if (streetIds is List) {
-          for (final s in streetIds) {
-            final v = s?.toString() ?? '';
-            if (v.isNotEmpty) ids.add(v);
+      if (ids.isEmpty) {
+        final user = await _db.collection('users').doc(uid).get();
+        if (user.exists) {
+          final legacyIds = user.data()?['streetIds'];
+          if (legacyIds is List && legacyIds.length == 1) {
+            final id = (legacyIds.first?.toString() ?? '').trim();
+            if (id.isNotEmpty) ids.add(id);
           }
         }
       }

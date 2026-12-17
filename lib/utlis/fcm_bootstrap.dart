@@ -54,6 +54,21 @@ Future<void> _initLocalNotifications() async {
       description: 'Important notifications',
       importance: Importance.high,
     );
+    // Foreground-service channels used by flutter_background_service. Custom
+    // channel ids must already exist or Android O+ will not show the service
+    // notification.
+    const driverTrackingChannel = AndroidNotificationChannel(
+      'driver_tracking',
+      'Driver Tracking',
+      description: 'Keeps driver proximity tracking active while online',
+      importance: Importance.low,
+    );
+    const customerTrackingChannel = AndroidNotificationChannel(
+      'customer_location_tracking',
+      'Location Sharing',
+      description: 'Keeps customer street updates active for nearby van alerts',
+      importance: Importance.low,
+    );
     final android = _localNotifications
         .resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin
@@ -61,6 +76,8 @@ Future<void> _initLocalNotifications() async {
     await android?.createNotificationChannel(channel);
     await android?.createNotificationChannel(driverChannel);
     await android?.createNotificationChannel(highChannel);
+    await android?.createNotificationChannel(driverTrackingChannel);
+    await android?.createNotificationChannel(customerTrackingChannel);
   } catch (e) {
     debugPrint('Local notifications init error: $e');
   }

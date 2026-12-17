@@ -5,7 +5,9 @@ import 'package:whippy_bois/auth/notifications.dart';
 import 'package:whippy_bois/customer_app/account_pages.dart';
 import 'package:whippy_bois/utlis/account_deletion.dart';
 import 'package:whippy_bois/utlis/app_theme.dart';
+import 'package:whippy_bois/utlis/customer_location_processor.dart';
 import 'package:whippy_bois/utlis/customer_push_service.dart';
+import 'package:whippy_bois/utlis/customer_street_tracker.dart';
 import 'package:whippy_bois/utlis/fcm_bootstrap.dart';
 import 'package:whippy_bois/utlis/fcm_sender.dart';
 import 'package:image_picker/image_picker.dart';
@@ -144,8 +146,8 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
             .get();
 
         _stats = {
-          'orders': routeResponsesSnap.docs.length, 
-          'events': ordersSnap.docs.length, 
+          'orders': routeResponsesSnap.docs.length,
+          'events': ordersSnap.docs.length,
           'memberSince': data['createdAt'] != null
               ? _formatDate((data['createdAt'] as Timestamp).toDate())
               : '2026',
@@ -482,9 +484,9 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
           content: Text(
             ok || topicOk
                 ? 'Test sent. Put the app in background — you should get a banner. '
-                    'If not, upload APNs Auth Key (.p8) in Firebase → Cloud Messaging.'
+                      'If not, upload APNs Auth Key (.p8) in Firebase → Cloud Messaging.'
                 : 'Test failed. Check Firebase Console → Cloud Messaging → '
-                    'APNs Authentication Key for com.whippybois.app',
+                      'APNs Authentication Key for com.whippybois.app',
           ),
           backgroundColor: ok || topicOk ? Colors.green : Colors.red,
           behavior: SnackBarBehavior.floating,
@@ -555,6 +557,11 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
       setState(() => _isLoading = true);
 
       try {
+        // Stop location tracking before signing out so no background update
+        // can write after the session is cleared.
+        await CustomerStreetTracker().stopTracking();
+        await CustomerLocationProcessor.clearSnapshot();
+
         // 🔥 Clear this device's token + topics so notifications for this
         // account stop here before signing out.
         await FcmBootstrap.clearToken();
@@ -568,9 +575,9 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
         Navigator.pushAndRemoveUntil(
           context,
           MaterialPageRoute(
-          builder: (context) =>
-              const RoleLoginScreen(initialRole: LoginRole.customer),
-        ),
+            builder: (context) =>
+                const RoleLoginScreen(initialRole: LoginRole.customer),
+          ),
           (route) => false,
         );
       } catch (e) {
@@ -825,11 +832,11 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
                         fit: BoxFit.cover,
                       )
                     : (_profileImageUrl != null && _profileImageUrl!.isNotEmpty)
-                        ? DecorationImage(
-                            image: NetworkImage(_profileImageUrl!),
-                            fit: BoxFit.cover,
-                          )
-                        : null,
+                    ? DecorationImage(
+                        image: NetworkImage(_profileImageUrl!),
+                        fit: BoxFit.cover,
+                      )
+                    : null,
               ),
               child: (_profileImageUrl == null && _profileImage == null)
                   ? Center(
@@ -1247,8 +1254,7 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
             icon: Icons.delete_forever_rounded,
             title: 'Delete Account',
             subtitle: 'Permanently delete your account and data',
-            onTap: () =>
-                AccountDeletionService.showDeleteAccountFlow(context),
+            onTap: () => AccountDeletionService.showDeleteAccountFlow(context),
             showDivider: false,
           ),
         ],
