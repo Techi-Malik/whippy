@@ -10,109 +10,33 @@ import 'package:whippy_bois/utlis/location_freshness.dart';
 import 'package:whippy_bois/utlis/street_matcher.dart';
 
 void main() {
-  group('Google reverse geocoding parsing', () {
-    Map<String, dynamic> googleOk({
-      bool partial = false,
-      bool withRoute = true,
-    }) {
-      final components = <Map<String, dynamic>>[
-        {
-          'long_name': '12',
-          'types': ['street_number'],
-        },
-        if (withRoute)
-          {
-            'long_name': 'Bower Way',
-            'types': ['route'],
-          },
-        {
-          'long_name': 'Cippenham',
-          'types': ['neighborhood'],
-        },
-        {
-          'long_name': 'Slough',
-          'types': ['postal_town'],
-        },
-        {
-          'long_name': 'England',
-          'types': ['administrative_area_level_1'],
-        },
-        {
-          'long_name': 'SL1 5AA',
-          'types': ['postal_code'],
-        },
-        {
-          'long_name': 'United Kingdom',
-          'types': ['country'],
-        },
-      ];
-      return {
-        'status': 'OK',
-        'results': [
-          {
-            'formatted_address': '12 Bower Way, Slough SL1 5AA, UK',
-            'partial_match': partial,
-            'geometry': {'location_type': 'ROOFTOP'},
-            'address_components': components,
-          },
-        ],
-      };
-    }
-
-    test('extracts street and locality fields from Google response', () {
-      final result = GeocodingService.parseGoogleResponse(googleOk());
-      expect(result, isNotNull);
-      expect(result!.streetName, 'Bower Way');
-      expect(result.verifiedStreetName, 'Bower Way');
-      expect(result.streetNumber, '12');
-      expect(result.neighborhood, 'Cippenham');
-      expect(result.city, 'Slough');
-      expect(result.state, 'England');
-      expect(result.postalCode, 'SL1 5AA');
-      expect(result.country, 'United Kingdom');
-      expect(result.formattedAddress, '12 Bower Way, Slough SL1 5AA, UK');
-      expect(result.hasReliableStreet, isTrue);
-    });
-
-    test('prefers a result containing a route component', () {
-      final json = googleOk();
-      final results = json['results'] as List;
-      results.insert(0, {
-        'formatted_address': 'Somewhere',
-        'geometry': {'location_type': 'APPROXIMATE'},
-        'address_components': [
-          {
-            'long_name': 'Slough',
-            'types': ['locality'],
-          },
-        ],
-      });
-      final result = GeocodingService.parseGoogleResponse(json);
-      expect(result?.streetName, 'Bower Way');
-    });
-
-    test('partial match is not treated as reliable for street updates', () {
-      final result = GeocodingService.parseGoogleResponse(
-        googleOk(partial: true),
+  group('free native reverse geocoding result semantics', () {
+    test('verified street uses only the street component', () {
+      final result = GeocodeResult(
+        streetName: 'Bower Way',
+        streetNumber: '12',
+        neighborhood: 'Cippenham',
+        city: 'Slough',
+        state: 'England',
+        postalCode: 'SL1 5AA',
+        country: 'United Kingdom',
+        formattedAddress: '12 Bower Way, Slough SL1 5AA, UK',
       );
-      expect(result, isNotNull);
-      expect(result!.partialMatch, isTrue);
+      expect(result.verifiedStreetName, 'Bower Way');
+      expect(result.hasReliableStreet, isTrue);
+      expect(result.bestStreetName, 'Bower Way');
+    });
+
+    test('partial result cannot verify a street', () {
+      final result = GeocodeResult(streetName: 'Bower Way', partialMatch: true);
       expect(result.verifiedStreetName, 'Bower Way');
       expect(result.hasReliableStreet, isFalse);
     });
 
-    test('route-less or missing responses cannot verify a street', () {
-      expect(
-        GeocodingService.parseGoogleResponse(
-          googleOk(withRoute: false),
-        )?.hasReliableStreet,
-        isFalse,
-      );
-      expect(
-        GeocodingService.parseGoogleResponse({'status': 'ZERO_RESULTS'}),
-        isNull,
-      );
-      expect(GeocodingService.parseGoogleResponse({'status': 'OK'}), isNull);
+    test('missing street component cannot verify a street', () {
+      final result = GeocodeResult(neighborhood: 'Cippenham', city: 'Slough');
+      expect(result.verifiedStreetName, isEmpty);
+      expect(result.hasReliableStreet, isFalse);
     });
 
     test('bestStreetName is not the verified street name', () {
