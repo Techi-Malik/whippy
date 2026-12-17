@@ -1243,7 +1243,7 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen>
           _buildSettingTile(
             icon: Icons.help_outline_rounded,
             title: 'Help & Support',
-            subtitle: 'Get assistance with your orders',
+            subtitle: 'Get assistance with your bookings',
             onTap: () => Navigator.push(
               context,
               MaterialPageRoute(builder: (_) => const HelpSupportScreen()),

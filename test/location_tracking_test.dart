@@ -178,6 +178,63 @@ void main() {
       expect(record.latitude, 51.51);
       expect(record.longitude, -0.60);
     });
+
+    test('nearest active street is used only within the safe radius', () {
+      expect(
+        StreetMatcher.findNearestStreet(
+          latitude: 51.5102,
+          longitude: -0.6001,
+          streets: streets,
+        )?.id,
+        's1',
+      );
+      expect(
+        StreetMatcher.findNearestStreet(
+          latitude: 51.5200,
+          longitude: -0.5000,
+          streets: streets,
+        ),
+        isNull,
+      );
+      const nearInactive = StreetRecord(
+        id: 'inactive',
+        name: 'Closed Road',
+        latitude: 51.5102,
+        longitude: -0.6001,
+        isActive: false,
+      );
+      expect(
+        StreetMatcher.findNearestStreet(
+          latitude: 51.5102,
+          longitude: -0.6001,
+          streets: const [nearInactive],
+        ),
+        isNull,
+      );
+    });
+
+    test('ambiguous nearest streets are not guessed', () {
+      const a = StreetRecord(
+        id: 'a',
+        name: 'First Street',
+        latitude: 51.51,
+        longitude: -0.60,
+      );
+      const b = StreetRecord(
+        id: 'b',
+        name: 'Second Street',
+        latitude: 51.51,
+        longitude: -0.60,
+      );
+      expect(
+        StreetMatcher.findNearestStreet(
+          latitude: 51.5102,
+          longitude: -0.6001,
+          streets: const [a, b],
+        ),
+        isNull,
+      );
+    });
   });
 
   group('location freshness', () {
@@ -231,6 +288,136 @@ void main() {
         'lastSeen': Timestamp.fromDate(now),
       };
       expect(LocationFreshness.isFresh(data, now: now), isFalse);
+    });
+
+    test('request fix requires fresh accurate coordinates', () {
+      expect(
+        LocationFreshness.isUsableRequestFix(
+          latitude: 51.509865,
+          longitude: -0.118092,
+          accuracy: 12,
+          capturedAt: now.subtract(const Duration(seconds: 20)),
+          now: now,
+        ),
+        isTrue,
+      );
+      expect(
+        LocationFreshness.isUsableRequestFix(
+          latitude: 51.509865,
+          longitude: -0.118092,
+          accuracy: 12,
+          capturedAt: now.subtract(const Duration(days: 1)),
+          now: now,
+        ),
+        isFalse,
+      );
+      expect(
+        LocationFreshness.isUsableRequestFix(
+          latitude: 51.509865,
+          longitude: -0.118092,
+          accuracy: 30,
+          capturedAt: now,
+          now: now,
+        ),
+        isFalse,
+      );
+      expect(
+        LocationFreshness.isUsableRequestFix(
+          latitude: 0,
+          longitude: 0,
+          accuracy: 10,
+          capturedAt: now,
+          now: now,
+        ),
+        isFalse,
+      );
+      expect(
+        LocationFreshness.isUsableRequestFix(
+          latitude: 51.509865,
+          longitude: -0.118092,
+          accuracy: 10,
+          capturedAt: now.add(const Duration(minutes: 2)),
+          now: now,
+        ),
+        isFalse,
+      );
+      expect(
+        LocationFreshness.isUsableRequestFix(
+          latitude: 51.509865,
+          longitude: -0.118092,
+          accuracy: 10,
+          capturedAt: now.subtract(const Duration(seconds: 10)),
+          now: now,
+          requestStartedAt: now,
+        ),
+        isFalse,
+      );
+      expect(
+        LocationFreshness.isUsableRequestFix(
+          latitude: 51.509865,
+          longitude: -0.118092,
+          accuracy: 10,
+          capturedAt: now,
+          now: now,
+          requestStartedAt: now,
+        ),
+        isTrue,
+      );
+    });
+
+    test(
+      'request location fields store exact GPS point and capture metadata',
+      () {
+        final capturedAt = now.subtract(const Duration(seconds: 15));
+        final fields = LocationFreshness.requestLocationFields(
+          latitude: 51.509865,
+          longitude: -0.118092,
+          accuracy: 18.5,
+          capturedAt: capturedAt,
+        );
+        final point = fields['location'] as GeoPoint;
+        expect(point.latitude, 51.509865);
+        expect(point.longitude, -0.118092);
+        expect(fields['locationAccuracy'], 18.5);
+        expect(
+          (fields['locationCapturedAt'] as Timestamp).toDate(),
+          capturedAt,
+        );
+        expect(fields['locationSource'], 'gps');
+        expect(LocationFreshness.isFresh(fields, now: now), isTrue);
+      },
+    );
+
+    test('only verified click-time request locations are displayable', () {
+      final capturedAt = now.subtract(const Duration(seconds: 15));
+      final fields = LocationFreshness.requestLocationFields(
+        latitude: 51.509865,
+        longitude: -0.118092,
+        accuracy: 12,
+        capturedAt: capturedAt,
+      );
+      expect(LocationFreshness.hasVerifiedRequestLocation(fields), isTrue);
+      expect(
+        LocationFreshness.hasVerifiedRequestLocation({
+          'location': fields['location'],
+          'currentLocation': fields['location'],
+        }),
+        isFalse,
+      );
+      expect(
+        LocationFreshness.hasVerifiedRequestLocation({
+          ...fields,
+          'locationAccuracy': 30,
+        }),
+        isFalse,
+      );
+      expect(
+        LocationFreshness.hasVerifiedRequestLocation({
+          ...fields,
+          'locationSource': 'profile',
+        }),
+        isFalse,
+      );
     });
   });
 
@@ -428,6 +615,45 @@ void main() {
       );
       expect(fields.containsKey('area'), isFalse);
       expect(fields['street'], 'Twelve Lane');
+      expect(fields['formattedAddress'], FieldValue.delete());
+    });
+
+    test('geocoded but unconfigured street replaces stale stored street', () {
+      final fields = CustomerLocationProcessor.buildVerifiedStreetUpdate(
+        street: null,
+        geocode: GeocodeResult(
+          streetName: 'Shahrah-e-Faisal',
+          neighborhood: 'Saddar',
+          city: 'Karachi',
+          postalCode: '74200',
+          formattedAddress: 'Shahrah-e-Faisal, Karachi, Pakistan',
+        ),
+        currentArea: 'Karachi',
+      );
+      expect(fields['street'], 'Shahrah-e-Faisal');
+      expect(fields['streetId'], isNot('STR_DEMO_AMP'));
+      expect(fields['streetIds'], isEmpty);
+      expect(fields['streetArea'], FieldValue.delete());
+      expect(fields['streetCity'], FieldValue.delete());
+      expect(fields['detectedStreet'], 'Shahrah-e-Faisal');
+      expect(fields['formattedAddress'], 'Shahrah-e-Faisal, Karachi, Pakistan');
+      expect(fields['postalCode'], '74200');
+    });
+
+    test('undetected street clears stale street and address metadata', () {
+      final fields = CustomerLocationProcessor.buildVerifiedStreetUpdate(
+        street: null,
+        geocode: null,
+        currentArea: 'Karachi',
+        clearUnmatchedStreet: true,
+      );
+      expect(fields['street'], FieldValue.delete());
+      expect(fields['streetId'], FieldValue.delete());
+      expect(fields['streetIds'], isEmpty);
+      expect(fields['detectedStreet'], FieldValue.delete());
+      expect(fields['formattedAddress'], FieldValue.delete());
+      expect(fields['detectedCity'], FieldValue.delete());
+      expect(fields['postalCode'], FieldValue.delete());
     });
   });
 

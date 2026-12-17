@@ -6321,9 +6321,11 @@ import 'package:whippy_bois/customer_app/cus_main_screen.dart';
 import 'package:whippy_bois/customer_app/event_booking.dart';
 import 'package:whippy_bois/customer_app/order_screen.dart';
 import 'package:whippy_bois/utlis/app_theme.dart';
+import 'package:whippy_bois/utlis/customer_location_processor.dart';
 import 'package:whippy_bois/utlis/customer_push_service.dart';
 import 'package:whippy_bois/utlis/fcm_bootstrap.dart';
 import 'package:whippy_bois/utlis/location_freshness.dart';
+import 'package:whippy_bois/utlis/street_matcher.dart';
 
 // ============================================================
 //  CUSTOMER PROXIMITY SERVICE
@@ -6338,6 +6340,8 @@ class NearbyDriver {
   final String routeId;
   final String streetId;
   final String streetName;
+  final List<String> routeStreetIds;
+  final List<String> routeStreetNames;
   final double distanceMeters;
 
   NearbyDriver({
@@ -6349,8 +6353,33 @@ class NearbyDriver {
     required this.routeId,
     required this.streetId,
     required this.streetName,
+    this.routeStreetIds = const [],
+    this.routeStreetNames = const [],
     required this.distanceMeters,
   });
+
+  bool coversStreet({required String streetId, required String streetName}) {
+    if (streetId.isNotEmpty && routeStreetIds.contains(streetId)) return true;
+    final normalizedName = CustomerPushService.normalize(streetName);
+    return normalizedName.isNotEmpty &&
+        routeStreetNames.contains(normalizedName);
+  }
+}
+
+class _CapturedRequestLocation {
+  final double latitude;
+  final double longitude;
+  final double accuracy;
+  final DateTime capturedAt;
+
+  const _CapturedRequestLocation({
+    required this.latitude,
+    required this.longitude,
+    required this.accuracy,
+    required this.capturedAt,
+  });
+
+  GeoPoint get point => GeoPoint(latitude, longitude);
 }
 
 class CustomerProximityService {
@@ -6359,7 +6388,11 @@ class CustomerProximityService {
   static final _db = FirebaseFirestore.instance;
   static final _auth = FirebaseAuth.instance;
 
-  static Future<List<NearbyDriver>> getNearbyDrivers(LatLng customerPos) async {
+  static Future<List<NearbyDriver>> getNearbyDrivers(
+    LatLng customerPos, {
+    String? resolvedStreetId,
+    String? resolvedStreetName,
+  }) async {
     try {
       debugPrint(
         '🔍 getNearbyDrivers running: ${customerPos.latitude}, ${customerPos.longitude}',
@@ -6372,26 +6405,37 @@ class CustomerProximityService {
 
       debugPrint('📋 Active routes found: ${routesSnap.docs.length}');
 
-      // Customer's saved primary street — a driver only counts as "nearby"
-      // when their route actually covers this street. Legacy name matching is
-      // only used when no street id has been saved.
-      var savedStreetId = '';
-      var savedStreetName = '';
-      final uid = _auth.currentUser?.uid;
-      if (uid != null) {
-        try {
-          final profile = await _db.collection('customers').doc(uid).get();
-          final profileData = profile.data() ?? <String, dynamic>{};
-          savedStreetId = CustomerPushService.primaryStreetId(profileData);
-          if (savedStreetId.isEmpty) {
-            savedStreetName = CustomerPushService.normalize(
-              (profileData['street'] ?? profileData['streetName'] ?? '')
-                  .toString(),
-            );
+      // The street must come from the customer's current GPS position. Home
+      // passes the resolved street explicitly; profile fields are only a
+      // legacy fallback for callers that did not resolve one.
+      final streetWasProvided =
+          resolvedStreetId != null || resolvedStreetName != null;
+      var savedStreetId = (resolvedStreetId ?? '').trim();
+      var savedStreetName = CustomerPushService.normalize(
+        resolvedStreetName ?? '',
+      );
+      if (!streetWasProvided) {
+        final uid = _auth.currentUser?.uid;
+        if (uid != null) {
+          try {
+            final profile = await _db.collection('customers').doc(uid).get();
+            final profileData = profile.data() ?? <String, dynamic>{};
+            savedStreetId = CustomerPushService.primaryStreetId(profileData);
+            if (savedStreetId.isEmpty) {
+              savedStreetName = CustomerPushService.normalize(
+                (profileData['street'] ?? profileData['streetName'] ?? '')
+                    .toString(),
+              );
+            }
+          } catch (e) {
+            debugPrint('getNearbyDrivers profile error: $e');
           }
-        } catch (e) {
-          debugPrint('getNearbyDrivers profile error: $e');
         }
+      } else if (savedStreetId.isEmpty && savedStreetName.isEmpty) {
+        debugPrint(
+          'getNearbyDrivers: no GPS-verified current street; skipping routes',
+        );
+        return [];
       }
       final hasStreetFilter =
           savedStreetId.isNotEmpty || savedStreetName.isNotEmpty;
@@ -6494,6 +6538,8 @@ class CustomerProximityService {
               routeId: routeDoc.id,
               streetId: streetId,
               streetName: streetName,
+              routeStreetIds: routeStreetIds,
+              routeStreetNames: routeStreetNames,
               distanceMeters: distM,
             ),
           );
@@ -6534,26 +6580,51 @@ class CustomerProximityService {
     required String driverName,
     required bool interested,
     String? preferredTime,
-    LatLng? location,
+    GeoPoint? location,
+    double? locationAccuracy,
+    DateTime? locationCapturedAt,
   }) async {
     final uid = _auth.currentUser?.uid;
     if (uid == null) return;
 
-    final userDoc = await _db.collection('customers').doc(uid).get();
-    final customerName = userDoc.exists
-        ? (userDoc.data()?['name'] ?? 'Customer')
-        : 'Customer';
-    final area = userDoc.exists ? (userDoc.data()?['area'] ?? '') : '';
+    Map<String, dynamic>? requestLocation;
+    if (location != null &&
+        locationAccuracy != null &&
+        locationCapturedAt != null &&
+        LocationFreshness.isUsableRequestFix(
+          latitude: location.latitude,
+          longitude: location.longitude,
+          accuracy: locationAccuracy,
+          capturedAt: locationCapturedAt,
+        )) {
+      requestLocation = LocationFreshness.requestLocationFields(
+        latitude: location.latitude,
+        longitude: location.longitude,
+        accuracy: locationAccuracy,
+        capturedAt: locationCapturedAt,
+      );
+    } else if (interested) {
+      throw StateError(
+        'Fresh GPS location is required for interested responses',
+      );
+    }
 
-    // Live GPS nahi mila to register ki hui home location fallback
-    GeoPoint? locPoint;
-    if (location != null) {
-      locPoint = GeoPoint(location.latitude, location.longitude);
-    } else if (userDoc.exists &&
-        userDoc.data()?['currentLocation'] is GeoPoint) {
-      locPoint = userDoc.data()?['currentLocation'] as GeoPoint;
-    } else if (userDoc.exists && userDoc.data()?['location'] is GeoPoint) {
-      locPoint = userDoc.data()?['location'] as GeoPoint;
+    final userDoc = await _db.collection('customers').doc(uid).get();
+    final userData = userDoc.data() ?? <String, dynamic>{};
+    final customerName = userDoc.exists
+        ? (userData['name'] ?? userData['fullName'] ?? 'Customer')
+        : 'Customer';
+    var area = '';
+    if (streetId.isNotEmpty) {
+      try {
+        final streetDoc = await _db.collection('streets').doc(streetId).get();
+        area = (streetDoc.data()?['area'] ?? '').toString().trim();
+      } catch (e) {
+        debugPrint('submitResponse street area error: $e');
+      }
+    }
+    if (area.isEmpty) {
+      area = (userData['area'] ?? userData['city'] ?? '').toString().trim();
     }
 
     final existing = await _db
@@ -6572,7 +6643,7 @@ class CustomerProximityService {
       'streetName': streetName,
       'status': interested ? 'interested' : 'not_interested',
       'preferredTime': preferredTime,
-      if (locPoint != null) 'location': locPoint,
+      if (requestLocation != null) ...requestLocation,
       'respondedAt': FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),
     };
@@ -6647,6 +6718,13 @@ class _HomeScreenState extends State<HomeScreen>
   final MapController _mapController = MapController();
 
   LatLng? _customerPosition;
+  double? _customerPositionAccuracy;
+  DateTime? _customerPositionCapturedAt;
+  String _resolvedStreetId = '';
+  String _resolvedStreetName = '';
+  DateTime? _lastStreetSyncAt;
+  LatLng? _lastStreetSyncPosition;
+  Future<CustomerLocationUpdateResult?>? _streetDetectionInFlight;
   List<NearbyDriver> _nearbyDrivers = [];
   bool _locationGranted = false;
   bool _requestingLocation = false;
@@ -6712,9 +6790,10 @@ class _HomeScreenState extends State<HomeScreen>
           permission == LocationPermission.deniedForever) {
         return;
       }
-      // Restart tracking after the user grants permission from system settings.
+      // Restart tracking and refresh GPS after returning from background or
+      // system settings so a previous day's/session's fix is never reused.
       await CustomerStreetTracker().startTracking();
-      if (!_locationGranted && mounted) {
+      if (mounted) {
         await _requestLocation();
       }
     } catch (e) {
@@ -6847,6 +6926,212 @@ class _HomeScreenState extends State<HomeScreen>
     } catch (_) {}
   }
 
+  bool _storeCustomerPosition(
+    Position pos, {
+    Duration maxAge = LocationFreshness.maxAge,
+    double maxAccuracy = LocationFreshness.maxAccuracyMeters,
+  }) {
+    if (!LocationFreshness.isUsableRequestFix(
+      latitude: pos.latitude,
+      longitude: pos.longitude,
+      accuracy: pos.accuracy,
+      capturedAt: pos.timestamp,
+      maxAge: maxAge,
+      maxAccuracy: maxAccuracy,
+    )) {
+      debugPrint('Home: ignoring stale or inaccurate GPS fix');
+      return false;
+    }
+    if (!mounted) return false;
+    setState(() {
+      _customerPosition = LatLng(pos.latitude, pos.longitude);
+      _customerPositionAccuracy = pos.accuracy;
+      _customerPositionCapturedAt = pos.timestamp;
+    });
+    return true;
+  }
+
+  Future<CustomerLocationUpdateResult?> _ensureDetectedStreet({
+    bool forceGeocode = false,
+  }) async {
+    final position = _customerPosition;
+    final accuracy = _customerPositionAccuracy;
+    final capturedAt = _customerPositionCapturedAt;
+    if (position == null || accuracy == null || capturedAt == null) {
+      return null;
+    }
+
+    final lastSyncedAt = _lastStreetSyncAt;
+    final lastSyncedPos = _lastStreetSyncPosition;
+    if (!forceGeocode &&
+        lastSyncedAt != null &&
+        lastSyncedPos != null &&
+        DateTime.now().difference(lastSyncedAt) <
+            CustomerLocationProcessor.geocodeMinInterval &&
+        StreetMatcher.distanceMeters(
+              lastSyncedPos.latitude,
+              lastSyncedPos.longitude,
+              position.latitude,
+              position.longitude,
+            ) <
+            CustomerLocationProcessor.geocodeMinDistanceMeters) {
+      if (_resolvedStreetId.isEmpty && _resolvedStreetName.isEmpty) return null;
+      return CustomerLocationUpdateResult(
+        saved: true,
+        streetMatched: true,
+        streetId: _resolvedStreetId,
+        streetName: _resolvedStreetName,
+      );
+    }
+
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return null;
+    final inFlight = _streetDetectionInFlight;
+    if (inFlight != null) {
+      if (!forceGeocode) return inFlight;
+      try {
+        await inFlight;
+      } catch (_) {}
+    }
+
+    final future = CustomerLocationProcessor.processPosition(
+      customerId: uid,
+      latitude: position.latitude,
+      longitude: position.longitude,
+      accuracy: accuracy,
+      timestamp: capturedAt,
+      forceGeocode: true,
+    );
+    _streetDetectionInFlight = future;
+    try {
+      final result = await future;
+      if (result.saved && result.streetChanged) {
+        unawaited(CustomerPushService.syncCustomerTopics(uid));
+      }
+      if (result.saved &&
+          result.streetMatched &&
+          (result.streetId ?? '').isNotEmpty) {
+        _resolvedStreetId = result.streetId ?? '';
+        _resolvedStreetName = result.streetName ?? '';
+        _lastStreetSyncAt = DateTime.now();
+        _lastStreetSyncPosition = position;
+        return result;
+      }
+      _resolvedStreetId = '';
+      _resolvedStreetName = '';
+      if (result.saved) {
+        _lastStreetSyncAt = DateTime.now();
+        _lastStreetSyncPosition = position;
+      }
+      return result;
+    } catch (e) {
+      debugPrint('Home street detection error: $e');
+      _resolvedStreetId = '';
+      _resolvedStreetName = '';
+      return null;
+    } finally {
+      if (identical(_streetDetectionInFlight, future)) {
+        _streetDetectionInFlight = null;
+      }
+    }
+  }
+
+  _CapturedRequestLocation? _recentRequestLocation() {
+    final position = _customerPosition;
+    final accuracy = _customerPositionAccuracy;
+    final capturedAt = _customerPositionCapturedAt;
+    if (position == null || accuracy == null || capturedAt == null) {
+      return null;
+    }
+    if (!LocationFreshness.isUsableRequestFix(
+      latitude: position.latitude,
+      longitude: position.longitude,
+      accuracy: accuracy,
+      capturedAt: capturedAt,
+      maxAge: const Duration(seconds: 30),
+    )) {
+      return null;
+    }
+    return _CapturedRequestLocation(
+      latitude: position.latitude,
+      longitude: position.longitude,
+      accuracy: accuracy,
+      capturedAt: capturedAt,
+    );
+  }
+
+  Future<_CapturedRequestLocation?> _captureFreshRequestLocation() async {
+    if (!LocationConsentService().isGrantEnabled) return null;
+    final requestedAt = DateTime.now();
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) return null;
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        return null;
+      }
+      if (!mounted) return null;
+      if (!_locationGranted) {
+        setState(() => _locationGranted = true);
+      }
+
+      Position? accepted;
+      for (final accuracy in const [
+        LocationAccuracy.best,
+        LocationAccuracy.bestForNavigation,
+      ]) {
+        if (!mounted) return null;
+        try {
+          final pos = await Geolocator.getCurrentPosition(
+            locationSettings: LocationSettings(
+              accuracy: accuracy,
+              timeLimit: const Duration(seconds: 10),
+            ),
+          );
+          final now = DateTime.now();
+          if (LocationFreshness.isUsableRequestFix(
+            latitude: pos.latitude,
+            longitude: pos.longitude,
+            accuracy: pos.accuracy,
+            capturedAt: pos.timestamp,
+            now: now,
+            requestStartedAt: requestedAt,
+          )) {
+            accepted = pos;
+            break;
+          }
+          debugPrint(
+            'Home: rejected click-time GPS fix '
+            'accuracy=${pos.accuracy.toStringAsFixed(1)} '
+            'capturedAt=${pos.timestamp.toIso8601String()}',
+          );
+        } catch (e) {
+          debugPrint('Home fresh request GPS unavailable: $e');
+        }
+      }
+      if (accepted == null) return null;
+      if (!_storeCustomerPosition(
+        accepted,
+        maxAge: LocationFreshness.requestFixMaxAge,
+        maxAccuracy: LocationFreshness.requestMaxAccuracyMeters,
+      )) {
+        return null;
+      }
+      return _CapturedRequestLocation(
+        latitude: accepted.latitude,
+        longitude: accepted.longitude,
+        accuracy: accepted.accuracy,
+        capturedAt: accepted.timestamp,
+      );
+    } catch (e) {
+      debugPrint('Home fresh request location error: $e');
+      return null;
+    }
+  }
+
   Future<void> _requestLocation() async {
     if (_requestingLocation) return;
     _requestingLocation = true;
@@ -6885,14 +7170,11 @@ class _HomeScreenState extends State<HomeScreen>
       try {
         final pos = await Geolocator.getCurrentPosition(
           locationSettings: const LocationSettings(
-            accuracy: LocationAccuracy.high,
+            accuracy: LocationAccuracy.best,
             timeLimit: Duration(seconds: 20),
           ),
         );
-        if (mounted) {
-          setState(() {
-            _customerPosition = LatLng(pos.latitude, pos.longitude);
-          });
+        if (_storeCustomerPosition(pos)) {
           _checkNearbyDrivers();
         }
       } catch (e) {
@@ -6904,15 +7186,12 @@ class _HomeScreenState extends State<HomeScreen>
       _locationSub =
           Geolocator.getPositionStream(
             locationSettings: const LocationSettings(
-              accuracy: LocationAccuracy.high,
+              accuracy: LocationAccuracy.best,
               distanceFilter: 20,
             ),
           ).listen(
             (p) {
-              if (!mounted) return;
-              setState(
-                () => _customerPosition = LatLng(p.latitude, p.longitude),
-              );
+              _storeCustomerPosition(p);
             },
             onError: (Object e) {
               debugPrint('Home position stream error: $e');
@@ -6941,8 +7220,12 @@ class _HomeScreenState extends State<HomeScreen>
     }
 
     debugPrint('🔍 Checking nearby drivers...');
+    await _ensureDetectedStreet();
+    if (!mounted) return;
     final drivers = await CustomerProximityService.getNearbyDrivers(
       _customerPosition!,
+      resolvedStreetId: _resolvedStreetId,
+      resolvedStreetName: _resolvedStreetName,
     );
     if (!mounted) return;
     setState(() => _nearbyDrivers = drivers);
@@ -7066,16 +7349,80 @@ class _HomeScreenState extends State<HomeScreen>
     bool interested, {
     String? time,
   }) async {
+    if (_isSubmittingResponse) return;
     setState(() => _isSubmittingResponse = true);
     try {
+      _CapturedRequestLocation? location;
+      if (interested) {
+        location = await _captureFreshRequestLocation();
+        if (location == null) {
+          if (mounted) {
+            setState(() => _isSubmittingResponse = false);
+            _showSnack(
+              'Exact GPS location not available. Enable precise location and try again.',
+              isError: true,
+            );
+          }
+          return;
+        }
+      } else {
+        location = _recentRequestLocation();
+      }
+
+      final streetResult = await _ensureDetectedStreet(
+        forceGeocode: interested,
+      );
+      final resolvedStreetId =
+          streetResult?.saved == true &&
+              streetResult!.streetMatched &&
+              (streetResult.streetId ?? '').isNotEmpty
+          ? streetResult.streetId!
+          : '';
+      final resolvedStreetName = resolvedStreetId.isNotEmpty
+          ? (streetResult?.streetName ?? '')
+          : '';
+      if (interested &&
+          (resolvedStreetId.isEmpty || resolvedStreetName.isEmpty)) {
+        if (mounted) {
+          setState(() => _isSubmittingResponse = false);
+          _showSnack(
+            'Could not verify your current street from GPS. Check location and try again.',
+            isError: true,
+          );
+          unawaited(_checkNearbyDrivers());
+        }
+        return;
+      }
+      if (resolvedStreetId.isNotEmpty &&
+          !driver.coversStreet(
+            streetId: resolvedStreetId,
+            streetName: resolvedStreetName,
+          )) {
+        if (mounted) {
+          setState(() => _isSubmittingResponse = false);
+          _showSnack(
+            'Your current street changed. Nearby drivers refreshed — please choose again.',
+            isError: true,
+          );
+          unawaited(_checkNearbyDrivers());
+        }
+        return;
+      }
+
       await CustomerProximityService.submitResponse(
         routeId: driver.routeId,
-        streetId: driver.streetId,
-        streetName: driver.streetName,
+        streetId: resolvedStreetId.isNotEmpty
+            ? resolvedStreetId
+            : driver.streetId,
+        streetName: resolvedStreetId.isNotEmpty
+            ? resolvedStreetName
+            : driver.streetName,
         driverName: driver.driverName,
         interested: interested,
         preferredTime: time,
-        location: _customerPosition,
+        location: location?.point,
+        locationAccuracy: location?.accuracy,
+        locationCapturedAt: location?.capturedAt,
       );
       if (mounted) {
         setState(() {
@@ -7088,6 +7435,14 @@ class _HomeScreenState extends State<HomeScreen>
           interested
               ? '✅ Great! Driver has been notified.'
               : '👍 Response recorded.',
+        );
+      }
+    } on StateError catch (_) {
+      if (mounted) {
+        setState(() => _isSubmittingResponse = false);
+        _showSnack(
+          'Exact GPS location is required. Enable precise location and try again.',
+          isError: true,
         );
       }
     } catch (e) {
@@ -8222,7 +8577,7 @@ class _HomeScreenState extends State<HomeScreen>
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                "Today's Orders",
+                "Today's Bookings",
                 style: GoogleFonts.poppins(
                   fontSize: 15 * _fs,
                   fontWeight: FontWeight.w600,
@@ -8319,7 +8674,7 @@ class _HomeScreenState extends State<HomeScreen>
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      'Failed to load orders. Tap to retry.',
+                      'Failed to load bookings. Tap to retry.',
                       style: GoogleFonts.poppins(
                         fontSize: 12 * _fs,
                         color: AppColors.textMuted,
@@ -8353,7 +8708,7 @@ class _HomeScreenState extends State<HomeScreen>
                 const Text('📋', style: TextStyle(fontSize: 30)),
                 const SizedBox(height: 10),
                 Text(
-                  'No orders today',
+                  'No bookings today',
                   style: GoogleFonts.poppins(
                     fontSize: 13 * _fs,
                     fontWeight: FontWeight.w600,

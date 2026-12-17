@@ -130,7 +130,7 @@ class HelpSupportScreen extends StatelessWidget {
                   _infoTile(
                     Icons.email_rounded,
                     'Contact support',
-                    'Email Whippybois@gmail.com if you need help with an order.',
+                    'Email Whippybois@gmail.com if you need help with a booking.',
                     showDivider: false,
                   ),
                 ],
@@ -154,8 +154,10 @@ Widget _header(BuildContext context, String title) {
         ),
         child: IconButton(
           onPressed: () => Navigator.pop(context),
-          icon: const Icon(Icons.arrow_back_rounded,
-              color: AppColors.textPrimary),
+          icon: const Icon(
+            Icons.arrow_back_rounded,
+            color: AppColors.textPrimary,
+          ),
         ),
       ),
       const SizedBox(width: 16),
@@ -211,10 +213,7 @@ Widget _infoTile(
         ),
         subtitle: Text(
           subtitle,
-          style: GoogleFonts.poppins(
-            fontSize: 12,
-            color: AppColors.textMuted,
-          ),
+          style: GoogleFonts.poppins(fontSize: 12, color: AppColors.textMuted),
         ),
       ),
       if (showDivider) const Divider(color: AppColors.border, height: 1),

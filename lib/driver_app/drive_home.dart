@@ -925,6 +925,7 @@ import 'package:whippy_bois/driver_app/main_screen.dart';
 import 'package:whippy_bois/driver_app/proximity_engine.dart';
 import 'package:whippy_bois/utlis/app_theme.dart';
 import 'package:whippy_bois/utlis/location_consent_service.dart';
+import 'package:whippy_bois/utlis/location_freshness.dart';
 
 // ============================================================
 //  MODELS
@@ -960,7 +961,7 @@ class DashboardCustomer {
   factory DashboardCustomer.fromFirestore(DocumentSnapshot doc) {
     final d = doc.data() as Map<String, dynamic>;
     GeoPoint? loc;
-    if (d['location'] is GeoPoint) {
+    if (LocationFreshness.hasVerifiedRequestLocation(d)) {
       loc = d['location'] as GeoPoint;
     }
     return DashboardCustomer(
@@ -1392,7 +1393,9 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen>
     // App open hote hi fori current position lo.
     try {
       final first = await Geolocator.getCurrentPosition(
-        desiredAccuracy: LocationAccuracy.high,
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+        ),
       );
       if (mounted) setState(() => _myPos = first);
       await DashboardService.updateLocation(first.latitude, first.longitude);
@@ -1450,7 +1453,9 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen>
       if (LocationConsentService().isGrantEnabled) {
         try {
           final pos = await Geolocator.getCurrentPosition(
-            desiredAccuracy: LocationAccuracy.high,
+            locationSettings: const LocationSettings(
+              accuracy: LocationAccuracy.high,
+            ),
           );
           if (mounted) setState(() => _myPos = pos);
           await DashboardService.updateLocation(pos.latitude, pos.longitude);
@@ -1716,7 +1721,7 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen>
               Switch.adaptive(
                 value: _isOnline,
                 onChanged: (_) => _toggleOnline(),
-                activeColor: Colors.green,
+                activeThumbColor: Colors.green,
                 inactiveThumbColor: Colors.grey,
               ),
             ],

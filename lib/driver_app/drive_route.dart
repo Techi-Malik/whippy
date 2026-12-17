@@ -2761,6 +2761,7 @@ import 'package:whippy_bois/utlis/app_theme.dart';
 import 'package:whippy_bois/utlis/customer_push_service.dart';
 import 'package:whippy_bois/utlis/fcm_sender.dart';
 import 'package:whippy_bois/utlis/location_consent_service.dart';
+import 'package:whippy_bois/utlis/location_freshness.dart';
 
 class FcmV1Service {
   static Future<bool> sendToTopic({
@@ -2902,7 +2903,7 @@ class InterestedCustomer {
   factory InterestedCustomer.fromFirestore(DocumentSnapshot doc) {
     final d = doc.data() as Map<String, dynamic>;
     LatLng? loc;
-    if (d['location'] is GeoPoint) {
+    if (LocationFreshness.hasVerifiedRequestLocation(d)) {
       final gp = d['location'] as GeoPoint;
       loc = LatLng(gp.latitude, gp.longitude);
     }

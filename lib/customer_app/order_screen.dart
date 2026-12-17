@@ -1988,7 +1988,7 @@ class _OrdersScreenState extends State<OrdersScreen>
       icon: Icons.cancel_rounded,
       iconColor: Colors.red,
       message:
-          'Are you sure you want to reject this quote? The order will be cancelled.',
+          'Are you sure you want to reject this quote? The booking will be cancelled.',
       confirmText: 'Yes, Reject ❌',
       confirmColor: Colors.red,
     );
@@ -2107,7 +2107,7 @@ class _OrdersScreenState extends State<OrdersScreen>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'My Orders',
+                  'My Bookings',
                   style: GoogleFonts.poppins(
                     fontSize: 20,
                     fontWeight: FontWeight.w700,
@@ -3792,8 +3792,8 @@ class _OrdersScreenState extends State<OrdersScreen>
             const SizedBox(height: 20),
             Text(
               isFiltered
-                  ? 'No ${_statusLabel(_selectedFilter.name)} orders'
-                  : 'No orders yet',
+                  ? 'No ${_statusLabel(_selectedFilter.name)} bookings'
+                  : 'No bookings yet',
               style: GoogleFonts.poppins(
                 fontSize: 18,
                 fontWeight: FontWeight.w700,
@@ -3827,7 +3827,7 @@ class _OrdersScreenState extends State<OrdersScreen>
                     borderRadius: BorderRadius.circular(30),
                   ),
                   child: Text(
-                    'Show All Orders',
+                    'Show All Bookings',
                     style: GoogleFonts.poppins(
                       fontSize: 13,
                       color: Colors.white,
@@ -3873,7 +3873,7 @@ class _OrdersScreenState extends State<OrdersScreen>
             ),
             const SizedBox(height: 8),
             Text(
-              _errorMsg ?? 'Could not load orders',
+              _errorMsg ?? 'Could not load bookings',
               textAlign: TextAlign.center,
               style: GoogleFonts.poppins(
                 fontSize: 11,
@@ -3925,7 +3925,7 @@ class _OrdersScreenState extends State<OrdersScreen>
           const CircularProgressIndicator(color: AppColors.accent),
           const SizedBox(height: 16),
           Text(
-            'Loading orders...',
+            'Loading bookings...',
             style: GoogleFonts.poppins(
               fontSize: 13,
               color: AppColors.textMuted,

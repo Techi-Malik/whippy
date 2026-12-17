@@ -245,9 +245,9 @@ Future<void> customerLocationOnStart(ServiceInstance service) async {
       forceGeocode: forceGeocode,
       shouldContinue: () => !stopped,
     );
-    if (stopped || !result.saved || !result.streetMatched) return;
+    if (stopped || !result.saved) return;
+    if (!result.streetMatched && !result.streetChanged) return;
     final streetId = (result.streetId ?? '').trim();
-    if (streetId.isEmpty) return;
     final topicKey = '$uid:$streetId';
     if (topicKey == lastTopicKey) return;
     await CustomerPushService.syncCustomerTopics(uid);

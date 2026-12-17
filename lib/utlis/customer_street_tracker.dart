@@ -370,10 +370,10 @@ class CustomerStreetTracker with WidgetsBindingObserver {
       _lastKnownPosition = GeoPoint(position.latitude, position.longitude);
       _lastAccuracy = position.accuracy;
       _lastFirebaseUpdate = DateTime.now();
-      if (result.streetMatched && result.streetName != null) {
-        _lastKnownStreet = result.streetName;
+      if (result.streetChanged || result.streetMatched) {
+        _lastKnownStreet = result.streetMatched ? result.streetName : null;
         final streetId = result.streetId ?? '';
-        if (streetId.isNotEmpty && streetId != _lastSyncedStreetId) {
+        if (result.streetChanged || streetId != (_lastSyncedStreetId ?? '')) {
           _lastSyncedStreetId = streetId;
           try {
             await CustomerPushService.syncCustomerTopics(uid);

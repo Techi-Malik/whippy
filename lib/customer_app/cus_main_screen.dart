@@ -151,7 +151,7 @@ class _CustomerMainScreenState extends State<CustomerMainScreen> {
           _buildNavItem(
             index: 3,
             icon: Icons.shopping_bag_rounded,
-            label: 'Orders',
+            label: 'Bookings',
             badgeCount: _orderBadge,
           ),
           _buildNavItem(

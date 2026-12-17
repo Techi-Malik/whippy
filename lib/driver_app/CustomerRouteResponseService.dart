@@ -7,6 +7,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:flutter/foundation.dart';
+import 'package:whippy_bois/utlis/location_freshness.dart';
 
 class CustomerRouteResponseService {
   static final _db = FirebaseFirestore.instance;
@@ -15,15 +17,8 @@ class CustomerRouteResponseService {
   static final _functions = FirebaseFunctions.instance;
 
   // ── Call once at app startup (CustomerHomeScreen.initState) ──
-  static Future<void> initialize({
-    required List<String> myStreetIds, 
-  }) async {
-
-    await _fcm.requestPermission(
-      alert: true,
-      badge: true,
-      sound: true,
-    );
+  static Future<void> initialize({required List<String> myStreetIds}) async {
+    await _fcm.requestPermission(alert: true, badge: true, sound: true);
 
     // 2. Get token
     final token = await _fcm.getToken();
@@ -32,14 +27,10 @@ class CustomerRouteResponseService {
     // 3. Subscribe to street topics via Cloud Function
     if (myStreetIds.isNotEmpty) {
       try {
-        final callable =
-            _functions.httpsCallable('subscribeToStreets');
-        await callable.call({
-          'token': token,
-          'streetIds': myStreetIds,
-        });
+        final callable = _functions.httpsCallable('subscribeToStreets');
+        await callable.call({'token': token, 'streetIds': myStreetIds});
       } catch (e) {
-        print('FCM subscribe error: $e');
+        debugPrint('FCM subscribe error: $e');
       }
     }
 
@@ -61,12 +52,8 @@ class CustomerRouteResponseService {
         });
         // Re-subscribe with new token
         if (myStreetIds.isNotEmpty) {
-          final callable =
-              _functions.httpsCallable('subscribeToStreets');
-          await callable.call({
-            'token': newToken,
-            'streetIds': myStreetIds,
-          });
+          final callable = _functions.httpsCallable('subscribeToStreets');
+          await callable.call({'token': newToken, 'streetIds': myStreetIds});
         }
       }
     });
@@ -80,18 +67,40 @@ class CustomerRouteResponseService {
     required String area,
     required String status, // 'interested' | 'confirmed' | 'declined'
     String? preferredTime,
+    GeoPoint? location,
+    double? locationAccuracy,
+    DateTime? locationCapturedAt,
   }) async {
     final user = _auth.currentUser;
     if (user == null) throw Exception('Not signed in');
 
+    Map<String, dynamic>? requestLocation;
+    if (location != null &&
+        locationAccuracy != null &&
+        locationCapturedAt != null &&
+        LocationFreshness.isUsableRequestFix(
+          latitude: location.latitude,
+          longitude: location.longitude,
+          accuracy: locationAccuracy,
+          capturedAt: locationCapturedAt,
+        )) {
+      requestLocation = LocationFreshness.requestLocationFields(
+        latitude: location.latitude,
+        longitude: location.longitude,
+        accuracy: locationAccuracy,
+        capturedAt: locationCapturedAt,
+      );
+    } else if (status == 'interested') {
+      throw StateError(
+        'Fresh GPS location is required for interested responses',
+      );
+    }
+
     // 1. Get customer profile
     final userDoc = await _db.collection('users').doc(user.uid).get();
     final userData = userDoc.data() ?? {};
-    final customerName =
-        userData['name'] ?? user.displayName ?? 'Customer';
+    final customerName = userData['name'] ?? user.displayName ?? 'Customer';
     final address = userData['address'] ?? '';
-    final location = (userData['currentLocation'] as GeoPoint?) ??
-        (userData['location'] as GeoPoint?);
 
     // 2. Check if already responded
     final existing = await _db
@@ -106,6 +115,7 @@ class CustomerRouteResponseService {
       await existing.docs.first.reference.update({
         'status': status,
         'preferredTime': preferredTime,
+        if (requestLocation != null) ...requestLocation,
         'updatedAt': FieldValue.serverTimestamp(),
       });
       return;
@@ -124,7 +134,7 @@ class CustomerRouteResponseService {
       'status': status,
       'preferredTime': preferredTime,
       // Location stored but exact coords hidden from driver view
-      if (location != null) 'location': location,
+      if (requestLocation != null) ...requestLocation,
       'respondedAt': FieldValue.serverTimestamp(),
     });
   }
@@ -138,21 +148,13 @@ class CustomerRouteResponseService {
     if (token == null) return;
 
     if (newStreetIds.isNotEmpty) {
-      final callable =
-          _functions.httpsCallable('subscribeToStreets');
-      await callable.call({
-        'token': token,
-        'streetIds': newStreetIds,
-      });
+      final callable = _functions.httpsCallable('subscribeToStreets');
+      await callable.call({'token': token, 'streetIds': newStreetIds});
     }
 
     if (removedStreetIds.isNotEmpty) {
-      final callable =
-          _functions.httpsCallable('unsubscribeFromStreets');
-      await callable.call({
-        'token': token,
-        'streetIds': removedStreetIds,
-      });
+      final callable = _functions.httpsCallable('unsubscribeFromStreets');
+      await callable.call({'token': token, 'streetIds': removedStreetIds});
     }
   }
 

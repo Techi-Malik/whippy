@@ -104,49 +104,123 @@ class CustomerLocationProcessor {
   }
 
   static Map<String, dynamic> buildVerifiedStreetUpdate({
-    required StreetRecord street,
+    StreetRecord? street,
     GeocodeResult? geocode,
     String currentArea = '',
+    bool clearUnmatchedStreet = false,
   }) {
-    final update = <String, dynamic>{
-      'street': street.name,
-      'streetId': street.id,
-      'streetIds': [street.id],
-      'detectedStreet': street.name,
-      'streetAutoDetected': true,
-      'streetDetectedAt': FieldValue.serverTimestamp(),
-      'updatedAt': FieldValue.serverTimestamp(),
-    };
+    final update = <String, dynamic>{'updatedAt': FieldValue.serverTimestamp()};
 
-    if (street.area.isNotEmpty) {
-      update['streetArea'] = StreetMatcher.normalize(street.area);
-    }
-    if (street.city.isNotEmpty) {
-      update['streetCity'] = street.city;
+    if (street != null) {
+      update.addAll({
+        'street': street.name,
+        'streetId': street.id,
+        'streetIds': [street.id],
+        'detectedStreet': street.name,
+        'streetAutoDetected': true,
+        'streetDetectedAt': FieldValue.serverTimestamp(),
+      });
+      if (street.area.isNotEmpty) {
+        update['streetArea'] = StreetMatcher.normalize(street.area);
+      }
+      if (street.city.isNotEmpty) {
+        update['streetCity'] = street.city;
+      }
+    } else if (geocode?.hasReliableStreet == true) {
+      final name = geocode!.verifiedStreetName;
+      update.addAll({
+        'street': name,
+        'streetId': FieldValue.delete(),
+        'streetIds': <String>[],
+        'detectedStreet': name,
+        'streetAutoDetected': false,
+        'streetDetectedAt': FieldValue.serverTimestamp(),
+        'streetArea': FieldValue.delete(),
+        'streetCity': FieldValue.delete(),
+      });
+    } else if (clearUnmatchedStreet) {
+      update.addAll({
+        'street': FieldValue.delete(),
+        'streetId': FieldValue.delete(),
+        'streetIds': <String>[],
+        'detectedStreet': FieldValue.delete(),
+        'streetAutoDetected': false,
+        'streetArea': FieldValue.delete(),
+        'streetCity': FieldValue.delete(),
+        'streetDetectionFailedAt': FieldValue.serverTimestamp(),
+      });
     }
 
     if (geocode != null) {
       final detectedArea = (geocode.neighborhood ?? geocode.city ?? '')
           .toString()
           .trim();
-      if (detectedArea.isNotEmpty) update['detectedArea'] = detectedArea;
+      update['detectedArea'] = detectedArea.isNotEmpty
+          ? detectedArea
+          : FieldValue.delete();
       final city = (geocode.city ?? '').trim();
-      if (city.isNotEmpty) update['detectedCity'] = city;
+      update['detectedCity'] = city.isNotEmpty ? city : FieldValue.delete();
       final postalCode = (geocode.postalCode ?? '').trim();
-      if (postalCode.isNotEmpty) update['postalCode'] = postalCode;
+      update['postalCode'] = postalCode.isNotEmpty
+          ? postalCode
+          : FieldValue.delete();
       final formattedAddress = (geocode.formattedAddress ?? '').trim();
-      if (formattedAddress.isNotEmpty) {
-        update['formattedAddress'] = formattedAddress;
-      }
+      update['formattedAddress'] = formattedAddress.isNotEmpty
+          ? formattedAddress
+          : FieldValue.delete();
+    } else {
+      update['detectedArea'] = FieldValue.delete();
+      update['detectedCity'] = FieldValue.delete();
+      update['postalCode'] = FieldValue.delete();
+      update['formattedAddress'] = FieldValue.delete();
     }
 
     if (currentArea.trim().isEmpty) {
-      final area = street.area.isNotEmpty
-          ? street.area
-          : (geocode?.neighborhood ?? geocode?.city ?? '').toString().trim();
-      if (area.isNotEmpty) update['area'] = area;
+      final area = street?.area ?? geocode?.neighborhood ?? geocode?.city;
+      final trimmedArea = (area ?? '').trim();
+      if (trimmedArea.isNotEmpty) update['area'] = trimmedArea;
     }
     return update;
+  }
+
+  static Future<({StreetRecord? street, GeocodeResult? geocode})>
+  detectStreetAtPosition({
+    required double latitude,
+    required double longitude,
+    bool forceGeocodeRefresh = false,
+    FirebaseFirestore? firestore,
+  }) async {
+    GeocodeResult? geocode;
+    try {
+      geocode = await GeocodingService.reverseGeocode(
+        latitude: latitude,
+        longitude: longitude,
+        forceRefresh: forceGeocodeRefresh,
+      );
+    } catch (e) {
+      debugPrint('CustomerLocationProcessor: geocode error: $e');
+    }
+    final db = firestore ?? FirebaseFirestore.instance;
+    final streetsSnap = await db.collection('streets').get();
+    final streets = streetsSnap.docs
+        .map((doc) => StreetRecord.fromMap(doc.id, doc.data()))
+        .toList();
+    StreetRecord? matched;
+    if (geocode != null && geocode.hasReliableStreet) {
+      matched = StreetMatcher.findVerifiedStreet(
+        detectedStreetName: geocode.verifiedStreetName,
+        streets: streets,
+        latitude: latitude,
+        longitude: longitude,
+      );
+    } else {
+      matched = StreetMatcher.findNearestStreet(
+        latitude: latitude,
+        longitude: longitude,
+        streets: streets,
+      );
+    }
+    return (street: matched, geocode: geocode);
   }
 
   static Future<CustomerLocationUpdateResult> processPosition({
@@ -229,6 +303,7 @@ class CustomerLocationProcessor {
     var geocoded = false;
     StreetRecord? matchedStreet;
     var streetChanged = false;
+    var resolvedStreetName = '';
     String? issue;
 
     if (allowGeocode) {
@@ -247,10 +322,11 @@ class CustomerLocationProcessor {
         }
         if (shouldGeocode) {
           await _markGeocodeAttempt(latitude, longitude, now);
-          final geocodeResult = await GeocodingService.reverseGeocode(
+          final detection = await detectStreetAtPosition(
             latitude: latitude,
             longitude: longitude,
-            forceRefresh: forceGeocode,
+            forceGeocodeRefresh: forceGeocode,
+            firestore: db,
           );
           if (!canContinue()) {
             return const CustomerLocationUpdateResult(
@@ -258,62 +334,96 @@ class CustomerLocationProcessor {
               reason: 'cancelled',
             );
           }
+          final geocodeResult = detection.geocode;
+          matchedStreet = detection.street;
           geocoded = geocodeResult != null;
-          if (geocodeResult == null) {
-            issue = 'geocoding_failed';
-            debugPrint(
-              'CustomerLocationProcessor: geocoding failed for $customerId; keeping previous street',
+          final reliableNewName = (geocodeResult?.hasReliableStreet ?? false)
+              ? geocodeResult!.verifiedStreetName.trim()
+              : '';
+          final previousId = (currentData['streetId'] ?? '').toString().trim();
+          final previousName = (currentData['street'] ?? '').toString();
+          resolvedStreetName = matchedStreet?.name ?? reliableNewName;
+
+          if (matchedStreet != null) {
+            streetChanged =
+                previousId != matchedStreet.id ||
+                StreetMatcher.normalize(previousName) !=
+                    StreetMatcher.normalize(matchedStreet.name);
+            updateData.addAll(
+              buildVerifiedStreetUpdate(
+                street: matchedStreet,
+                geocode: geocodeResult,
+                currentArea: (currentData['area'] ?? '').toString(),
+              ),
             );
-          } else if (!geocodeResult.hasReliableStreet) {
-            issue = 'unreliable_street';
+            if (geocodeResult == null) {
+              issue = 'geocode_unavailable';
+              debugPrint(
+                'CustomerLocationProcessor: geocoder unavailable for '
+                '$customerId; matched nearest street ${matchedStreet.name} '
+                'by coordinates',
+              );
+            } else if (!geocodeResult.hasReliableStreet) {
+              issue = 'unreliable_street';
+              debugPrint(
+                'CustomerLocationProcessor: unreliable geocode for '
+                '$customerId; matched nearest street ${matchedStreet.name} '
+                'by coordinates',
+              );
+            }
+          } else if (reliableNewName.isNotEmpty) {
+            issue = 'no_verified_street_match';
+            streetChanged =
+                previousId.isNotEmpty ||
+                StreetMatcher.normalize(previousName) !=
+                    StreetMatcher.normalize(reliableNewName);
+            updateData.addAll(
+              buildVerifiedStreetUpdate(
+                street: null,
+                geocode: geocodeResult,
+                currentArea: (currentData['area'] ?? '').toString(),
+              ),
+            );
             debugPrint(
-              'CustomerLocationProcessor: unreliable street result for $customerId; keeping previous street',
+              'CustomerLocationProcessor: no configured street match for '
+              '"$reliableNewName" ($customerId); saved geocoded street and '
+              'cleared previous streetId',
             );
           } else {
-            final streetsSnap = await db.collection('streets').get();
-            if (!canContinue()) {
-              return const CustomerLocationUpdateResult(
-                saved: false,
-                reason: 'cancelled',
-              );
-            }
-            final streets = streetsSnap.docs
-                .map((doc) => StreetRecord.fromMap(doc.id, doc.data()))
-                .toList();
-            matchedStreet = StreetMatcher.findVerifiedStreet(
-              detectedStreetName: geocodeResult.verifiedStreetName,
-              streets: streets,
-              latitude: latitude,
-              longitude: longitude,
+            issue = geocodeResult == null
+                ? 'geocoding_failed'
+                : 'unreliable_street';
+            streetChanged =
+                previousId.isNotEmpty || previousName.trim().isNotEmpty;
+            resolvedStreetName = '';
+            updateData.addAll(
+              buildVerifiedStreetUpdate(
+                street: null,
+                geocode: geocodeResult,
+                currentArea: (currentData['area'] ?? '').toString(),
+                clearUnmatchedStreet: true,
+              ),
             );
-            if (matchedStreet == null) {
-              issue = 'no_verified_street_match';
-              debugPrint(
-                'CustomerLocationProcessor: no verified street match for '
-                '"${geocodeResult.verifiedStreetName}" ($customerId); '
-                'keeping previous street',
-              );
-            } else {
-              final previousId = (currentData['streetId'] ?? '')
-                  .toString()
-                  .trim();
-              final previousName = (currentData['street'] ?? '').toString();
-              streetChanged =
-                  previousId != matchedStreet.id ||
-                  StreetMatcher.normalize(previousName) !=
-                      StreetMatcher.normalize(matchedStreet.name);
-              updateData.addAll(
-                buildVerifiedStreetUpdate(
-                  street: matchedStreet,
-                  geocode: geocodeResult,
-                  currentArea: (currentData['area'] ?? '').toString(),
-                ),
-              );
-            }
+            debugPrint(
+              'CustomerLocationProcessor: could not detect street for '
+              '$customerId ($issue); cleared previous street fields',
+            );
           }
         }
       } catch (e) {
         issue = 'geocode_error';
+        final previousId = (currentData['streetId'] ?? '').toString().trim();
+        final previousName = (currentData['street'] ?? '').toString();
+        streetChanged = previousId.isNotEmpty || previousName.trim().isNotEmpty;
+        resolvedStreetName = '';
+        updateData.addAll(
+          buildVerifiedStreetUpdate(
+            street: null,
+            geocode: null,
+            currentArea: (currentData['area'] ?? '').toString(),
+            clearUnmatchedStreet: true,
+          ),
+        );
         debugPrint('CustomerLocationProcessor: geocode/street error: $e');
       }
     }
@@ -335,9 +445,11 @@ class CustomerLocationProcessor {
     }
 
     if (canContinue()) {
-      final snapshotStreet =
-          matchedStreet?.name ??
-          (currentData['street'] ?? '').toString().trim();
+      final snapshotStreet = resolvedStreetName.isNotEmpty
+          ? resolvedStreetName
+          : (streetChanged
+                ? ''
+                : (currentData['street'] ?? '').toString().trim());
       await _saveSnapshot(
         latitude: latitude,
         longitude: longitude,
@@ -349,7 +461,7 @@ class CustomerLocationProcessor {
 
     debugPrint(
       'CustomerLocationProcessor: saved location for $customerId '
-      '(street=${matchedStreet?.name ?? 'unchanged'}, '
+      '(street=${resolvedStreetName.isEmpty ? (streetChanged ? 'cleared' : 'unchanged') : resolvedStreetName}, '
       'changed=$streetChanged, geocoded=$geocoded${issue != null ? ', issue=$issue' : ''})',
     );
 

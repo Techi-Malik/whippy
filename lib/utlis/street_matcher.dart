@@ -62,6 +62,7 @@ class StreetRecord {
 class StreetMatcher {
   static const double maxDuplicateResolutionDistanceMeters = 10000;
   static const double duplicateTieToleranceMeters = 25;
+  static const double maxNearestStreetDistanceMeters = 150;
 
   static String normalize(String value) =>
       value.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
@@ -109,6 +110,39 @@ class StreetMatcher {
       return null;
     }
     return best.street;
+  }
+
+  static StreetRecord? findNearestStreet({
+    required double latitude,
+    required double longitude,
+    required Iterable<StreetRecord> streets,
+    double maxDistanceMeters = maxNearestStreetDistanceMeters,
+  }) {
+    if (!_isValidCoordinate(latitude, longitude)) return null;
+    final ranked = <({StreetRecord street, double distance})>[];
+    for (final street in streets) {
+      if (street.id.isEmpty || !street.isActive) continue;
+      final streetLat = street.latitude;
+      final streetLng = street.longitude;
+      if (streetLat == null || streetLng == null) continue;
+      if (!_isValidCoordinate(streetLat, streetLng)) continue;
+      final distance = distanceMeters(
+        latitude,
+        longitude,
+        streetLat,
+        streetLng,
+      );
+      if (distance <= maxDistanceMeters) {
+        ranked.add((street: street, distance: distance));
+      }
+    }
+    if (ranked.isEmpty) return null;
+    ranked.sort((a, b) => a.distance.compareTo(b.distance));
+    if (ranked.length > 1 &&
+        ranked[1].distance - ranked[0].distance < duplicateTieToleranceMeters) {
+      return null;
+    }
+    return ranked.first.street;
   }
 
   static bool _isValidCoordinate(double latitude, double longitude) {
