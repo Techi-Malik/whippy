@@ -94,7 +94,7 @@ class ProminentDisclosureScreen extends StatelessWidget {
 
                 // ── What this screen is ──────────────────────────────
                 Text(
-                  'Whippy Bois collects and uses your device\'s precise location (GPS) data to make the app work. Please read this carefully.',
+                  'Whippy Bois uses your device\'s precise location (GPS) to detect your current street, show nearby vans and send route and proximity notifications, including while the app is in the background. We also ask for notification permission so these alerts can reach you. Please read this carefully.',
                   style: GoogleFonts.poppins(
                     fontSize: 14,
                     color: AppColors.textMuted,
@@ -168,9 +168,15 @@ class ProminentDisclosureScreen extends StatelessWidget {
                 ),
                 _DisclosureRow(
                   icon: Icons.nightlight_round,
-                  title: 'Background location (drivers only)',
+                  title: 'Background location',
                   body:
-                      'When a driver goes online, location is used even while the app is in the background so customers can track the van. Background location stops as soon as the driver goes offline.',
+                      'When needed, location is used while the app is minimized or closed so your current street stays updated and nearby-van or route alerts still work. For drivers, background tracking runs only while online and stops when the driver goes offline.',
+                ),
+                _DisclosureRow(
+                  icon: Icons.notifications_active_rounded,
+                  title: 'Background alerts & notifications',
+                  body:
+                      'We request notification permission so nearby-van alerts, route updates, booking updates and driver messages can appear even when the app is in the background. You can turn notifications off at any time in your device Settings.',
                 ),
                 const SizedBox(height: 24),
 

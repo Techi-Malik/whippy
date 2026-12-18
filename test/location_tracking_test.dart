@@ -319,6 +319,26 @@ void main() {
           capturedAt: now,
           now: now,
         ),
+        isTrue,
+      );
+      expect(
+        LocationFreshness.isUsableRequestFix(
+          latitude: 51.509865,
+          longitude: -0.118092,
+          accuracy: 100,
+          capturedAt: now,
+          now: now,
+        ),
+        isTrue,
+      );
+      expect(
+        LocationFreshness.isUsableRequestFix(
+          latitude: 51.509865,
+          longitude: -0.118092,
+          accuracy: 101,
+          capturedAt: now,
+          now: now,
+        ),
         isFalse,
       );
       expect(
@@ -348,18 +368,6 @@ void main() {
           accuracy: 10,
           capturedAt: now.subtract(const Duration(seconds: 10)),
           now: now,
-          requestStartedAt: now,
-        ),
-        isFalse,
-      );
-      expect(
-        LocationFreshness.isUsableRequestFix(
-          latitude: 51.509865,
-          longitude: -0.118092,
-          accuracy: 10,
-          capturedAt: now,
-          now: now,
-          requestStartedAt: now,
         ),
         isTrue,
       );
@@ -388,7 +396,7 @@ void main() {
       },
     );
 
-    test('only verified click-time request locations are displayable', () {
+    test('only verified GPS request locations are displayable', () {
       final capturedAt = now.subtract(const Duration(seconds: 15));
       final fields = LocationFreshness.requestLocationFields(
         latitude: 51.509865,
@@ -407,7 +415,7 @@ void main() {
       expect(
         LocationFreshness.hasVerifiedRequestLocation({
           ...fields,
-          'locationAccuracy': 30,
+          'locationAccuracy': 101,
         }),
         isFalse,
       );

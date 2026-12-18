@@ -169,29 +169,38 @@ class LocationConsentService {
         permission == LocationPermission.always;
   }
 
-  /// After sign-in, request notification permission.
-  /// This is called after the user has granted location consent.
-  Future<void> requestNotificationPermission() async {
-    final messaging = FirebaseMessaging.instance;
-    final settings = await messaging.requestPermission(
-      alert: true,
-      badge: true,
-      sound: true,
-      provisional: false,
-      announcement: false,
-      carPlay: false,
-      criticalAlert: false,
-    );
-    debugPrint('FCM permission: ${settings.authorizationStatus}');
+  /// After sign-in (or registration), request notification permission.
+  /// On Android 13+ this shows the POST_NOTIFICATIONS system prompt so
+  /// background FCM alerts and foreground-service notifications can appear
+  /// in the notification tray. Returns true when notifications are allowed.
+  Future<bool> requestNotificationPermission() async {
+    try {
+      final messaging = FirebaseMessaging.instance;
+      final settings = await messaging.requestPermission(
+        alert: true,
+        badge: true,
+        sound: true,
+        provisional: false,
+        announcement: false,
+        carPlay: false,
+        criticalAlert: false,
+      );
+      debugPrint('FCM permission: ${settings.authorizationStatus}');
 
-    await messaging.setForegroundNotificationPresentationOptions(
-      alert: true,
-      badge: true,
-      sound: true,
-    );
+      await messaging.setForegroundNotificationPresentationOptions(
+        alert: true,
+        badge: true,
+        sound: true,
+      );
 
-    // Give iOS a moment to finish APNs registration after Allow.
-    await Future<void>.delayed(const Duration(seconds: 1));
+      // Give iOS a moment to finish APNs registration after Allow.
+      await Future<void>.delayed(const Duration(seconds: 1));
+      return settings.authorizationStatus == AuthorizationStatus.authorized ||
+          settings.authorizationStatus == AuthorizationStatus.provisional;
+    } catch (e) {
+      debugPrint('Notification permission request error: $e');
+      return false;
+    }
   }
 
   /// Show the full-screen prominent disclosure BEFORE the Android permission

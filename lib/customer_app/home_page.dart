@@ -7048,7 +7048,8 @@ class _HomeScreenState extends State<HomeScreen>
       longitude: position.longitude,
       accuracy: accuracy,
       capturedAt: capturedAt,
-      maxAge: const Duration(seconds: 30),
+      maxAge: LocationFreshness.requestFixMaxAge,
+      maxAccuracy: LocationFreshness.requestMaxAccuracyMeters,
     )) {
       return null;
     }
@@ -7060,9 +7061,39 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
+  _CapturedRequestLocation? _acceptRequestPosition(Position pos) {
+    if (!LocationFreshness.isUsableRequestFix(
+      latitude: pos.latitude,
+      longitude: pos.longitude,
+      accuracy: pos.accuracy,
+      capturedAt: pos.timestamp,
+      maxAge: LocationFreshness.requestFixMaxAge,
+      maxAccuracy: LocationFreshness.requestMaxAccuracyMeters,
+    )) {
+      debugPrint(
+        'Home: rejected request GPS fix '
+        'accuracy=${pos.accuracy.toStringAsFixed(1)} '
+        'capturedAt=${pos.timestamp.toIso8601String()}',
+      );
+      return null;
+    }
+    if (!_storeCustomerPosition(
+      pos,
+      maxAge: LocationFreshness.requestFixMaxAge,
+      maxAccuracy: LocationFreshness.requestMaxAccuracyMeters,
+    )) {
+      return null;
+    }
+    return _CapturedRequestLocation(
+      latitude: pos.latitude,
+      longitude: pos.longitude,
+      accuracy: pos.accuracy,
+      capturedAt: pos.timestamp,
+    );
+  }
+
   Future<_CapturedRequestLocation?> _captureFreshRequestLocation() async {
     if (!LocationConsentService().isGrantEnabled) return null;
-    final requestedAt = DateTime.now();
     try {
       if (!await Geolocator.isLocationServiceEnabled()) return null;
       var permission = await Geolocator.checkPermission();
@@ -7078,10 +7109,12 @@ class _HomeScreenState extends State<HomeScreen>
         setState(() => _locationGranted = true);
       }
 
-      Position? accepted;
+      final recent = _recentRequestLocation();
+      if (recent != null) return recent;
+
       for (final accuracy in const [
         LocationAccuracy.best,
-        LocationAccuracy.bestForNavigation,
+        LocationAccuracy.high,
       ]) {
         if (!mounted) return null;
         try {
@@ -7091,41 +7124,23 @@ class _HomeScreenState extends State<HomeScreen>
               timeLimit: const Duration(seconds: 10),
             ),
           );
-          final now = DateTime.now();
-          if (LocationFreshness.isUsableRequestFix(
-            latitude: pos.latitude,
-            longitude: pos.longitude,
-            accuracy: pos.accuracy,
-            capturedAt: pos.timestamp,
-            now: now,
-            requestStartedAt: requestedAt,
-          )) {
-            accepted = pos;
-            break;
-          }
-          debugPrint(
-            'Home: rejected click-time GPS fix '
-            'accuracy=${pos.accuracy.toStringAsFixed(1)} '
-            'capturedAt=${pos.timestamp.toIso8601String()}',
-          );
+          final accepted = _acceptRequestPosition(pos);
+          if (accepted != null) return accepted;
         } catch (e) {
           debugPrint('Home fresh request GPS unavailable: $e');
         }
       }
-      if (accepted == null) return null;
-      if (!_storeCustomerPosition(
-        accepted,
-        maxAge: LocationFreshness.requestFixMaxAge,
-        maxAccuracy: LocationFreshness.requestMaxAccuracyMeters,
-      )) {
-        return null;
+
+      try {
+        final lastKnown = await Geolocator.getLastKnownPosition();
+        if (lastKnown != null) {
+          final accepted = _acceptRequestPosition(lastKnown);
+          if (accepted != null) return accepted;
+        }
+      } catch (e) {
+        debugPrint('Home last-known request GPS unavailable: $e');
       }
-      return _CapturedRequestLocation(
-        latitude: accepted.latitude,
-        longitude: accepted.longitude,
-        accuracy: accepted.accuracy,
-        capturedAt: accepted.timestamp,
-      );
+      return null;
     } catch (e) {
       debugPrint('Home fresh request location error: $e');
       return null;

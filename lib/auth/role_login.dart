@@ -50,9 +50,7 @@ class _RoleLoginScreenState extends State<RoleLoginScreen>
   bool _isAllowlistedAdminEmail(String? email) {
     final normalized = (email ?? '').trim().toLowerCase();
     if (normalized.isEmpty) return false;
-    return _adminEmails
-        .map((e) => e.trim().toLowerCase())
-        .contains(normalized);
+    return _adminEmails.map((e) => e.trim().toLowerCase()).contains(normalized);
   }
 
   /// Admin if allowlisted email OR Firestore admins doc (by uid OR by email)
@@ -66,8 +64,7 @@ class _RoleLoginScreenState extends State<RoleLoginScreen>
     }
 
     try {
-      final byUid =
-          await _firestore.collection('admins').doc(user.uid).get();
+      final byUid = await _firestore.collection('admins').doc(user.uid).get();
       if (byUid.exists) return true;
     } catch (e) {
       debugPrint('Admin uid check failed: $e');
@@ -92,11 +89,9 @@ class _RoleLoginScreenState extends State<RoleLoginScreen>
     }
 
     try {
-      final userDoc =
-          await _firestore.collection('users').doc(user.uid).get();
+      final userDoc = await _firestore.collection('users').doc(user.uid).get();
       if (userDoc.exists) {
-        final role =
-            (userDoc.data()?['role'] ?? '').toString().toLowerCase();
+        final role = (userDoc.data()?['role'] ?? '').toString().toLowerCase();
         if (role == 'admin' ||
             role == 'administrator' ||
             role == 'superadmin') {
@@ -115,22 +110,21 @@ class _RoleLoginScreenState extends State<RoleLoginScreen>
   @override
   void initState() {
     super.initState();
-    _role = widget.initialRole ??
-        (kIsWeb ? LoginRole.admin : LoginRole.customer);
+    _role =
+        widget.initialRole ?? (kIsWeb ? LoginRole.admin : LoginRole.customer);
 
     _animController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 800),
     );
-    _fadeAnim = Tween<double>(begin: 0, end: 1).animate(
-      CurvedAnimation(parent: _animController, curve: Curves.easeOut),
-    );
+    _fadeAnim = Tween<double>(
+      begin: 0,
+      end: 1,
+    ).animate(CurvedAnimation(parent: _animController, curve: Curves.easeOut));
     _slideAnim = Tween<Offset>(
       begin: const Offset(0, 0.3),
       end: Offset.zero,
-    ).animate(
-      CurvedAnimation(parent: _animController, curve: Curves.easeOut),
-    );
+    ).animate(CurvedAnimation(parent: _animController, curve: Curves.easeOut));
     _animController.forward();
     _restoreSession();
   }
@@ -157,16 +151,20 @@ class _RoleLoginScreenState extends State<RoleLoginScreen>
         return;
       }
 
-      final driverDoc =
-          await _firestore.collection('drivers').doc(user.uid).get();
+      final driverDoc = await _firestore
+          .collection('drivers')
+          .doc(user.uid)
+          .get();
       if (driverDoc.exists) {
         await _requestLocationConsent(isDriver: true);
         _goTo(const DriverMainScreen());
         return;
       }
 
-      final customerDoc =
-          await _firestore.collection('customers').doc(user.uid).get();
+      final customerDoc = await _firestore
+          .collection('customers')
+          .doc(user.uid)
+          .get();
       if (customerDoc.exists) {
         await _requestLocationConsent(isDriver: false);
         _goTo(const CustomerMainScreen());
@@ -188,9 +186,13 @@ class _RoleLoginScreenState extends State<RoleLoginScreen>
       context: context,
       roleNote: isDriver
           ? 'As a driver, your live location is shared with online customers '
-              'for proximity alerts. It is only used while you are online.'
-          : 'As a customer, your location helps drivers find you and powers '
-              'proximity alerts when a van is nearby.',
+                'for proximity alerts and is only used while you are online. '
+                'Background location keeps routes accurate when the app is '
+                'minimized; we also ask for notification permission for alerts.'
+          : 'As a customer, your location detects your current street, helps '
+                'drivers find you and powers nearby-van alerts, including in '
+                'the background. We also ask for notification permission so '
+                'these alerts can reach you.',
     );
     // Always request push permission after login (independent of location).
     // Without this, iOS never shows proximity / FCM banners.
@@ -248,8 +250,10 @@ class _RoleLoginScreenState extends State<RoleLoginScreen>
   }
 
   Future<void> _loginAsCustomer(User user) async {
-    final customerDoc =
-        await _firestore.collection('customers').doc(user.uid).get();
+    final customerDoc = await _firestore
+        .collection('customers')
+        .doc(user.uid)
+        .get();
 
     if (!customerDoc.exists) {
       await _firestore.collection('customers').doc(user.uid).set({
@@ -269,8 +273,10 @@ class _RoleLoginScreenState extends State<RoleLoginScreen>
   }
 
   Future<void> _loginAsDriver(User user) async {
-    final driverDoc =
-        await _firestore.collection('drivers').doc(user.uid).get();
+    final driverDoc = await _firestore
+        .collection('drivers')
+        .doc(user.uid)
+        .get();
 
     if (!driverDoc.exists) {
       await _auth.signOut();
@@ -297,8 +303,7 @@ class _RoleLoginScreenState extends State<RoleLoginScreen>
   Future<void> _loginAsAdmin(User user) async {
     final typedEmail = _emailController.text.trim();
     final email = (user.email ?? typedEmail).trim().toLowerCase();
-    final authorized =
-        await _isAuthorizedAdmin(user, typedEmail: typedEmail);
+    final authorized = await _isAuthorizedAdmin(user, typedEmail: typedEmail);
 
     debugPrint(
       'Admin check → authEmail=${user.email}, typed=$typedEmail, '
@@ -485,7 +490,9 @@ class _RoleLoginScreenState extends State<RoleLoginScreen>
           width: 72,
           height: 72,
           decoration: const BoxDecoration(
-            gradient: LinearGradient(colors: [AppColors.accent, AppColors.blue]),
+            gradient: LinearGradient(
+              colors: [AppColors.accent, AppColors.blue],
+            ),
             shape: BoxShape.circle,
           ),
           child: Icon(copy.icon, color: Colors.white, size: 34),
@@ -501,10 +508,7 @@ class _RoleLoginScreenState extends State<RoleLoginScreen>
         ),
         Text(
           'Choose how you want to sign in',
-          style: GoogleFonts.poppins(
-            fontSize: 13,
-            color: AppColors.textMuted,
-          ),
+          style: GoogleFonts.poppins(fontSize: 13, color: AppColors.textMuted),
         ),
       ],
     );
@@ -746,10 +750,7 @@ class _RoleLoginScreenState extends State<RoleLoginScreen>
       children: [
         Text(
           "Don't have an account? ",
-          style: GoogleFonts.poppins(
-            color: AppColors.textMuted,
-            fontSize: 13,
-          ),
+          style: GoogleFonts.poppins(color: AppColors.textMuted, fontSize: 13),
         ),
         GestureDetector(
           onTap: () => Navigator.push(

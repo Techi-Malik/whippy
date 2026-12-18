@@ -6,7 +6,7 @@ class LocationFreshness {
   static const Duration maxAge = Duration(minutes: 5);
   static const Duration requestFixMaxAge = Duration(seconds: 30);
   static const double maxAccuracyMeters = 100;
-  static const double requestMaxAccuracyMeters = 25;
+  static const double requestMaxAccuracyMeters = 100;
 
   static DateTime? _parseTimestamp(dynamic value) {
     if (value is Timestamp) return value.toDate();
@@ -78,7 +78,6 @@ class LocationFreshness {
     required double accuracy,
     required DateTime capturedAt,
     DateTime? now,
-    DateTime? requestStartedAt,
     Duration maxAge = requestFixMaxAge,
     double maxAccuracy = requestMaxAccuracyMeters,
   }) {
@@ -91,12 +90,6 @@ class LocationFreshness {
     final age = current.difference(capturedAt);
     if (age > maxAge) return false;
     if (age < -const Duration(minutes: 1)) return false;
-    if (requestStartedAt != null &&
-        capturedAt.isBefore(
-          requestStartedAt.subtract(const Duration(seconds: 1)),
-        )) {
-      return false;
-    }
     return true;
   }
 

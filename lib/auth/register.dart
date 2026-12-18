@@ -556,6 +556,7 @@ import 'package:whippy_bois/customer_app/home.dart';
 import 'package:whippy_bois/loyalty/loyalty_service.dart';
 import 'package:whippy_bois/utlis/app_theme.dart';
 import 'package:whippy_bois/utlis/customer_push_service.dart';
+import 'package:whippy_bois/utlis/fcm_bootstrap.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:geolocator/geolocator.dart';
@@ -706,6 +707,13 @@ class _RegisterScreenState extends State<RegisterScreen>
           await LoyaltyService.ensureReferralCode(user.uid);
         } catch (e) {
           debugPrint('Referral setup skipped: $e');
+        }
+
+        try {
+          await LocationConsentService().requestNotificationPermission();
+          await FcmBootstrap.syncToken();
+        } catch (e) {
+          debugPrint('Registration notification setup error: $e');
         }
 
         // 🔥 Step 3: Show success message
